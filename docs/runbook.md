@@ -1,0 +1,131 @@
+---
+type: runbook
+title: Runbook
+sources:
+  - deploy/
+  - Dockerfile
+  - docker-compose.yml
+  - .github/workflows/ci.yml
+  - src/server/db/connect.ts
+---
+
+# Runbook
+
+## Overview
+
+The app is one Docker container named `learn-japanese`, published on `127.0.0.1:3001` on a Mac mini. All state is the file `data/app.db`, mounted into the container at `/app/data`. Removing or rebuilding the container never touches `data/`.
+
+A request travels this way:
+
+```text
+Browser --HTTPS--> Cloudflare --Tunnel--> cloudflared on the host
+        --> nginx on the host --> 127.0.0.1:3001 (the container)
+```
+
+Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunnel and nginx settings live on the host, not in this repository.
+
+## Dependencies
+
+- Docker with Compose on the host
+- The image `ghcr.io/chenophobia/learn-japanese-anki`, built by CI
+- `cloudflared` and nginx on the host, for the public address
+- An error tracker that accepts Sentry reports, only when `ERROR_DSN` is set
+
+## Settings and secrets
+
+Settings are in `.env` beside `docker-compose.yml` on the host. `.env` is not in git. The names are in [Configuration](reference/configuration.md).
+
+The only secrets are the key inside `ERROR_DSN` and the tunnel credentials under `~/.cloudflared/` on the host. Passwords are stored as Argon2 hashes in `app.db`.
+
+## Run locally
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+The app answers on port 3001 and keeps its database in `./data`.
+
+## Deploy
+
+CI runs on every push to `main`: the gates, a build and the browser drive. When they pass, it builds the `linux/arm64` image and pushes it to the registry as `latest` and as a `sha-` tag.
+
+On the host, a launchd agent runs `deploy/update.sh` every five minutes. The script pulls the image and restarts the container only when the image changed. It writes each deploy and each failure to `deploy/update.log`.
+
+To set this up on a new host, from the repository root:
+
+```sh
+mkdir -p data
+cp .env.example .env
+docker compose -f deploy/compose.yml up -d
+sed "s|__REPO__|$PWD|g" deploy/com.chenophobia.learn-japanese.update.plist > ~/Library/LaunchAgents/com.chenophobia.learn-japanese.update.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.chenophobia.learn-japanese.update.plist
+```
+
+Create `data/` yourself before the first start. The container runs as root, and a folder Compose creates is owned by root.
+
+To build on the host instead of pulling:
+
+```sh
+docker compose up -d --build
+```
+
+## Roll back
+
+1. Stop the agent, so that it does not pull `latest` again.
+
+   ```sh
+   launchctl bootout gui/$(id -u)/com.chenophobia.learn-japanese.update
+   ```
+
+1. In `deploy/compose.yml`, change `image:` to an earlier `sha-` tag.
+1. Start that image.
+
+   ```sh
+   docker compose -f deploy/compose.yml up -d
+   ```
+
+## Back up and restore
+
+Stop the container, copy the one file, start the container. The database runs in rollback-journal mode, so there are no `-wal` or `-shm` files to copy.
+
+```sh
+docker compose stop app
+cp data/app.db <backup-folder>/
+docker compose start app
+```
+
+To restore, stop the container, copy the file back to `data/app.db` and start the container.
+
+## Logs
+
+```sh
+docker compose logs -f app
+```
+
+Deploys and failed pulls are in `deploy/update.log`.
+
+## Known failures
+
+### A second process on the database
+
+- **Symptom:** a request or a script fails with `SQLITE_BUSY`.
+- **Check:** a script or a `sqlite3` shell is open on `data/app.db` while the app runs.
+- **Fix:** close it. To read the database while the app is up, open it read-only and immutable, which takes no locks.
+
+```sh
+sqlite3 'file:data/app.db?immutable=1' 'select count(*) from users;'
+```
+
+### An account that was never created
+
+- **Symptom:** a new user cannot sign in, though the create command seemed to succeed.
+- **Check:** the output of the command has no `Created user` line.
+- **Fix:** run [Create a user](how-to/create-a-user.md) again and read the output, not the exit code.
+
+### A curriculum edit that changes nothing
+
+- **Symptom:** cards added under `src/server/seed/` do not appear in the deployed app.
+- **Check:** the database already has chapters. The seed only loads into an empty database.
+- **Fix:** follow [Rebuild the curriculum](how-to/rebuild-the-curriculum.md). It destroys all study progress.

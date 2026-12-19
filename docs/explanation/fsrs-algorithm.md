@@ -1,10 +1,20 @@
+---
+type: explanation
+title: FSRS implementation notes
+sources:
+  - src/server/scheduler.ts
+  - src/server/queue.ts
+---
+
 # FSRS implementation notes
 
 Grounded directly in the canonical reference implementation ([`open-spaced-repetition/ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs), FSRS-6) — not paraphrased docs. This is the exact algorithm Anki itself ships. Formulas below are copied from the library's source (`algorithm.ts`, `default.ts`, `constant.ts`, `help.ts`, `strategies/learning_steps.ts`), so they're implementation-accurate, not textbook-approximate.
 
 ## 1. Mental model
 
-Every card carries two numbers: **Stability (S)** — days for recall probability to decay from 100% to 90% — and **Difficulty (D)** — bounded [1,10], how hard it is to _grow_ stability on a good review. Recall probability at any moment (**Retrievability, R**) is derived from S and elapsed time. There is no per-card "ease factor" — S and D are updated by formula on every review, and the four rating buttons (Again/Hard/Good/Easy) feed into those formulas differently. A single tunable knob, **desired retention** (default 90%), converts a card's stability into a concrete next-review interval.
+Every card carries two numbers. **Stability (S)** is the days for recall probability to decay from 100% to 90%. **Difficulty (D)**, bounded [1,10], is how hard it is to _grow_ stability on a good review. Recall probability at any moment (**Retrievability, R**) is derived from S and elapsed time.
+
+There is no per-card "ease factor". S and D are updated by formula on every review, and the four rating buttons (Again/Hard/Good/Easy) feed into those formulas differently. A single tunable knob, **desired retention** (default 90%), converts a card's stability into a concrete next-review interval.
 
 ## 2. Data shape
 
@@ -47,7 +57,7 @@ interface ReviewLog {
 }
 ```
 
-Keep the full `ReviewLog` history per card — you need it later if you ever want to personalize parameters (§9), and it's the only audit trail for "why is this card scheduled here."
+Keep the full `ReviewLog` history per card. You need it later if you ever want to personalize parameters (§9). It is also the only audit trail for "why is this card scheduled here."
 
 ## 3. The four ratings
 
@@ -57,7 +67,7 @@ Same semantics as Anki: **Again** = didn't recall it; **Hard/Good/Easy** = recal
 
 **Retrievability / forgetting curve** — probability of recall after `t` elapsed days at stability `S`:
 
-```
+```text
 decay  = -w20
 factor = e^(ln(0.9) / decay)  - 1        // chosen so R(S,S) = 0.9 exactly
 R(t,S) = (1 + factor * t / S) ^ decay
@@ -65,7 +75,7 @@ R(t,S) = (1 + factor * t / S) ^ decay
 
 **Initial stability** (first-ever review of a card, indexed straight by rating):
 
-```
+```text
 S0(Again) = max(w0, 0.1)
 S0(Hard)  = max(w1, 0.1)
 S0(Good)  = max(w2, 0.1)
@@ -74,14 +84,14 @@ S0(Easy)  = max(w3, 0.1)
 
 **Initial difficulty** (first-ever review), `G` = rating as 1..4 (Again..Easy):
 
-```
+```text
 D0(G) = w4 - e^((G-1) * w5) + 1
 D0    = clamp(D0(G), 1, 10)
 ```
 
 **Stability update after a successful review (Hard/Good/Easy), not same-day:**
 
-```
+```text
 hard_penalty = w15 if rating == Hard else 1
 easy_bonus   = w16 if rating == Easy else 1
 
@@ -89,11 +99,11 @@ S' = S * ( 1 + e^w8 * (11 - D) * S^(-w9) * (e^(w10*(1-R)) - 1) * hard_penalty * 
 S' = clamp(S', 0.001, 36500)
 ```
 
-Note the `(1-R)` term: the lower the retrievability was at review time (i.e. the closer the card was to being forgotten), the bigger the stability gain. Reviewing something right before you'd have forgotten it is worth more than reviewing something you never came close to forgetting.
+Note the `(1-R)` term: the lower the retrievability was at review time (the closer the card was to being forgotten), the bigger the stability gain. Reviewing something right before you'd have forgotten it is worth more than reviewing something you never came close to forgetting.
 
 **Stability update after a lapse (Again), not same-day:**
 
-```
+```text
 S'_fail = w11 * D^(-w12) * ((S+1)^w13 - 1) * e^(w14*(1-R))
 S'_fail = clamp(S'_fail, 0.001, 36500)
 
@@ -102,9 +112,9 @@ S'_min  = S / e^(w17 * w18)
 S'      = clamp(S'_min, 0.001, S'_fail)
 ```
 
-**Stability update for a same-day repeat** (any review that happens on the same calendar day as the previous one — this is what actually governs the entire Learning/Relearning step phase, not just cram sessions):
+**Stability update for a same-day repeat.** This covers any review on the same calendar day as the previous one. It governs the entire Learning/Relearning step phase, not only cram sessions:
 
-```
+```text
 sinc = S^(-w19) * e^(w17 * (G - 3 + w18))
 if rating >= Hard: sinc = max(sinc, 1.0)     // Hard/Good/Easy same-day never shrinks stability
 S' = clamp(S * sinc, 0.001, 36500)
@@ -112,7 +122,7 @@ S' = clamp(S * sinc, 0.001, 36500)
 
 **Difficulty update** (every review, all ratings):
 
-```
+```text
 delta_d        = -w6 * (G - 3)
 linear_damping = delta_d * (10 - D) / 9
 next_D         = D + linear_damping
@@ -121,11 +131,11 @@ D' = w7 * D0(Easy) + (1 - w7) * next_D      // mean reversion toward "if this ha
 D' = clamp(D', 1, 10)
 ```
 
-The mean-reversion term is the direct structural fix for Anki's classic "ease hell": difficulty is pulled back toward a baseline every review instead of being able to ratchet in one direction forever.
+The mean-reversion term is the direct structural fix for Anki's classic "ease hell". Difficulty is pulled back toward a baseline every review, so it cannot ratchet in one direction forever.
 
 **Interval from desired retention:**
 
-```
+```text
 interval_modifier(desired_retention) = (desired_retention ^ (1/decay) - 1) / factor
 next_interval(S) = clamp(round(S * interval_modifier), 1, maximum_interval)
 ```
@@ -134,7 +144,7 @@ At the default 90% desired retention, this reduces to `next_interval ≈ S` (the
 
 **Fuzz** (only applied if enabled, and only if the computed interval ≥ 2.5 days):
 
-```
+```text
 FUZZ_RANGES = [ {2.5–7d: ±15%}, {7–20d: ±10%}, {20d+: ±5%} ]   // widening band, applied cumulatively
 min_ivl = max(2, round(interval - delta))
 max_ivl = min(round(interval + delta), maximum_interval)
@@ -145,7 +155,7 @@ where `delta` accumulates contributions from each fuzz-range band the interval p
 
 ## 5. Default parameters
 
-```
+```text
 w = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001,
      1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014,
      1.8729, 0.5425, 0.0912, 0.0658, 0.1542]
@@ -204,4 +214,4 @@ Equivalent packages exist for Python (`py-fsrs`) and Rust (`rs-fsrs`) if your sc
 
 ## 9. Personalizing parameters (later, optional)
 
-The default `w` array works fine from day one. Once a user has a few hundred reviews logged, you _can_ run the official optimizer (`fsrs-rs` or the Python `fsrs-optimizer`) against their `ReviewLog` history to fit a personalized `w` — this is what actually makes FSRS adapt to an individual's memory, but it's a batch job you can bolt on well after the core review loop works, not a launch requirement.
+The default `w` array works fine from day one. Once a user has a few hundred reviews logged, you _can_ run the official optimizer (`fsrs-rs` or the Python `fsrs-optimizer`) against their `ReviewLog` history. That fits a personalized `w`, which is what makes FSRS adapt to an individual's memory. It is a batch job to add well after the core review loop works, not a launch requirement.

@@ -1,3 +1,11 @@
+---
+type: explanation
+title: Why the code is the way it is
+sources:
+  - src/
+  - scripts/
+---
+
 # Why the code is the way it is
 
 The Achentic template forbids code comments, so the reasons the SvelteKit version kept in comments live here. Each entry is a decision a later change could undo by accident.
