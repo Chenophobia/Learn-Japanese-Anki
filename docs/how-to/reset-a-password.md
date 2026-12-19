@@ -1,0 +1,47 @@
+---
+type: how-to
+title: Reset a password
+sources:
+  - scripts/set-password.ts
+  - docker-compose.yml
+---
+
+# Reset a password
+
+Give an existing account a new password and keep its review history. There is no self-service reset.
+
+## Before you start
+
+- You are on the host, in the folder with `docker-compose.yml`.
+- The app is down for a few seconds while this runs.
+
+## Steps
+
+1. Stop the app.
+
+   ```sh
+   docker compose stop
+   ```
+
+1. Run the script with the username and the new password in the environment.
+
+   ```sh
+   docker compose run --rm \
+     -e SET_PASSWORD_USERNAME=<username> \
+     -e SET_PASSWORD_PASSWORD='<password>' \
+     app npm run set-password
+   ```
+
+1. Start the app.
+
+   ```sh
+   docker compose start
+   ```
+
+## Check it worked
+
+The script prints `Password updated for "<username>".`
+
+## If it fails
+
+An unknown username is refused with a non-zero exit code and nothing changes. Do not delete and recreate the account: that removes its review history.

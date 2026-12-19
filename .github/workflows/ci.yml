@@ -38,6 +38,8 @@ jobs:
       - run: npm ci
       - name: Gates (types, lint, no comments, dead code, duplication, tests)
         run: npm run gates
+      - name: Documentation check
+        run: npm run docs
       - name: Production build
         run: npm run build
       - name: Browser drive

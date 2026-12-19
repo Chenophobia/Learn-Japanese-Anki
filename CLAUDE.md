@@ -25,7 +25,7 @@ Enforced by gates, listed here so the first attempt passes. The TypeScript rules
 - TypeScript strict. No `any`, no non-null `!`, no `as` except `as const`, no enums or other non-erasable syntax. Where a cast tempts you, narrow instead: a union with a literal tag and a `switch`, `in`, `instanceof`, or `satisfies`.
 - Data from outside is `unknown` until a schema parses it: request bodies, responses, JSON text, text columns from the database. Write `const raw: unknown = JSON.parse(text)` or `const raw: unknown = await res.json()` on one line, then parse `raw` with a `zod/mini` schema. Derive the type from the schema with `z.infer`; do not write it twice. Shared schemas live in `src/shared/api.ts` and `src/shared/cards.ts`.
 - Every promise is awaited or marked `void`. No nested ternaries.
-- No comments in TypeScript or JavaScript, with no exceptions: no links, no doc comments, no `biome-ignore`, no `@ts-expect-error`. If code needs one, rename or restructure. Reasons that cannot live in code go in `docs/react-rebuild/rationale.md`.
+- No comments in TypeScript or JavaScript, with no exceptions: no links, no doc comments, no `biome-ignore`, no `@ts-expect-error`. If code needs one, rename or restructure. Reasons that cannot live in code go in `docs/explanation/rationale.md`.
 - No unused files, exports or dependencies. No copy-pasted blocks.
 - Imports use the `.ts` extension.
 
@@ -35,6 +35,10 @@ The orchestrator names two files in its prompt, under `docs/work/<ticket>/`. Wri
 
 - `2-design/design.md`, before changing code: what you found, the shapes you considered, the one you chose and why, files you expect to touch, risks.
 - `3-build/report.md`, when done: what changed and why, how you proved it, gate failures and how you resolved them, what you could not verify.
+
+## Documentation
+
+`README.md`, `CHANGELOG.md` and the pages under `docs/` have one fixed shape, set in `scripts/docs-standard.json` and checked by `npm run docs`. A documentation writer, a separate agent, updates them after your gates pass and before the verifier reads the change. When you build a ticket, leave those pages alone and say in the build report what a reader now needs to know: a new command, a new setting, a changed behaviour. Never edit `scripts/check-docs.mjs` or `scripts/docs-standard.json`. The one exception is `docs/explanation/rationale.md`: add the reason there when code needs one.
 
 ## Tickets
 
@@ -46,7 +50,7 @@ Commit locally on the branch the ticket names. Do not push, deploy, delete data,
 
 ## This app
 
-learn-japanese: a self-hosted FSRS flashcard app for JLPT N4, rebuilt in React. It must keep every feature of the SvelteKit version on `main`; the checklist is `docs/react-rebuild/feature-inventory.md` and the reasons behind non-obvious code are in `docs/react-rebuild/rationale.md`.
+learn-japanese: a self-hosted FSRS flashcard app for JLPT N4, rebuilt in React. It must keep every feature of the SvelteKit version on `main`; the checklist is `docs/archive/react-rebuild-feature-inventory.md` and the reasons behind non-obvious code are in `docs/explanation/rationale.md`.
 
 - Server: `src/server/`, plain `node:http`, run straight from TypeScript with `node --experimental-strip-types src/server/main.ts`. SQLite through better-sqlite3 and Drizzle; the schema and the migration in `drizzle/` must not change, because the live database on the Mac mini opens with them.
 - Client: `src/client/`, React 19 and Tailwind 4, built by Vite into `build/client/`. Run `npm run build` before starting the server.
