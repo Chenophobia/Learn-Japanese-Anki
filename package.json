@@ -12,6 +12,7 @@
     "lint": "biome ci .",
     "test": "node --experimental-strip-types --test \"test/**/*.test.ts\"",
     "gates": "sh scripts/gates.sh",
+    "docs": "node scripts/check-docs.mjs",
     "create-user": "node --experimental-strip-types scripts/create-user.ts",
     "set-password": "node --experimental-strip-types scripts/set-password.ts",
     "reseed": "node --experimental-strip-types scripts/reseed.ts",
