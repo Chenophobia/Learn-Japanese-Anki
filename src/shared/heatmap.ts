@@ -31,7 +31,7 @@ export function heatmapRange(now: Date): { start: string; end: string; endDate: 
   return { start: isoDay(start), end: isoDay(end), endDate: end };
 }
 
-export type HeatLevel = 0 | 1 | 2 | 3 | 4;
+type HeatLevel = 0 | 1 | 2 | 3 | 4;
 
 export type HeatCell = {
   date: string;

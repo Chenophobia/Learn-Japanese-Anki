@@ -113,6 +113,20 @@ describe("applyRating", () => {
     assert.strictEqual(log.state, State.New);
   });
 
+  it("keeps the FSRS-6 model, whose first rating sets these memory values", () => {
+    const first = [
+      { rating: Rating.Again, stability: 0.212, difficulty: 6.4133 },
+      { rating: Rating.Hard, stability: 1.2931, difficulty: 5.11217071 },
+      { rating: Rating.Good, stability: 2.3065, difficulty: 2.11810397 },
+      { rating: Rating.Easy, stability: 8.2956, difficulty: 1 },
+    ];
+    for (const { rating, stability, difficulty } of first) {
+      const { next } = applyRating(newUserCard(NOW), rating, NOW);
+      assert.strictEqual(next.stability, stability);
+      assert.strictEqual(next.difficulty, difficulty);
+    }
+  });
+
   it("round-trips through ISO strings without drift", () => {
     let row = newUserCard(NOW);
     for (const [i, rating] of (

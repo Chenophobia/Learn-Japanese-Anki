@@ -9,7 +9,7 @@ the operator creates every account (see "Creating users" below).
 ## Stack
 
 - [React 19](https://react.dev/) and [Tailwind CSS 4](https://tailwindcss.com/), built by [Vite](https://vite.dev/)
-- A plain `node:http` server in TypeScript, run directly with Node 22's type stripping
+- A plain `node:http` server in TypeScript, run directly with Node 24's type stripping
 - SQLite via [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) + [Drizzle ORM](https://orm.drizzle.team/)
 - [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) for scheduling
 - [@node-rs/argon2](https://github.com/napi-rs/node-rs) for password hashing

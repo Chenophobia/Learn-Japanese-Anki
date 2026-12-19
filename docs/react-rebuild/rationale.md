@@ -19,6 +19,9 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **The heatmap window is defined once** (53 weeks ending the Saturday on or after today) and shared by the query and the grid. They once disagreed by up to six days.
 - **Month labels need three columns of room**, or "Jul" and "Aug" overlap and the last label clips.
 
+- **ts-fsrs 6 runs through its older `fsrs()` entry point, on the FSRS-6 model.** The package's new default model, FSRS-7, needs an extra memory value per card (`stabilityFast`) that the database has no column for, and must be rebuilt from each card's full review history. Staying on FSRS-6 leaves every stored card valid as it is. On a copy of the live database (143 cards, four ratings each), versions 5.4.1 and 6.0.1 gave the same stability, difficulty and state for all 572 outcomes; learning-step due times moved by at most 30 seconds. The random spread on long intervals uses a different generator, so one review's exact day differs, within the same range as before. A test pins the first-rating memory values so a change of model cannot slip in.
+- **ts-fsrs 6 needs Node 24**, so the Dockerfile, CI and `engines` all name 24, and `@types/node` moves with them by hand.
+
 ## Auth
 
 - **Sessions are random 32-byte ids looked up server-side**, not signed tokens, so `SESSION_SECRET` is unused.

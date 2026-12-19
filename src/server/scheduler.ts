@@ -40,7 +40,6 @@ function toCard(row: UserCardRow): Card {
     due: new Date(row.due),
     stability: row.stability,
     difficulty: row.difficulty,
-    elapsed_days: 0,
     scheduled_days: row.scheduledDays,
     learning_steps: row.learningSteps,
     reps: row.reps,

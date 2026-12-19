@@ -36,6 +36,11 @@ updates:
       - dependency-name: typescript
         update-types:
           - 'version-update:semver-major'
+      # The Node types follow the Node the app runs on (the Dockerfile and
+      # CI), so they move by hand together with it.
+      - dependency-name: '@types/node'
+        update-types:
+          - 'version-update:semver-major'
       # Transitive-only, and no direct bump reaches it — Dependabot would
       # re-attempt the security update on every run and fail. The alert stays
       # visible in the Security tab, so this hides no risk.
@@ -67,7 +72,7 @@ updates:
           - 'version-update:semver-minor'
           - 'version-update:semver-patch'
 
-  # Watches the base images in the Dockerfile (node:22-slim).
+  # Watches the base images in the Dockerfile (node:24-slim).
   - package-ecosystem: docker
     directory: '/'
     schedule:
