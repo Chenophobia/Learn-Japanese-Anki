@@ -1,0 +1,82 @@
+$ node tools/verify/drive.mjs all
+[auth] step 1: signed-out guard sent us to /login?next=%2Fstats%3Frange%3D30
+[auth] step 2: wrong password shows the error and keeps the typed username
+[auth] step 3: signed in, landed back on /stats?range=30
+[auth] step 4: visiting /login while signed in bounces to /
+[auth] step 5: signed out, landed on /login
+[auth] step 5: the session is really gone server-side after sign out
+[auth] step 6: a made-up session cookie is treated as signed out
+[auth] step 7: next="//evil.example" landed on /, not the off-site target
+[auth] step 7: next="/\\evil.example" landed on /, not the off-site target
+[auth] step 7: next="/stats\t/evil.example" landed on /, not the off-site target
+[auth] PASS
+[card-audio] step 7: card 1 (kana, "あ") preloaded before it was turned
+[card-audio] step 1/3: tapping the card turned it over and played its recording
+[card-audio] step 4: the "Play sound" button is at least 44px square and restarts the recording from the start
+[card-audio] step 4: pressing R restarted the recording from the start
+[card-audio] step 6: the whole page shares exactly one <audio> element
+[card-audio] advanced past card 1 (has a recording)
+[card-audio] step 8: card 2 (kana, "い") has no mapped recording — turns fine, no Play sound button, R does nothing
+[card-audio] advanced past card 2 (no recording)
+[card-audio] step 8: card 3 (kana, "う") maps to a missing file — the 404 hides the Play sound button and nothing breaks
+[card-audio] advanced past card 3 (recording fails to load)
+[card-audio] step 5: the speaker toggle announces its on/off state to screen readers
+[card-audio] step 5: with autoplay off, turning the card does not play the recording
+[card-audio] step 5: the "Play sound" button still works with autoplay off
+[card-audio] step 5: the autoplay-off preference survived a reload
+[card-audio] PASS
+[map] step 1: Course map heading and "Start studying" link rendered, counts {"due":0,"newAvailable":12}
+[map] step 2: track headings appear once each, in order: Alphabet, Kanji, Vocabulary, Grammar
+[map] step 2: 11 chapters numbered 01..11, 50 units
+[map] step 3: exactly one chapter is open and outlined, the rest closed
+[map] step 4: exactly one current unit with a Current pill and breathing dot; 49 locked units read "Locked"
+[map] step 5: rated card 4 directly against the db file, simulating a rating on another tab
+[map] step 5: counts rolled from {"due":0,"newAvailable":12} to {"due":0,"newAvailable":11}
+[map] PASS
+[practice] step 1: a fresh user sees "Nothing to practice yet" with a link to /study
+[practice] step 2: after rating 3 cards in Study, Practice shows exactly 3 of them
+[practice] step 5: filters show All/Kana/Kanji/Vocab/Grammar, Kanji and Vocab disabled with only kana learned
+[practice] step 3: practice cycled through all 3 learned cards more than once, in shuffled order, with no immediate repeat (["い","う","あ","う","あ","い","あ"])
+[practice] step 4: "Again soon" on "う" brought it back within six turns
+[practice] step 6: at 320px the header fits on one line and Practice is marked as the current page
+[practice] step 7: user_cards and review_logs unchanged by practicing ({"userCards":7,"reviewLogs":7})
+[practice] PASS
+[romaji] step 4: turned kanji card (日) shows "nichi / hi" marked lang="ja-Latn"
+[romaji] step 5: turned vocab card (食べる) shows "taberu" marked lang="ja-Latn"
+[romaji] PASS
+[shell] root text: "Sign in\nUsername\nPassword\nKeep me signed in on this device\nSign in"
+[shell] icons and manifest all answer 200: /favicon-32.png, /favicon-192.png, /apple-touch-icon.png, /site.webmanifest
+[shell] PASS
+[shell-theme] signed in, on the course map
+[shell-theme] step 1: header shows Map/Study/Stats, theme toggle, Sign out; Map is current
+[shell-theme] step 1: clicking Study navigated with no reload, title and aria-current updated
+[shell-theme] step 2: toggling switched the live DOM to dark at once
+[shell-theme] step 2: after a real reload the server painted class=dark and theme-color #14171c
+[shell-theme] step 2: theme cookie is SameSite=Lax, not HttpOnly, lasts ~1 year
+[shell-theme] step 2: toggling back returned to light
+[shell-theme] step 3: hiding then showing the tab revalidated the page
+[shell-theme] step 3: a back-forward cache restore revalidated the page again
+[shell-theme] PASS
+[signed-out] step 1: a signed-out visit to / is sent to /login
+[signed-out] step 2: the login form rendered with its two fields and button
+[signed-out] step 3: the map API refuses a signed-out request with 401
+[signed-out] PASS
+[stats] step 1: fresh user shows the empty state ("Rate your first card to start tracking your progress."), streak 0, retention —, all five tiles at 0
+[stats] step 2: after one rating, "1 card learned so far" (singular) shown, streak 1 "First day — keep it up", tiles match the database ({"learned":1,"mature":0,"young":1,"streak":1,"retention":null,"dueToday":1,"dueTomorrow":0,"reviewsByDay":[{"date":"2026-12-19","count":1}]})
+[stats] step 3 (desktop): 53 columns of 7 days ending on a Saturday, today ringed, Mon/Wed/Fri row labels, 12 non-overlapping month labels, Less/More legend, sr-only summary present
+[stats] step 3 (375px): heatmap scrolls sideways (scrollWidth 1137 > clientWidth 309) and starts at the right edge (scrollLeft 828)
+[stats] step 4: all 11 chapters listed, exactly 1 started chapter open with its 1 started unit, the other 10 read "No cards started in this chapter yet."
+[stats] PASS
+[study] step 1: unit "Base 46" shows a New pill and the first card face up (お), counts {"due":0,"newAvailable":9}
+[study] step 3: pressing "1" before the answer is shown does nothing
+[study] step 2: clicking "Show answer" flips the card; the front face is inert and aria-hidden; buttons Again/Hard/Good/Easy show intervals 1m,6m,10m,10d
+[study] step 3: a rating key inside a text field, with a modifier, or on key repeat does nothing
+[study] step 3/4: rating "3" (Good) by keyboard advanced to the next card, counts now {"due":0,"newAvailable":8}
+[study] step 4: clicking a rating button twice in the same tick records exactly one review
+[study] step 5: rated card 7 directly against the db, simulating another tab
+[study] step 5: the stale rating came back as a 409 and the page now shows the real current card
+[study] step 8: hiding and showing the tab while the answer is revealed keeps the card revealed
+[study] PASS
+drive: 10 flow(s) passed
+
+exit 0

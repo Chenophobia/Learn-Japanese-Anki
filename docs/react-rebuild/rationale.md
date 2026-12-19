@@ -1,0 +1,45 @@
+# Why the code is the way it is
+
+The Achentic template forbids code comments, so the reasons the SvelteKit version kept in comments live here. Each entry is a decision a later change could undo by accident.
+
+## Database
+
+- **Rollback journal, not WAL.** `app.db` sits on a Docker Desktop bind mount (virtiofs). WAL's shared-memory index does not work across processes there: a second connection was seen to checkpoint and unlink `app.db-wal` while the app kept writing into the deleted file. `DELETE` mode needs only `fcntl` locks, which virtiofs implements, so contention becomes `SQLITE_BUSY` instead of silent loss. A test fails if the mode changes.
+- **One process at a time.** Operator scripts run with the app stopped (`docker compose stop`, `run --rm`, `start`). The 5 s busy timeout covers an accidental overlap.
+- **Seeding takes the write lock first** (`BEGIN IMMEDIATE`), so two processes cannot both see an empty `chapters` table and seed twice. A non-empty `chapters` table implies complete units and cards because the seed is one transaction.
+- **Titles sync by position, shape changes need `reseed`.** Renaming touches only titles, so progress survives. Rows are matched by order, which is why any mismatch in chapter count, unit count or order values writes nothing.
+- **`reseed` destroys progress** because `user_cards` and `review_logs` point at autoincrement `cards.id` values a reseed cannot keep.
+
+## Scheduling
+
+- **The daily new-card cap is per user per UTC day across all units.** Counting only the current unit would hand out a second full allowance when a unit finishes mid-day.
+- **`introducedToday` counts review logs whose pre-review state was New.**
+- **Retention counts only reviews of cards already in Review state**, so learning steps don't dilute it.
+- **The streak ends today or yesterday**, so an unstudied morning doesn't zero it. It is computed on the heatmap window first and only scans all history when it hits the window's edge.
+- **The heatmap window is defined once** (53 weeks ending the Saturday on or after today) and shared by the query and the grid. They once disagreed by up to six days.
+- **Month labels need three columns of room**, or "Jul" and "Aug" overlap and the last label clips.
+
+## Auth
+
+- **Sessions are random 32-byte ids looked up server-side**, not signed tokens, so `SESSION_SECRET` is unused.
+- **`next` must be a same-site path.** Browsers strip tab, CR and LF before parsing, so `/\t/evil.com` would become `//evil.com`; any control character is refused outright, as are `//` and `/\`.
+- **The guard keeps the query string** when it sends someone to sign in, so `/stats?x=1` comes back intact.
+- **Passwords come from environment variables** in the operator scripts so they never land in shell history. Check for the success line, not the exit code: piping through `tail` once hid a failed creation.
+
+## Study page
+
+- **The server re-derives the expected card before accepting a rating.** A second tab or a slow submit would otherwise rate the wrong card. A mismatch is a 409, and the client reloads its data either way.
+- **Revealing hides again only when the card id changes**, so reloading data for the same card never leaves a stale reveal, and a new card never arrives revealed.
+- **No revalidation while a rating is in flight or an answer is showing.** The server would serve the same card back and only destroy the user's place. Clear both flags on every exit path; a stuck flag disables revalidation for the page's life.
+- **Both faces share one grid cell and identical sizing**, so the flip can't change the page height and move the rating bar under the thumb.
+- **The hidden face is `inert` and `aria-hidden`**; `backface-visibility` alone leaves it in the accessibility tree.
+
+## Look and feel
+
+- **The active nav indicator is its own bar.** A bottom border on a rounded box arcs up the corners, and iOS Safari antialiases those arcs into a visible bleed.
+- **Theme lives in a cookie and is painted server-side**, along with `theme-color`, because the toggle can disagree with the OS and a mismatched status bar is most visible in standalone mode.
+- **Icon links are root-absolute.** iOS reads the touch icon from whatever page is open when you add it to the home screen; a relative href 404s on `/study`.
+- **Reduced motion means zero duration, never a missing feature.** CSS is collapsed globally in `app.css`; JavaScript animations must ask.
+- **Rolling numbers round, never truncate**, so they land exactly on the server's count.
+- **The heatmap scrolls instead of shrinking** on narrow screens and starts scrolled to today. Padding sits on the inner content because Safari ignores a scroll container's right padding.
+- **Heat and rating colours** were checked with the dataviz ordinal-ramp rules in both themes (monotone lightness, a step of at least 0.06, the lightest step at 2:1 against the surface).

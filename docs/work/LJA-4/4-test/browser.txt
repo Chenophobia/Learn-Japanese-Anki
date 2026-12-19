@@ -1,0 +1,46 @@
+$ node tools/verify/drive.mjs all
+[auth] step 1: signed-out guard sent us to /login?next=%2Fstats%3Frange%3D30
+[auth] step 2: wrong password shows the error and keeps the typed username
+[auth] step 3: signed in, landed back on /stats?range=30
+[auth] step 4: visiting /login while signed in bounces to /
+[auth] step 5: signed out, landed on /login
+[auth] step 5: the session is really gone server-side after sign out
+[auth] step 6: a made-up session cookie is treated as signed out
+[auth] step 7: next="//evil.example" landed on /, not the off-site target
+[auth] step 7: next="/\\evil.example" landed on /, not the off-site target
+[auth] step 7: next="/stats\t/evil.example" landed on /, not the off-site target
+[auth] PASS
+[map] step 1: Course map heading and "Start studying" link rendered, counts {"due":0,"newAvailable":15}
+[map] step 2: track headings appear once each, in order: Alphabet, Kanji, Vocabulary, Grammar
+[map] step 2: 11 chapters numbered 01..11, 50 units
+[map] step 3: exactly one chapter is open and outlined, the rest closed
+[map] step 4: exactly one current unit with a Current pill and breathing dot; 49 locked units read "Locked"
+[map] step 5: rated card 1 directly against the db file, simulating a rating on another tab
+[map] step 5: counts rolled from {"due":0,"newAvailable":15} to {"due":0,"newAvailable":14}
+[map] PASS
+[shell] root text: "Sign in\nUsername\nPassword\nKeep me signed in on this device\nSign in"
+[shell] icons and manifest all answer 200: /favicon-32.png, /favicon-192.png, /apple-touch-icon.png, /site.webmanifest
+[shell] PASS
+[shell-theme] signed in, on the course map
+[shell-theme] step 1: header shows Map/Study/Stats, theme toggle, Sign out; Map is current
+[shell-theme] step 1: clicking Study navigated with no reload, title and aria-current updated
+[shell-theme] step 2: toggling switched the live DOM to dark at once
+[shell-theme] step 2: after a real reload the server painted class=dark and theme-color #14171c
+[shell-theme] step 2: theme cookie is SameSite=Lax, not HttpOnly, lasts ~1 year
+[shell-theme] step 2: toggling back returned to light
+[shell-theme] step 3: hiding then showing the tab revalidated the page
+[shell-theme] step 3: a back-forward cache restore revalidated the page again
+[shell-theme] PASS
+[study] step 1: unit "Base 46" shows a New pill and the first card face up (い), counts {"due":0,"newAvailable":14}
+[study] step 3: pressing "1" before the answer is shown does nothing
+[study] step 2: clicking "Show answer" flips the card; the front face is inert and aria-hidden; buttons Again/Hard/Good/Easy show intervals 1m,6m,10m,8d
+[study] step 3: a rating key inside a text field, with a modifier, or on key repeat does nothing
+[study] step 3/4: rating "3" (Good) by keyboard advanced to the next card, counts now {"due":0,"newAvailable":13}
+[study] step 4: clicking a rating button twice in the same tick records exactly one review
+[study] step 5: rated card 4 directly against the db, simulating another tab
+[study] step 5: the stale rating came back as a 409 and the page now shows the real current card
+[study] step 8: hiding and showing the tab while the answer is revealed keeps the card revealed
+[study] PASS
+drive: 5 flow(s) passed
+
+exit 0

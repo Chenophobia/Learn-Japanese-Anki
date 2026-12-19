@@ -1,0 +1,4560 @@
+$ sh scripts/gates.sh
+gate: typecheck (strict)
+gate: lint and format
+gate: no comments
+gate: unused files, exports and dependencies
+gate: duplication
+[1mDuplications detection: Found 0 exact clones with 0(0.00%) duplicated lines in 72 (4 formats) files.[22m
+gate: tests
+TAP version 13
+# Subtest: card slide state
+    # Subtest: starts with a single idle slide
+    ok 1 - starts with a single idle slide
+      ---
+      duration_ms: 0.953375
+      type: 'test'
+      ...
+    # Subtest: puts the new card first and the outgoing one second, so the current card is always the first match
+    ok 2 - puts the new card first and the outgoing one second, so the current card is always the first match
+      ---
+      duration_ms: 0.07
+      type: 'test'
+      ...
+    # Subtest: never accumulates more than one outgoing slide, even under transitions faster than the cleanup window
+    ok 3 - never accumulates more than one outgoing slide, even under transitions faster than the cleanup window
+      ---
+      duration_ms: 0.099125
+      type: 'test'
+      ...
+    # Subtest: collapses to just the new card under reduced motion (instant)
+    ok 4 - collapses to just the new card under reduced motion (instant)
+      ---
+      duration_ms: 0.079459
+      type: 'test'
+      ...
+    # Subtest: updates the current card's data in place when the id is unchanged, without starting a transition
+    ok 5 - updates the current card's data in place when the id is unchanged, without starting a transition
+      ---
+      duration_ms: 0.08525
+      type: 'test'
+      ...
+    # Subtest: settleEnter moves the current slide from enter to idle without touching outgoing
+    ok 6 - settleEnter moves the current slide from enter to idle without touching outgoing
+      ---
+      duration_ms: 0.042
+      type: 'test'
+      ...
+    # Subtest: clearOutgoing drops the outgoing slide, leaving only the current one
+    ok 7 - clearOutgoing drops the outgoing slide, leaving only the current one
+      ---
+      duration_ms: 0.044083
+      type: 'test'
+      ...
+    # Subtest: syncRevealed only updates the slide matching the given cardId
+    ok 8 - syncRevealed only updates the slide matching the given cardId
+      ---
+      duration_ms: 0.100333
+      type: 'test'
+      ...
+    1..8
+ok 1 - card slide state
+  ---
+  duration_ms: 2.101708
+  type: 'suite'
+  ...
+# Subtest: generateAudio
+    # Subtest: writes one m4a per text plus a manifest and review sheet, with the engine's voice name
+    ok 1 - writes one m4a per text plus a manifest and review sheet, with the engine's voice name
+      ---
+      duration_ms: 85.2505
+      type: 'test'
+      ...
+    # Subtest: needs no fallback when the engine kana matches the reading, and falls back when it does not
+    ok 2 - needs no fallback when the engine kana matches the reading, and falls back when it does not
+      ---
+      duration_ms: 29.082625
+      type: 'test'
+      ...
+    # Subtest: sends an override's text to the engine instead of the card text
+    ok 3 - sends an override's text to the engine instead of the card text
+      ---
+      duration_ms: 13.517333
+      type: 'test'
+      ...
+    # Subtest: makes nothing on a rerun, and a new voice adds files without deleting the old ones
+    ok 4 - makes nothing on a rerun, and a new voice adds files without deleting the old ones
+      ---
+      duration_ms: 51.991625
+      type: 'test'
+      ...
+    # Subtest: stops without writing when ffmpeg is missing
+    ok 5 - stops without writing when ffmpeg is missing
+      ---
+      duration_ms: 1.185375
+      type: 'test'
+      ...
+    # Subtest: stops without writing when no engine is reachable
+    ok 6 - stops without writing when no engine is reachable
+      ---
+      duration_ms: 3.323292
+      type: 'test'
+      ...
+    1..6
+ok 2 - generateAudio
+  ---
+  duration_ms: 185.607958
+  type: 'suite'
+  ...
+# Subtest: generateSamples
+    # Subtest: writes voice-and-text named samples into its own folder and no manifest
+    ok 1 - writes voice-and-text named samples into its own folder and no manifest
+      ---
+      duration_ms: 55.483666
+      type: 'test'
+      ...
+    1..1
+ok 3 - generateSamples
+  ---
+  duration_ms: 56.024542
+  type: 'suite'
+  ...
+# Subtest: fileNameFor
+    # Subtest: is stable for the same inputs and ends in .m4a
+    ok 1 - is stable for the same inputs and ends in .m4a
+      ---
+      duration_ms: 0.574042
+      type: 'test'
+      ...
+    # Subtest: changes when any of the four inputs changes
+    ok 2 - changes when any of the four inputs changes
+      ---
+      duration_ms: 0.07625
+      type: 'test'
+      ...
+    1..2
+ok 4 - fileNameFor
+  ---
+  duration_ms: 1.149417
+  type: 'suite'
+  ...
+# Subtest: normalizeKana
+    # Subtest: strips VOICEVOX accent and pause marks
+    ok 1 - strips VOICEVOX accent and pause marks
+      ---
+      duration_ms: 0.486542
+      type: 'test'
+      ...
+    # Subtest: folds katakana to hiragana with no long vowel
+    ok 2 - folds katakana to hiragana with no long vowel
+      ---
+      duration_ms: 0.051125
+      type: 'test'
+      ...
+    # Subtest: folds a long-o spelled おう against one spelled with ー
+    ok 3 - folds a long-o spelled おう against one spelled with ー
+      ---
+      duration_ms: 0.11975
+      type: 'test'
+      ...
+    # Subtest: folds a long-e spelled えい against one spelled with ー
+    ok 4 - folds a long-e spelled えい against one spelled with ー
+      ---
+      duration_ms: 0.042167
+      type: 'test'
+      ...
+    # Subtest: folds a repeated vowel おお and a trailing ー
+    ok 5 - folds a repeated vowel おお and a trailing ー
+      ---
+      duration_ms: 0.036875
+      type: 'test'
+      ...
+    1..5
+ok 5 - normalizeKana
+  ---
+  duration_ms: 1.326916
+  type: 'suite'
+  ...
+# Subtest: kanaMatches
+    # Subtest: matches hiragana and katakana of the same word
+    ok 1 - matches hiragana and katakana of the same word
+      ---
+      duration_ms: 0.070917
+      type: 'test'
+      ...
+    # Subtest: matches a long vowel written both ways
+    ok 2 - matches a long vowel written both ways
+      ---
+      duration_ms: 0.096375
+      type: 'test'
+      ...
+    # Subtest: does not match genuinely different readings
+    ok 3 - does not match genuinely different readings
+      ---
+      duration_ms: 0.164667
+      type: 'test'
+      ...
+    1..3
+ok 6 - kanaMatches
+  ---
+  duration_ms: 0.48725
+  type: 'suite'
+  ...
+# Subtest: loadOverrides
+    # Subtest: returns no overrides when the file does not exist
+    ok 1 - returns no overrides when the file does not exist
+      ---
+      duration_ms: 0.913791
+      type: 'test'
+      ...
+    # Subtest: reads a well-formed file
+    ok 2 - reads a well-formed file
+      ---
+      duration_ms: 0.626667
+      type: 'test'
+      ...
+    # Subtest: stops with a clear message when the file is not valid JSON
+    ok 3 - stops with a clear message when the file is not valid JSON
+      ---
+      duration_ms: 0.407916
+      type: 'test'
+      ...
+    # Subtest: stops when the file is not an object keyed by card text
+    ok 4 - stops when the file is not an object keyed by card text
+      ---
+      duration_ms: 0.23075
+      type: 'test'
+      ...
+    # Subtest: stops and names the entry when an override has the wrong shape
+    ok 5 - stops and names the entry when an override has the wrong shape
+      ---
+      duration_ms: 0.256
+      type: 'test'
+      ...
+    1..5
+ok 7 - loadOverrides
+  ---
+  duration_ms: 2.968417
+  type: 'suite'
+  ...
+# Subtest: fetchAudioQuery
+    # Subtest: returns the engine reply when it has a reading
+    ok 1 - returns the engine reply when it has a reading
+      ---
+      duration_ms: 19.513625
+      type: 'test'
+      ...
+    # Subtest: fails for that text when the engine reply has no kana
+    ok 2 - fails for that text when the engine reply has no kana
+      ---
+      duration_ms: 5.994125
+      type: 'test'
+      ...
+    1..2
+ok 8 - fetchAudioQuery
+  ---
+  duration_ms: 26.110333
+  type: 'suite'
+  ...
+# Subtest: validateCredentials
+    # Subtest: accepts a reasonable username and password
+    ok 1 - accepts a reasonable username and password
+      ---
+      duration_ms: 0.385166
+      type: 'test'
+      ...
+    # Subtest: rejects a username shorter than 3 characters
+    ok 2 - rejects a username shorter than 3 characters
+      ---
+      duration_ms: 0.116583
+      type: 'test'
+      ...
+    # Subtest: rejects a username with spaces or symbols
+    ok 3 - rejects a username with spaces or symbols
+      ---
+      duration_ms: 0.057666
+      type: 'test'
+      ...
+    # Subtest: rejects a password shorter than 8 characters
+    ok 4 - rejects a password shorter than 8 characters
+      ---
+      duration_ms: 0.046666
+      type: 'test'
+      ...
+    # Subtest: rejects a username longer than 32 characters
+    ok 5 - rejects a username longer than 32 characters
+      ---
+      duration_ms: 0.042916
+      type: 'test'
+      ...
+    1..5
+ok 9 - validateCredentials
+  ---
+  duration_ms: 1.265292
+  type: 'suite'
+  ...
+# Subtest: routeForSession
+    # Subtest: sends an anonymous visitor to /login with the path as next
+    ok 1 - sends an anonymous visitor to /login with the path as next
+      ---
+      duration_ms: 0.851333
+      type: 'test'
+      ...
+    # Subtest: preserves the query string in next
+    ok 2 - preserves the query string in next
+      ---
+      duration_ms: 0.264458
+      type: 'test'
+      ...
+    # Subtest: lets an anonymous visitor reach /login
+    ok 3 - lets an anonymous visitor reach /login
+      ---
+      duration_ms: 0.100291
+      type: 'test'
+      ...
+    # Subtest: lets a signed-in visitor reach any other page
+    ok 4 - lets a signed-in visitor reach any other page
+      ---
+      duration_ms: 0.0775
+      type: 'test'
+      ...
+    # Subtest: bounces a signed-in visitor away from /login
+    ok 5 - bounces a signed-in visitor away from /login
+      ---
+      duration_ms: 0.080417
+      type: 'test'
+      ...
+    1..5
+ok 10 - routeForSession
+  ---
+  duration_ms: 2.700916
+  type: 'suite'
+  ...
+# Subtest: originAllowed
+    # Subtest: accepts a matching origin and host
+    ok 1 - accepts a matching origin and host
+      ---
+      duration_ms: 0.447833
+      type: 'test'
+      ...
+    # Subtest: ignores scheme, so a tunnel seeing plain HTTP still matches
+    ok 2 - ignores scheme, so a tunnel seeing plain HTTP still matches
+      ---
+      duration_ms: 0.047125
+      type: 'test'
+      ...
+    # Subtest: rejects a mismatched host
+    ok 3 - rejects a mismatched host
+      ---
+      duration_ms: 0.039333
+      type: 'test'
+      ...
+    # Subtest: rejects a missing origin header
+    ok 4 - rejects a missing origin header
+      ---
+      duration_ms: 0.08225
+      type: 'test'
+      ...
+    # Subtest: rejects a missing host header
+    ok 5 - rejects a missing host header
+      ---
+      duration_ms: 0.035958
+      type: 'test'
+      ...
+    # Subtest: rejects an unparsable origin
+    ok 6 - rejects an unparsable origin
+      ---
+      duration_ms: 0.039625
+      type: 'test'
+      ...
+    1..6
+ok 11 - originAllowed
+  ---
+  duration_ms: 1.256
+  type: 'suite'
+  ...
+# Subtest: password hashing
+    # Subtest: produces a verifiable hash
+    ok 1 - produces a verifiable hash
+      ---
+      duration_ms: 34.821041
+      type: 'test'
+      ...
+    # Subtest: rejects the wrong password
+    ok 2 - rejects the wrong password
+      ---
+      duration_ms: 34.1785
+      type: 'test'
+      ...
+    # Subtest: salts — the same password hashes differently each time
+    ok 3 - salts — the same password hashes differently each time
+      ---
+      duration_ms: 33.872666
+      type: 'test'
+      ...
+    # Subtest: returns false rather than throwing on a malformed hash
+    ok 4 - returns false rather than throwing on a malformed hash
+      ---
+      duration_ms: 0.481208
+      type: 'test'
+      ...
+    1..4
+ok 12 - password hashing
+  ---
+  duration_ms: 104.107875
+  type: 'suite'
+  ...
+# Subtest: safeNextPath
+    # Subtest: honours a plain same-origin path
+    ok 1 - honours a plain same-origin path
+      ---
+      duration_ms: 0.505917
+      type: 'test'
+      ...
+    # Subtest: honours a path with a query string and fragment
+    ok 2 - honours a path with a query string and fragment
+      ---
+      duration_ms: 0.044959
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a missing next
+    ok 3 - falls back to / for a missing next
+      ---
+      duration_ms: 0.038959
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a protocol-relative URL
+    ok 4 - falls back to / for a protocol-relative URL
+      ---
+      duration_ms: 0.03625
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a percent-encoded protocol-relative URL once decoded
+    ok 5 - falls back to / for a percent-encoded protocol-relative URL once decoded
+      ---
+      duration_ms: 0.034208
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a backslash-leading variant
+    ok 6 - falls back to / for a backslash-leading variant
+      ---
+      duration_ms: 0.035792
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a bare backslash-leading value with no leading slash
+    ok 7 - falls back to / for a bare backslash-leading value with no leading slash
+      ---
+      duration_ms: 0.068667
+      type: 'test'
+      ...
+    # Subtest: falls back to / for an absolute URL
+    ok 8 - falls back to / for an absolute URL
+      ---
+      duration_ms: 0.105167
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a path that does not start with a slash
+    ok 9 - falls back to / for a path that does not start with a slash
+      ---
+      duration_ms: 0.11575
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a value containing a control character that a browser would strip
+    ok 10 - falls back to / for a value containing a control character that a browser would strip
+      ---
+      duration_ms: 0.244416
+      type: 'test'
+      ...
+    1..10
+ok 13 - safeNextPath
+  ---
+  duration_ms: 1.899708
+  type: 'suite'
+  ...
+# Subtest: sessionMaxAge
+    # Subtest: is one day without remember-me
+    ok 1 - is one day without remember-me
+      ---
+      duration_ms: 0.334584
+      type: 'test'
+      ...
+    # Subtest: is one year with remember-me
+    ok 2 - is one year with remember-me
+      ---
+      duration_ms: 0.043916
+      type: 'test'
+      ...
+    1..2
+ok 14 - sessionMaxAge
+  ---
+  duration_ms: 0.863
+  type: 'suite'
+  ...
+# Subtest: sessions
+    # Subtest: creates a session that validates back to its user
+    ok 1 - creates a session that validates back to its user
+      ---
+      duration_ms: 11.140042
+      type: 'test'
+      ...
+    # Subtest: generates unguessable ids
+    ok 2 - generates unguessable ids
+      ---
+      duration_ms: 3.606792
+      type: 'test'
+      ...
+    # Subtest: rejects an unknown session id
+    ok 3 - rejects an unknown session id
+      ---
+      duration_ms: 1.894709
+      type: 'test'
+      ...
+    # Subtest: rejects and deletes an expired session
+    ok 4 - rejects and deletes an expired session
+      ---
+      duration_ms: 1.769958
+      type: 'test'
+      ...
+    # Subtest: honours the remember flag in expiry
+    ok 5 - honours the remember flag in expiry
+      ---
+      duration_ms: 3.685792
+      type: 'test'
+      ...
+    # Subtest: invalidates a session
+    ok 6 - invalidates a session
+      ---
+      duration_ms: 2.438417
+      type: 'test'
+      ...
+    1..6
+ok 15 - sessions
+  ---
+  duration_ms: 24.9225
+  type: 'suite'
+  ...
+# Subtest: usernameTaken
+    # Subtest: is false for an unused username
+    ok 1 - is false for an unused username
+      ---
+      duration_ms: 6.712958
+      type: 'test'
+      ...
+    # Subtest: is true once the username exists
+    ok 2 - is true once the username exists
+      ---
+      duration_ms: 3.41175
+      type: 'test'
+      ...
+    1..2
+ok 16 - usernameTaken
+  ---
+  duration_ms: 11.149708
+  type: 'suite'
+  ...
+# Subtest: insertUser
+    # Subtest: inserts a new user and returns its id and username
+    ok 1 - inserts a new user and returns its id and username
+      ---
+      duration_ms: 0.892875
+      type: 'test'
+      ...
+    # Subtest: returns null instead of throwing on a duplicate username (uniqueness race)
+    ok 2 - returns null instead of throwing on a duplicate username (uniqueness race)
+      ---
+      duration_ms: 0.726208
+      type: 'test'
+      ...
+    # Subtest: leaves the existing password untouched when it refuses a duplicate
+    ok 3 - leaves the existing password untouched when it refuses a duplicate
+      ---
+      duration_ms: 0.706209
+      type: 'test'
+      ...
+    1..3
+ok 17 - insertUser
+  ---
+  duration_ms: 2.447542
+  type: 'suite'
+  ...
+# Subtest: setPasswordHash
+    # Subtest: replaces the hash of an existing user
+    ok 1 - replaces the hash of an existing user
+      ---
+      duration_ms: 0.910416
+      type: 'test'
+      ...
+    # Subtest: reports failure for an unknown username instead of silently doing nothing
+    ok 2 - reports failure for an unknown username instead of silently doing nothing
+      ---
+      duration_ms: 0.585042
+      type: 'test'
+      ...
+    # Subtest: changes only the named user
+    ok 3 - changes only the named user
+      ---
+      duration_ms: 0.744083
+      type: 'test'
+      ...
+    1..3
+ok 18 - setPasswordHash
+  ---
+  duration_ms: 2.409875
+  type: 'suite'
+  ...
+# Subtest: connect
+    # Subtest: does not use WAL, whose -shm index is unreliable on the production bind mount
+    ok 1 - does not use WAL, whose -shm index is unreliable on the production bind mount
+      ---
+      duration_ms: 9.587
+      type: 'test'
+      ...
+    # Subtest: leaves no -wal/-shm sidecar files that a second process could unlink
+    ok 2 - leaves no -wal/-shm sidecar files that a second process could unlink
+      ---
+      duration_ms: 2.189959
+      type: 'test'
+      ...
+    # Subtest: persists committed writes to app.db itself, so a restart cannot lose them
+    ok 3 - persists committed writes to app.db itself, so a restart cannot lose them
+      ---
+      duration_ms: 2.622875
+      type: 'test'
+      ...
+    1..3
+ok 19 - connect
+  ---
+  duration_ms: 15.230333
+  type: 'suite'
+  ...
+# Subtest: createTestDb
+    # Subtest: creates a migrated in-memory database
+    ok 1 - creates a migrated in-memory database
+      ---
+      duration_ms: 4.820292
+      type: 'test'
+      ...
+    1..1
+ok 20 - createTestDb
+  ---
+  duration_ms: 5.259125
+  type: 'suite'
+  ...
+# Subtest: app shell
+    # Subtest: serves the page in the light theme by default, never cached
+    ok 1 - serves the page in the light theme by default, never cached
+      ---
+      duration_ms: 19.470417
+      type: 'test'
+      ...
+    # Subtest: paints the dark theme from the cookie before any script runs
+    ok 2 - paints the dark theme from the cookie before any script runs
+      ---
+      duration_ms: 6.453
+      type: 'test'
+      ...
+    # Subtest: serves hashed assets as immutable and other files as revalidated
+    ok 3 - serves hashed assets as immutable and other files as revalidated
+      ---
+      duration_ms: 10.37325
+      type: 'test'
+      ...
+    # Subtest: never serves a file outside the client folder
+    ok 4 - never serves a file outside the client folder
+      ---
+      duration_ms: 7.521292
+      type: 'test'
+      ...
+    # Subtest: refuses methods it does not handle
+    ok 5 - refuses methods it does not handle
+      ---
+      duration_ms: 3.75225
+      type: 'test'
+      ...
+    1..5
+ok 21 - app shell
+  ---
+  duration_ms: 51.087584
+  type: 'suite'
+  ...
+# Subtest: card recordings under /audio/
+    # Subtest: serves a recording with an audio content type and an immutable cache header
+    ok 1 - serves a recording with an audio content type and an immutable cache header
+      ---
+      duration_ms: 6.466416
+      type: 'test'
+      ...
+    # Subtest: answers a range request with 206 and a Content-Range header
+    ok 2 - answers a range request with 206 and a Content-Range header
+      ---
+      duration_ms: 3.116292
+      type: 'test'
+      ...
+    # Subtest: 404s for a recording that does not exist
+    ok 3 - 404s for a recording that does not exist
+      ---
+      duration_ms: 3.121167
+      type: 'test'
+      ...
+    # Subtest: serves the manifest with the voice name and the text-to-file map
+    ok 4 - serves the manifest with the voice name and the text-to-file map
+      ---
+      duration_ms: 8.670375
+      type: 'test'
+      ...
+    1..4
+ok 22 - card recordings under /audio/
+  ---
+  duration_ms: 21.887667
+  type: 'suite'
+  ...
+# Subtest: the auth guard
+    # Subtest: sends an anonymous visitor to /login with the path and query as next
+    ok 1 - sends an anonymous visitor to /login with the path and query as next
+      ---
+      duration_ms: 2.01375
+      type: 'test'
+      ...
+    # Subtest: lets an anonymous visitor reach /login
+    ok 2 - lets an anonymous visitor reach /login
+      ---
+      duration_ms: 2.924875
+      type: 'test'
+      ...
+    # Subtest: lets a signed-in visitor reach any other page
+    ok 3 - lets a signed-in visitor reach any other page
+      ---
+      duration_ms: 24.489959
+      type: 'test'
+      ...
+    # Subtest: bounces a signed-in visitor away from /login
+    ok 4 - bounces a signed-in visitor away from /login
+      ---
+      duration_ms: 28.006667
+      type: 'test'
+      ...
+    # Subtest: treats a made-up session cookie as signed out and clears it
+    ok 5 - treats a made-up session cookie as signed out and clears it
+      ---
+      duration_ms: 1.746083
+      type: 'test'
+      ...
+    1..5
+ok 23 - the auth guard
+  ---
+  duration_ms: 59.510917
+  type: 'suite'
+  ...
+# Subtest: POST /api/login
+    # Subtest: rejects a wrong password but preserves the typed username
+    ok 1 - rejects a wrong password but preserves the typed username
+      ---
+      duration_ms: 33.584
+      type: 'test'
+      ...
+    # Subtest: rejects an unknown username the same way
+    ok 2 - rejects an unknown username the same way
+      ---
+      duration_ms: 3.469958
+      type: 'test'
+      ...
+    # Subtest: creates a session and sets the cookie on success
+    ok 3 - creates a session and sets the cookie on success
+      ---
+      duration_ms: 30.747834
+      type: 'test'
+      ...
+    # Subtest: extends the session lifetime when remember-me is checked
+    ok 4 - extends the session lifetime when remember-me is checked
+      ---
+      duration_ms: 30.203458
+      type: 'test'
+      ...
+    # Subtest: honors a same-origin next target
+    ok 5 - honors a same-origin next target
+      ---
+      duration_ms: 38.612084
+      type: 'test'
+      ...
+    # Subtest: falls back to / for an off-site next target
+    ok 6 - falls back to / for an off-site next target
+      ---
+      duration_ms: 36.111125
+      type: 'test'
+      ...
+    # Subtest: refuses a request from another origin and creates no session
+    ok 7 - refuses a request from another origin and creates no session
+      ---
+      duration_ms: 19.465458
+      type: 'test'
+      ...
+    1..7
+ok 24 - POST /api/login
+  ---
+  duration_ms: 192.572375
+  type: 'suite'
+  ...
+# Subtest: POST /api/theme
+    # Subtest: stores the dark theme in a readable, year-long, SameSite=Lax cookie
+    ok 1 - stores the dark theme in a readable, year-long, SameSite=Lax cookie
+      ---
+      duration_ms: 3.597583
+      type: 'test'
+      ...
+    # Subtest: coerces a missing or unknown theme to light
+    ok 2 - coerces a missing or unknown theme to light
+      ---
+      duration_ms: 8.230875
+      type: 'test'
+      ...
+    # Subtest: refuses a request from another origin
+    ok 3 - refuses a request from another origin
+      ---
+      duration_ms: 2.914416
+      type: 'test'
+      ...
+    1..3
+ok 25 - POST /api/theme
+  ---
+  duration_ms: 14.9625
+  type: 'suite'
+  ...
+# Subtest: GET /api/map
+    # Subtest: refuses an anonymous visitor
+    ok 1 - refuses an anonymous visitor
+      ---
+      duration_ms: 1.995583
+      type: 'test'
+      ...
+    # Subtest: reports chapter progress and queue counts for the signed-in user, never cached
+    ok 2 - reports chapter progress and queue counts for the signed-in user, never cached
+      ---
+      duration_ms: 17.23675
+      type: 'test'
+      ...
+    1..2
+ok 26 - GET /api/map
+  ---
+  duration_ms: 19.400667
+  type: 'suite'
+  ...
+# Subtest: GET /api/stats
+    # Subtest: refuses an anonymous visitor
+    ok 1 - refuses an anonymous visitor
+      ---
+      duration_ms: 4.913625
+      type: 'test'
+      ...
+    # Subtest: reports stats and chapter progress for the signed-in user, never cached
+    ok 2 - reports stats and chapter progress for the signed-in user, never cached
+      ---
+      duration_ms: 23.983542
+      type: 'test'
+      ...
+    1..2
+ok 27 - GET /api/stats
+  ---
+  duration_ms: 29.058416
+  type: 'suite'
+  ...
+# Subtest: GET /api/practice
+    # Subtest: refuses an anonymous visitor, never cached
+    ok 1 - refuses an anonymous visitor, never cached
+      ---
+      duration_ms: 4.977375
+      type: 'test'
+      ...
+    # Subtest: returns only cards the user has rated at least once, never another user's
+    ok 2 - returns only cards the user has rated at least once, never another user's
+      ---
+      duration_ms: 32.707083
+      type: 'test'
+      ...
+    # Subtest: filters by kind and reports counts per kind
+    ok 3 - filters by kind and reports counts per kind
+      ---
+      duration_ms: 17.99225
+      type: 'test'
+      ...
+    # Subtest: never writes: review_logs and user_cards are unchanged after repeated reads
+    ok 4 - never writes: review_logs and user_cards are unchanged after repeated reads
+      ---
+      duration_ms: 31.478083
+      type: 'test'
+      ...
+    1..4
+ok 28 - GET /api/practice
+  ---
+  duration_ms: 87.401875
+  type: 'suite'
+  ...
+# Subtest: GET /api/study
+    # Subtest: refuses an anonymous visitor
+    ok 1 - refuses an anonymous visitor
+      ---
+      duration_ms: 5.493459
+      type: 'test'
+      ...
+    # Subtest: serves the current queue item with previews, never cached
+    ok 2 - serves the current queue item with previews, never cached
+      ---
+      duration_ms: 27.386209
+      type: 'test'
+      ...
+    # Subtest: reports done for now when nothing is due and today's new cards are spent
+    ok 3 - reports done for now when nothing is due and today's new cards are spent
+      ---
+      duration_ms: 23.576833
+      type: 'test'
+      ...
+    # Subtest: reports curriculumFinished once every card is introduced
+    ok 4 - reports curriculumFinished once every card is introduced
+      ---
+      duration_ms: 21.22825
+      type: 'test'
+      ...
+    # Subtest: reports laterToday when an introduced card comes back due later today
+    ok 5 - reports laterToday when an introduced card comes back due later today
+      ---
+      duration_ms: 21.912667
+      type: 'test'
+      ...
+    1..5
+ok 29 - GET /api/study
+  ---
+  duration_ms: 99.991834
+  type: 'suite'
+  ...
+# Subtest: POST /api/study/rate
+    # Subtest: refuses an anonymous visitor
+    ok 1 - refuses an anonymous visitor
+      ---
+      duration_ms: 4.571583
+      type: 'test'
+      ...
+    # Subtest: refuses a request from another origin
+    ok 2 - refuses a request from another origin
+      ---
+      duration_ms: 19.957541
+      type: 'test'
+      ...
+    # Subtest: rejects a non-integer cardId or an out-of-range rating
+    ok 3 - rejects a non-integer cardId or an out-of-range rating
+      ---
+      duration_ms: 25.798875
+      type: 'test'
+      ...
+    # Subtest: rejects a mismatched card with 409 and records nothing
+    ok 4 - rejects a mismatched card with 409 and records nothing
+      ---
+      duration_ms: 11.404583
+      type: 'test'
+      ...
+    # Subtest: accepts the expected card and records the review
+    ok 5 - accepts the expected card and records the review
+      ---
+      duration_ms: 10.347625
+      type: 'test'
+      ...
+    1..5
+ok 30 - POST /api/study/rate
+  ---
+  duration_ms: 72.280791
+  type: 'suite'
+  ...
+# Subtest: POST /logout
+    # Subtest: invalidates the session, clears the cookie, and reports /login
+    ok 1 - invalidates the session, clears the cookie, and reports /login
+      ---
+      duration_ms: 10.884375
+      type: 'test'
+      ...
+    # Subtest: still succeeds when no session cookie is present
+    ok 2 - still succeeds when no session cookie is present
+      ---
+      duration_ms: 1.865584
+      type: 'test'
+      ...
+    # Subtest: refuses a request from another origin
+    ok 3 - refuses a request from another origin
+      ---
+      duration_ms: 8.350666
+      type: 'test'
+      ...
+    1..3
+ok 31 - POST /logout
+  ---
+  duration_ms: 21.1805
+  type: 'suite'
+  ...
+# Subtest: parseCookies
+    # Subtest: reads every cookie and decodes values
+    ok 1 - reads every cookie and decodes values
+      ---
+      duration_ms: 0.470708
+      type: 'test'
+      ...
+    # Subtest: keeps the first of two cookies with one name and survives junk
+    ok 2 - keeps the first of two cookies with one name and survives junk
+      ---
+      duration_ms: 0.104875
+      type: 'test'
+      ...
+    # Subtest: is empty without a header
+    ok 3 - is empty without a header
+      ---
+      duration_ms: 0.0435
+      type: 'test'
+      ...
+    1..3
+ok 32 - parseCookies
+  ---
+  duration_ms: 2.238375
+  type: 'suite'
+  ...
+# Subtest: themeOf
+    # Subtest: is dark only for an exact dark cookie
+    ok 1 - is dark only for an exact dark cookie
+      ---
+      duration_ms: 0.065417
+      type: 'test'
+      ...
+    1..1
+ok 33 - themeOf
+  ---
+  duration_ms: 0.156708
+  type: 'suite'
+  ...
+# Subtest: sessionCookieHeader
+    # Subtest: sets an http-only, SameSite=Lax cookie with the given lifetime
+    ok 1 - sets an http-only, SameSite=Lax cookie with the given lifetime
+      ---
+      duration_ms: 0.183584
+      type: 'test'
+      ...
+    # Subtest: adds Secure only in production
+    ok 2 - adds Secure only in production
+      ---
+      duration_ms: 0.136166
+      type: 'test'
+      ...
+    # Subtest: encodes the value
+    ok 3 - encodes the value
+      ---
+      duration_ms: 0.17325
+      type: 'test'
+      ...
+    1..3
+ok 34 - sessionCookieHeader
+  ---
+  duration_ms: 0.600542
+  type: 'suite'
+  ...
+# Subtest: themeCookieHeader
+    # Subtest: is a readable, year-long, SameSite=Lax cookie with no HttpOnly
+    ok 1 - is a readable, year-long, SameSite=Lax cookie with no HttpOnly
+      ---
+      duration_ms: 0.063833
+      type: 'test'
+      ...
+    # Subtest: adds Secure only in production
+    ok 2 - adds Secure only in production
+      ---
+      duration_ms: 0.1395
+      type: 'test'
+      ...
+    1..2
+ok 35 - themeCookieHeader
+  ---
+  duration_ms: 0.370209
+  type: 'suite'
+  ...
+# Subtest: clearedSessionCookieHeader
+    # Subtest: expires the cookie immediately
+    ok 1 - expires the cookie immediately
+      ---
+      duration_ms: 0.113542
+      type: 'test'
+      ...
+    1..1
+ok 36 - clearedSessionCookieHeader
+  ---
+  duration_ms: 0.173917
+  type: 'suite'
+  ...
+# Error: ENOENT: no such file or directory, open '/nonexistent-client-dir/index.html'
+#     at async open (node:internal/fs/promises:639:25)
+#     at async readFile (node:internal/fs/promises:1252:14)
+#     at async sendIndex (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:266:20)
+#     at async handle (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:377:3) {
+#   errno: -2,
+#   code: 'ENOENT',
+#   syscall: 'open',
+#   path: '/nonexistent-client-dir/index.html'
+# }
+# Subtest: error reporting
+    # Subtest: sends an unexpected error with its method and path, and nothing the visitor typed
+    ok 1 - sends an unexpected error with its method and path, and nothing the visitor typed
+      ---
+      duration_ms: 137.033792
+      type: 'test'
+      ...
+    # Subtest: does not report the rejections the app makes on purpose
+    ok 2 - does not report the rejections the app makes on purpose
+      ---
+      duration_ms: 121.027833
+      type: 'test'
+      ...
+# Error: ENOENT: no such file or directory, open '/nonexistent-client-dir/index.html'
+#     at async open (node:internal/fs/promises:639:25)
+#     at async readFile (node:internal/fs/promises:1252:14)
+#     at async sendIndex (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:266:20)
+#     at async handle (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:377:3) {
+#   errno: -2,
+#   code: 'ENOENT',
+#   syscall: 'open',
+#   path: '/nonexistent-client-dir/index.html'
+# }
+    # Subtest: sends nothing when no DSN is set
+    ok 3 - sends nothing when no DSN is set
+      ---
+      duration_ms: 58.388042
+      type: 'test'
+      ...
+# Error: ENOENT: no such file or directory, open '/nonexistent-client-dir/index.html'
+#     at async open (node:internal/fs/promises:639:25)
+#     at async readFile (node:internal/fs/promises:1252:14)
+#     at async sendIndex (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:266:20)
+#     at async handle (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:377:3) {
+#   errno: -2,
+#   code: 'ENOENT',
+#   syscall: 'open',
+#   path: '/nonexistent-client-dir/index.html'
+# }
+# Error: ENOENT: no such file or directory, open '/nonexistent-client-dir/index.html'
+#     at async open (node:internal/fs/promises:639:25)
+#     at async readFile (node:internal/fs/promises:1252:14)
+#     at async sendIndex (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:266:20)
+#     at async handle (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:377:3) {
+#   errno: -2,
+#   code: 'ENOENT',
+#   syscall: 'open',
+#   path: '/nonexistent-client-dir/index.html'
+# }
+    # Subtest: still answers when the tracker is down or the DSN is not an address
+    ok 4 - still answers when the tracker is down or the DSN is not an address
+      ---
+      duration_ms: 11.458958
+      type: 'test'
+      ...
+    1..4
+ok 37 - error reporting
+  ---
+  duration_ms: 328.571667
+  type: 'suite'
+  ...
+# Subtest: practiceCards
+    # Subtest: returns only the user's learned cards, never an unmet or another user's card
+    ok 1 - returns only the user's learned cards, never an unmet or another user's card
+      ---
+      duration_ms: 8.362958
+      type: 'test'
+      ...
+    # Subtest: filters by unit kind
+    ok 2 - filters by unit kind
+      ---
+      duration_ms: 4.197792
+      type: 'test'
+      ...
+    # Subtest: returns nothing for a user who has learned nothing
+    ok 3 - returns nothing for a user who has learned nothing
+      ---
+      duration_ms: 1.532792
+      type: 'test'
+      ...
+    # Subtest: never writes to user_cards or review_logs
+    ok 4 - never writes to user_cards or review_logs
+      ---
+      duration_ms: 9.264
+      type: 'test'
+      ...
+    1..4
+ok 38 - practiceCards
+  ---
+  duration_ms: 24.0275
+  type: 'suite'
+  ...
+# Subtest: practiceCounts
+    # Subtest: counts learned cards per kind for only that user
+    ok 1 - counts learned cards per kind for only that user
+      ---
+      duration_ms: 3.616375
+      type: 'test'
+      ...
+    1..1
+ok 39 - practiceCounts
+  ---
+  duration_ms: 4.125291
+  type: 'suite'
+  ...
+# Subtest: chapterProgress
+    # Subtest: reports zero progress and marks the first unit current
+    ok 1 - reports zero progress and marks the first unit current
+      ---
+      duration_ms: 11.274458
+      type: 'test'
+      ...
+    # Subtest: counts introduced cards
+    ok 2 - counts introduced cards
+      ---
+      duration_ms: 5.021834
+      type: 'test'
+      ...
+    # Subtest: marks a fully introduced unit done and advances current
+    ok 3 - marks a fully introduced unit done and advances current
+      ---
+      duration_ms: 7.590666
+      type: 'test'
+      ...
+    # Subtest: counts a card as mature only at stability >= 21 in Review state
+    ok 4 - counts a card as mature only at stability >= 21 in Review state
+      ---
+      duration_ms: 6.839708
+      type: 'test'
+      ...
+    # Subtest: marks every unit done when the curriculum is finished
+    ok 5 - marks every unit done when the curriculum is finished
+      ---
+      duration_ms: 2.280209
+      type: 'test'
+      ...
+    # Subtest: exposes each chapter kind so the map can draw track headings
+    ok 6 - exposes each chapter kind so the map can draw track headings
+      ---
+      duration_ms: 3.60075
+      type: 'test'
+      ...
+    1..6
+ok 40 - chapterProgress
+  ---
+  duration_ms: 37.9965
+  type: 'suite'
+  ...
+# Subtest: currentUnitId
+    # Subtest: is the first unit when nothing is introduced
+    ok 1 - is the first unit when nothing is introduced
+      ---
+      duration_ms: 7.338375
+      type: 'test'
+      ...
+    # Subtest: advances only once every card in a unit is introduced
+    ok 2 - advances only once every card in a unit is introduced
+      ---
+      duration_ms: 3.744583
+      type: 'test'
+      ...
+    # Subtest: crosses chapter boundaries in global order
+    ok 3 - crosses chapter boundaries in global order
+      ---
+      duration_ms: 4.164542
+      type: 'test'
+      ...
+    # Subtest: is null when the curriculum is exhausted
+    ok 4 - is null when the curriculum is exhausted
+      ---
+      duration_ms: 8.080209
+      type: 'test'
+      ...
+    1..4
+ok 41 - currentUnitId
+  ---
+  duration_ms: 23.960708
+  type: 'suite'
+  ...
+# Subtest: queueCounts
+    # Subtest: offers new cards up to the unit daily cap
+    ok 1 - offers new cards up to the unit daily cap
+      ---
+      duration_ms: 1.748458
+      type: 'test'
+      ...
+    # Subtest: decrements the cap as cards are introduced today
+    ok 2 - decrements the cap as cards are introduced today
+      ---
+      duration_ms: 1.954416
+      type: 'test'
+      ...
+    # Subtest: resets the cap the next day
+    ok 3 - resets the cap the next day
+      ---
+      duration_ms: 1.787875
+      type: 'test'
+      ...
+    # Subtest: counts due reviews across every introduced unit
+    ok 4 - counts due reviews across every introduced unit
+      ---
+      duration_ms: 1.804167
+      type: 'test'
+      ...
+    1..4
+ok 42 - queueCounts
+  ---
+  duration_ms: 7.450625
+  type: 'suite'
+  ...
+# Subtest: nextQueueItem
+    # Subtest: serves a due review before a new card
+    ok 1 - serves a due review before a new card
+      ---
+      duration_ms: 8.731083
+      type: 'test'
+      ...
+    # Subtest: serves new cards in card order when nothing is due
+    ok 2 - serves new cards in card order when nothing is due
+      ---
+      duration_ms: 3.475875
+      type: 'test'
+      ...
+    # Subtest: returns null when the cap is spent and nothing is due
+    ok 3 - returns null when the cap is spent and nothing is due
+      ---
+      duration_ms: 2.079958
+      type: 'test'
+      ...
+    # Subtest: never pulls a new card from a later unit
+    ok 4 - never pulls a new card from a later unit
+      ---
+      duration_ms: 2.08025
+      type: 'test'
+      ...
+    # Subtest: surfaces a due review from an earlier unit while the current unit is in a later chapter
+    ok 5 - surfaces a due review from an earlier unit while the current unit is in a later chapter
+      ---
+      duration_ms: 2.280958
+      type: 'test'
+      ...
+    1..5
+ok 43 - nextQueueItem
+  ---
+  duration_ms: 18.8485
+  type: 'suite'
+  ...
+# Subtest: daily cap composes across unit boundaries
+    # Subtest: does not grant a fresh allowance when the current unit finishes mid-day
+    ok 1 - does not grant a fresh allowance when the current unit finishes mid-day
+      ---
+      duration_ms: 9.973583
+      type: 'test'
+      ...
+    # Subtest: floors newAvailable at zero when rolling into a unit with a smaller cap than already spent
+    ok 2 - floors newAvailable at zero when rolling into a unit with a smaller cap than already spent
+      ---
+      duration_ms: 3.364
+      type: 'test'
+      ...
+    1..2
+ok 44 - daily cap composes across unit boundaries
+  ---
+  duration_ms: 13.394
+  type: 'suite'
+  ...
+# Subtest: nextDueTime
+    # Subtest: is null when nothing has been introduced
+    ok 1 - is null when nothing has been introduced
+      ---
+      duration_ms: 1.235875
+      type: 'test'
+      ...
+    # Subtest: finds the earliest future due time across every unit
+    ok 2 - finds the earliest future due time across every unit
+      ---
+      duration_ms: 1.518125
+      type: 'test'
+      ...
+    # Subtest: ignores cards already due (nextQueueItem would serve those instead)
+    ok 3 - ignores cards already due (nextQueueItem would serve those instead)
+      ---
+      duration_ms: 1.261583
+      type: 'test'
+      ...
+    1..3
+ok 45 - nextDueTime
+  ---
+  duration_ms: 4.126833
+  type: 'suite'
+  ...
+# Subtest: recordReview
+    # Subtest: creates a user_cards row on first review and updates it on the second
+    ok 1 - creates a user_cards row on first review and updates it on the second
+      ---
+      duration_ms: 5.026708
+      type: 'test'
+      ...
+    1..1
+ok 46 - recordReview
+  ---
+  duration_ms: 5.093041
+  type: 'suite'
+  ...
+# Subtest: newUserCard
+    # Subtest: starts in the New state, due now, never reviewed
+    ok 1 - starts in the New state, due now, never reviewed
+      ---
+      duration_ms: 1.657208
+      type: 'test'
+      ...
+    1..1
+ok 47 - newUserCard
+  ---
+  duration_ms: 2.361708
+  type: 'suite'
+  ...
+# Subtest: previewRatings
+    # Subtest: returns four options labelled Again through Easy
+    ok 1 - returns four options labelled Again through Easy
+      ---
+      duration_ms: 2.298208
+      type: 'test'
+      ...
+    # Subtest: gives every option a non-empty interval label
+    ok 2 - gives every option a non-empty interval label
+      ---
+      duration_ms: 0.510333
+      type: 'test'
+      ...
+    # Subtest: never schedules Easy sooner than Good
+    ok 3 - never schedules Easy sooner than Good
+      ---
+      duration_ms: 1.461916
+      type: 'test'
+      ...
+    # Subtest: keeps the button ordering invariant hard <= good < easy across many card states
+    ok 4 - keeps the button ordering invariant hard <= good < easy across many card states
+      ---
+      duration_ms: 2.749292
+      type: 'test'
+      ...
+    1..4
+ok 48 - previewRatings
+  ---
+  duration_ms: 7.256459
+  type: 'suite'
+  ...
+# Subtest: applyRating
+    # Subtest: advances reps and stamps lastReview
+    ok 1 - advances reps and stamps lastReview
+      ---
+      duration_ms: 0.605666
+      type: 'test'
+      ...
+    # Subtest: pushes the due date into the future
+    ok 2 - pushes the due date into the future
+      ---
+      duration_ms: 0.562
+      type: 'test'
+      ...
+    # Subtest: counts a lapse when a Review-state card is rated Again
+    ok 3 - counts a lapse when a Review-state card is rated Again
+      ---
+      duration_ms: 0.431792
+      type: 'test'
+      ...
+    # Subtest: produces a log snapshotting the pre-review state
+    ok 4 - produces a log snapshotting the pre-review state
+      ---
+      duration_ms: 0.250084
+      type: 'test'
+      ...
+    # Subtest: round-trips through ISO strings without drift
+    ok 5 - round-trips through ISO strings without drift
+      ---
+      duration_ms: 0.541125
+      type: 'test'
+      ...
+    1..5
+ok 49 - applyRating
+  ---
+  duration_ms: 2.738708
+  type: 'suite'
+  ...
+# Subtest: formatInterval
+    # Subtest: formats minutes, hours, days, months and years
+    ok 1 - formats minutes, hours, days, months and years
+      ---
+      duration_ms: 0.120167
+      type: 'test'
+      ...
+    1..1
+ok 50 - formatInterval
+  ---
+  duration_ms: 0.185459
+  type: 'suite'
+  ...
+# Subtest: curriculum
+    # Subtest: has eleven chapters in track order
+    ok 1 - has eleven chapters in track order
+      ---
+      duration_ms: 1.922833
+      type: 'test'
+      ...
+    # Subtest: groups chapters into four contiguous tracks
+    ok 2 - groups chapters into four contiguous tracks
+      ---
+      duration_ms: 0.112333
+      type: 'test'
+      ...
+    # Subtest: keeps all 50 units, and regroups the 40 non-kana ones without loss
+    ok 3 - keeps all 50 units, and regroups the 40 non-kana ones without loss
+      ---
+      duration_ms: 0.085125
+      type: 'test'
+      ...
+    # Subtest: keeps all 667 cards
+    ok 4 - keeps all 667 cards
+      ---
+      duration_ms: 0.045334
+      type: 'test'
+      ...
+    # Subtest: keeps the four kanji units together in Basic Kanji, 20 cards each
+    ok 5 - keeps the four kanji units together in Basic Kanji, 20 cards each
+      ---
+      duration_ms: 0.069542
+      type: 'test'
+      ...
+    # Subtest: spreads the 19 vocab units across four chapters, all capped at 8/day
+    ok 6 - spreads the 19 vocab units across four chapters, all capped at 8/day
+      ---
+      duration_ms: 0.062833
+      type: 'test'
+      ...
+    # Subtest: spreads the 17 grammar units across four chapters
+    ok 7 - spreads the 17 grammar units across four chapters
+      ---
+      duration_ms: 0.096292
+      type: 'test'
+      ...
+    # Subtest: leaves the two kana chapters untouched, vocab unit and all
+    ok 8 - leaves the two kana chapters untouched, vocab unit and all
+      ---
+      duration_ms: 0.13
+      type: 'test'
+      ...
+    # Subtest: every card has non-empty front and back fields
+    ok 9 - every card has non-empty front and back fields
+      ---
+      duration_ms: 1.487959
+      type: 'test'
+      ...
+    # Subtest: has no duplicate card fronts across the whole curriculum
+    ok 10 - has no duplicate card fronts across the whole curriculum
+      ---
+      duration_ms: 1.444375
+      type: 'test'
+      ...
+    1..10
+ok 51 - curriculum
+  ---
+  duration_ms: 6.652875
+  type: 'suite'
+  ...
+# Subtest: groupIntoChapters
+    # Subtest: places each named unit in its chapter, in the order named
+    ok 1 - places each named unit in its chapter, in the order named
+      ---
+      duration_ms: 1.05975
+      type: 'test'
+      ...
+    # Subtest: carries the unit object through unchanged, not a copy
+    ok 2 - carries the unit object through unchanged, not a copy
+      ---
+      duration_ms: 0.07075
+      type: 'test'
+      ...
+    # Subtest: throws when a chapter names a unit that does not exist
+    ok 3 - throws when a chapter names a unit that does not exist
+      ---
+      duration_ms: 0.151875
+      type: 'test'
+      ...
+    # Subtest: throws when a unit is left out of every chapter
+    ok 4 - throws when a unit is left out of every chapter
+      ---
+      duration_ms: 0.098
+      type: 'test'
+      ...
+    # Subtest: throws when a unit is claimed by two chapters
+    ok 5 - throws when a unit is claimed by two chapters
+      ---
+      duration_ms: 0.051291
+      type: 'test'
+      ...
+    # Subtest: throws when the pool itself has duplicate titles, since titles are the key
+    ok 6 - throws when the pool itself has duplicate titles, since titles are the key
+      ---
+      duration_ms: 0.084541
+      type: 'test'
+      ...
+    1..6
+ok 52 - groupIntoChapters
+  ---
+  duration_ms: 2.032167
+  type: 'suite'
+  ...
+# Subtest: kana chapters
+    # Subtest: hiragana has the five expected units
+    ok 1 - hiragana has the five expected units
+      ---
+      duration_ms: 0.947541
+      type: 'test'
+      ...
+    # Subtest: hiragana unit card counts match the curriculum
+    ok 2 - hiragana unit card counts match the curriculum
+      ---
+      duration_ms: 0.058542
+      type: 'test'
+      ...
+    # Subtest: katakana unit card counts match the curriculum
+    ok 3 - katakana unit card counts match the curriculum
+      ---
+      duration_ms: 0.04575
+      type: 'test'
+      ...
+    # Subtest: every kana card has a non-empty char, romaji and mnemonic
+    ok 4 - every kana card has a non-empty char, romaji and mnemonic
+      ---
+      duration_ms: 0.168375
+      type: 'test'
+      ...
+    # Subtest: has no duplicate fronts within a chapter
+    ok 5 - has no duplicate fronts within a chapter
+      ---
+      duration_ms: 0.126375
+      type: 'test'
+      ...
+    1..5
+ok 53 - kana chapters
+  ---
+  duration_ms: 2.030625
+  type: 'suite'
+  ...
+# Subtest: curriculum naming scheme
+    # Subtest: numbers nothing positionally
+    ok 1 - numbers nothing positionally
+      ---
+      duration_ms: 1.021084
+      type: 'test'
+      ...
+    # Subtest: uses a spaced em dash for glosses, never a colon
+    ok 2 - uses a spaced em dash for glosses, never a colon
+      ---
+      duration_ms: 0.093667
+      type: 'test'
+      ...
+    # Subtest: uses "&" rather than "and"
+    ok 3 - uses "&" rather than "and"
+      ---
+      duration_ms: 0.123583
+      type: 'test'
+      ...
+    # Subtest: is written in English, with no CJK characters
+    ok 4 - is written in English, with no CJK characters
+      ---
+      duration_ms: 0.061208
+      type: 'test'
+      ...
+    # Subtest: titles chapters in Title Case and units in sentence case
+    ok 5 - titles chapters in Title Case and units in sentence case
+      ---
+      duration_ms: 0.474792
+      type: 'test'
+      ...
+    # Subtest: never prefixes a unit with its own track or chapter name
+    ok 6 - never prefixes a unit with its own track or chapter name
+      ---
+      duration_ms: 0.160875
+      type: 'test'
+      ...
+    # Subtest: gives the Hiragana and Katakana chapters parallel unit names
+    ok 7 - gives the Hiragana and Katakana chapters parallel unit names
+      ---
+      duration_ms: 0.803125
+      type: 'test'
+      ...
+    # Subtest: has no leading, trailing, or doubled whitespace
+    ok 8 - has no leading, trailing, or doubled whitespace
+      ---
+      duration_ms: 0.444292
+      type: 'test'
+      ...
+    1..8
+ok 54 - curriculum naming scheme
+  ---
+  duration_ms: 4.043625
+  type: 'suite'
+  ...
+# Subtest: seedIfEmpty
+    # Subtest: inserts every chapter, unit and card
+    ok 1 - inserts every chapter, unit and card
+      ---
+      duration_ms: 27.385042
+      type: 'test'
+      ...
+    # Subtest: assigns 1-based order within each parent
+    ok 2 - assigns 1-based order within each parent
+      ---
+      duration_ms: 32.524583
+      type: 'test'
+      ...
+    # Subtest: assigns contiguous 1-based order for units within every chapter, and cards within every unit
+    ok 3 - assigns contiguous 1-based order for units within every chapter, and cards within every unit
+      ---
+      duration_ms: 11.603292
+      type: 'test'
+      ...
+    # Subtest: is idempotent — a second call inserts nothing
+    ok 4 - is idempotent — a second call inserts nothing
+      ---
+      duration_ms: 20.111375
+      type: 'test'
+      ...
+    # Subtest: is idempotent when the emptiness check runs inside the write transaction
+    ok 5 - is idempotent when the emptiness check runs inside the write transaction
+      ---
+      duration_ms: 12.957666
+      type: 'test'
+      ...
+    # Subtest: stores faces as parseable JSON
+    ok 6 - stores faces as parseable JSON
+      ---
+      duration_ms: 14.169875
+      type: 'test'
+      ...
+    # Subtest: round-trips every card front/back exactly against the source curriculum
+    ok 7 - round-trips every card front/back exactly against the source curriculum
+      ---
+      duration_ms: 10.204417
+      type: 'test'
+      ...
+    1..7
+ok 55 - seedIfEmpty
+  ---
+  duration_ms: 130.559625
+  type: 'suite'
+  ...
+# Subtest: syncCurriculumTitles
+    # Subtest: rewrites stale titles to match the curriculum
+    ok 1 - rewrites stale titles to match the curriculum
+      ---
+      duration_ms: 22.794791
+      type: 'test'
+      ...
+    # Subtest: leaves a freshly seeded database alone
+    ok 2 - leaves a freshly seeded database alone
+      ---
+      duration_ms: 10.75475
+      type: 'test'
+      ...
+    # Subtest: is idempotent — the second run writes nothing
+    ok 3 - is idempotent — the second run writes nothing
+      ---
+      duration_ms: 20.011
+      type: 'test'
+      ...
+    # Subtest: preserves study progress and card identity
+    ok 4 - preserves study progress and card identity
+      ---
+      duration_ms: 20.66825
+      type: 'test'
+      ...
+    # Subtest: writes nothing when the chapter count has diverged
+    ok 5 - writes nothing when the chapter count has diverged
+      ---
+      duration_ms: 9.536708
+      type: 'test'
+      ...
+    # Subtest: writes nothing when a chapter has gained a unit
+    ok 6 - writes nothing when a chapter has gained a unit
+      ---
+      duration_ms: 18.381833
+      type: 'test'
+      ...
+    # Subtest: writes nothing when unit order values have gaps
+    ok 7 - writes nothing when unit order values have gaps
+      ---
+      duration_ms: 12.415709
+      type: 'test'
+      ...
+    # Subtest: skips an empty database without complaint
+    ok 8 - skips an empty database without complaint
+      ---
+      duration_ms: 0.774375
+      type: 'test'
+      ...
+    1..8
+ok 56 - syncCurriculumTitles
+  ---
+  duration_ms: 116.26675
+  type: 'suite'
+  ...
+# Subtest: userStats
+    # Subtest: is all zeros for a fresh user
+    ok 1 - is all zeros for a fresh user
+      ---
+      duration_ms: 9.390333
+      type: 'test'
+      ...
+    # Subtest: splits learned cards into mature and young
+    ok 2 - splits learned cards into mature and young
+      ---
+      duration_ms: 1.833792
+      type: 'test'
+      ...
+    # Subtest: computes retention from Review-state reviews only
+    ok 3 - computes retention from Review-state reviews only
+      ---
+      duration_ms: 1.531458
+      type: 'test'
+      ...
+    # Subtest: counts a streak of consecutive days ending today
+    ok 4 - counts a streak of consecutive days ending today
+      ---
+      duration_ms: 1.340083
+      type: 'test'
+      ...
+    # Subtest: keeps the streak alive when today has no reviews yet but yesterday did
+    ok 5 - keeps the streak alive when today has no reviews yet but yesterday did
+      ---
+      duration_ms: 3.849833
+      type: 'test'
+      ...
+    # Subtest: breaks the streak after a missed day
+    ok 6 - breaks the streak after a missed day
+      ---
+      duration_ms: 1.551666
+      type: 'test'
+      ...
+    # Subtest: handles a streak spanning a month boundary
+    ok 7 - handles a streak spanning a month boundary
+      ---
+      duration_ms: 1.307041
+      type: 'test'
+      ...
+    # Subtest: counts cards due today and tomorrow
+    ok 8 - counts cards due today and tomorrow
+      ---
+      duration_ms: 1.257833
+      type: 'test'
+      ...
+    # Subtest: buckets reviews by UTC day for the heatmap
+    ok 9 - buckets reviews by UTC day for the heatmap
+      ---
+      duration_ms: 1.957
+      type: 'test'
+      ...
+    # Subtest: never reviewed has a streak of zero, not a crash
+    ok 10 - never reviewed has a streak of zero, not a crash
+      ---
+      duration_ms: 1.196291
+      type: 'test'
+      ...
+    # Subtest: resolves a streak longer than the heatmap window
+    ok 11 - resolves a streak longer than the heatmap window
+      ---
+      duration_ms: 15.517709
+      type: 'test'
+      ...
+    # Subtest: still resolves a long streak on a Saturday, when the window has no future columns
+    ok 12 - still resolves a long streak on a Saturday, when the window has no future columns
+      ---
+      duration_ms: 21.883708
+      type: 'test'
+      ...
+    1..12
+ok 57 - userStats
+  ---
+  duration_ms: 63.543333
+  type: 'suite'
+  ...
+# Subtest: utcDayStart
+    # Subtest: truncates to midnight UTC
+    ok 1 - truncates to midnight UTC
+      ---
+      duration_ms: 1.926875
+      type: 'test'
+      ...
+    # Subtest: is a fixed point at exactly midnight
+    ok 2 - is a fixed point at exactly midnight
+      ---
+      duration_ms: 0.137208
+      type: 'test'
+      ...
+    # Subtest: keeps 23:59:59.999 on the same day
+    ok 3 - keeps 23:59:59.999 on the same day
+      ---
+      duration_ms: 0.088625
+      type: 'test'
+      ...
+    # Subtest: shifts forward across a month boundary
+    ok 4 - shifts forward across a month boundary
+      ---
+      duration_ms: 0.1985
+      type: 'test'
+      ...
+    # Subtest: shifts backward across a year boundary
+    ok 5 - shifts backward across a year boundary
+      ---
+      duration_ms: 0.098958
+      type: 'test'
+      ...
+    # Subtest: handles leap-day arithmetic
+    ok 6 - handles leap-day arithmetic
+      ---
+      duration_ms: 0.077
+      type: 'test'
+      ...
+    1..6
+ok 58 - utcDayStart
+  ---
+  duration_ms: 3.441917
+  type: 'suite'
+  ...
+# Subtest: recordingText
+    # Subtest: is the character for a kana card
+    ok 1 - is the character for a kana card
+      ---
+      duration_ms: 0.817792
+      type: 'test'
+      ...
+    # Subtest: is the word for a vocab card
+    ok 2 - is the word for a vocab card
+      ---
+      duration_ms: 0.103291
+      type: 'test'
+      ...
+    # Subtest: is the example word without its reading and meaning for a kanji card
+    ok 3 - is the example word without its reading and meaning for a kanji card
+      ---
+      duration_ms: 0.163583
+      type: 'test'
+      ...
+    # Subtest: is the Japanese sentence without the bracketed English for a grammar card
+    ok 4 - is the Japanese sentence without the bracketed English for a grammar card
+      ---
+      duration_ms: 0.078875
+      type: 'test'
+      ...
+    1..4
+ok 59 - recordingText
+  ---
+  duration_ms: 2.311792
+  type: 'suite'
+  ...
+# Subtest: recordingUrl
+    # Subtest: builds an /audio/ url when the manifest has a matching file
+    ok 1 - builds an /audio/ url when the manifest has a matching file
+      ---
+      duration_ms: 0.2785
+      type: 'test'
+      ...
+    # Subtest: returns null when the manifest has no matching file
+    ok 2 - returns null when the manifest has no matching file
+      ---
+      duration_ms: 0.076042
+      type: 'test'
+      ...
+    1..2
+ok 60 - recordingUrl
+  ---
+  duration_ms: 0.461541
+  type: 'suite'
+  ...
+# Subtest: parseCardFaces
+    # Subtest: round-trips a kana card
+    ok 1 - round-trips a kana card
+      ---
+      duration_ms: 0.896792
+      type: 'test'
+      ...
+    # Subtest: round-trips a vocab card
+    ok 2 - round-trips a vocab card
+      ---
+      duration_ms: 0.066417
+      type: 'test'
+      ...
+    # Subtest: throws on malformed JSON rather than returning junk
+    ok 3 - throws on malformed JSON rather than returning junk
+      ---
+      duration_ms: 0.1345
+      type: 'test'
+      ...
+    1..3
+ok 61 - parseCardFaces
+  ---
+  duration_ms: 1.684375
+  type: 'suite'
+  ...
+# Subtest: heatmapRange
+    # Subtest: spans exactly the grid the component draws, whatever the weekday
+    ok 1 - spans exactly the grid the component draws, whatever the weekday
+      ---
+      duration_ms: 1.277208
+      type: 'test'
+      ...
+    # Subtest: ends on a Saturday so the last column is a complete week
+    ok 2 - ends on a Saturday so the last column is a complete week
+      ---
+      duration_ms: 0.084084
+      type: 'test'
+      ...
+    # Subtest: always contains today
+    ok 3 - always contains today
+      ---
+      duration_ms: 0.068458
+      type: 'test'
+      ...
+    # Subtest: starts no earlier than a window anchored on today, which is what made the query and grid disagree
+    ok 4 - starts no earlier than a window anchored on today, which is what made the query and grid disagree
+      ---
+      duration_ms: 0.072458
+      type: 'test'
+      ...
+    # Subtest: never labels two columns closer together than a label is wide
+    ok 5 - never labels two columns closer together than a label is wide
+      ---
+      duration_ms: 14.029917
+      type: 'test'
+      ...
+    # Subtest: leaves room after the last label so it cannot overflow the right edge
+    ok 6 - leaves room after the last label so it cannot overflow the right edge
+      ---
+      duration_ms: 5.607792
+      type: 'test'
+      ...
+    # Subtest: still labels most of the year — the spacing rule must not swallow months
+    ok 7 - still labels most of the year — the spacing rule must not swallow months
+      ---
+      duration_ms: 0.449208
+      type: 'test'
+      ...
+    # Subtest: drops the leading partial month that used to collide with the next one
+    ok 8 - drops the leading partial month that used to collide with the next one
+      ---
+      duration_ms: 0.272917
+      type: 'test'
+      ...
+    # Subtest: is unaffected by the local timezone of the host
+    ok 9 - is unaffected by the local timezone of the host
+      ---
+      duration_ms: 0.285416
+      type: 'test'
+      ...
+    1..9
+ok 62 - heatmapRange
+  ---
+  duration_ms: 23.342792
+  type: 'suite'
+  ...
+# Subtest: heatmapCells
+    # Subtest: produces one cell per day of the window, in 53 columns of 7 rows
+    ok 1 - produces one cell per day of the window, in 53 columns of 7 rows
+      ---
+      duration_ms: 0.949917
+      type: 'test'
+      ...
+    # Subtest: matches the window's start and end dates
+    ok 2 - matches the window's start and end dates
+      ---
+      duration_ms: 0.6405
+      type: 'test'
+      ...
+    # Subtest: marks exactly one cell as today, on the last column
+    ok 3 - marks exactly one cell as today, on the last column
+      ---
+      duration_ms: 0.626
+      type: 'test'
+      ...
+    # Subtest: gives zero-review days level 0 and shades the rest by quarters of the busiest day
+    ok 4 - gives zero-review days level 0 and shades the rest by quarters of the busiest day
+      ---
+      duration_ms: 0.731708
+      type: 'test'
+      ...
+    # Subtest: never shades an empty window
+    ok 5 - never shades an empty window
+      ---
+      duration_ms: 0.625833
+      type: 'test'
+      ...
+    1..5
+ok 63 - heatmapCells
+  ---
+  duration_ms: 3.845375
+  type: 'suite'
+  ...
+# Subtest: monthByColumn
+    # Subtest: has one month per column, matching the heatmap grid's own month-labelling basis
+    ok 1 - has one month per column, matching the heatmap grid's own month-labelling basis
+      ---
+      duration_ms: 1.354791
+      type: 'test'
+      ...
+    1..1
+ok 64 - monthByColumn
+  ---
+  duration_ms: 1.424125
+  type: 'suite'
+  ...
+# Subtest: motionDuration
+    # Subtest: passes the duration through when motion is welcome
+    ok 1 - passes the duration through when motion is welcome
+      ---
+      duration_ms: 0.341042
+      type: 'test'
+      ...
+    # Subtest: collapses to zero under reduced motion
+    ok 2 - collapses to zero under reduced motion
+      ---
+      duration_ms: 0.046459
+      type: 'test'
+      ...
+    # Subtest: collapses every duration, including long ones
+    ok 3 - collapses every duration, including long ones
+      ---
+      duration_ms: 0.074
+      type: 'test'
+      ...
+    1..3
+ok 65 - motionDuration
+  ---
+  duration_ms: 0.981459
+  type: 'suite'
+  ...
+# Subtest: easeOutCubic
+    # Subtest: starts at 0 and ends at 1
+    ok 1 - starts at 0 and ends at 1
+      ---
+      duration_ms: 0.049917
+      type: 'test'
+      ...
+    # Subtest: decelerates: later progress gains less than earlier progress
+    ok 2 - decelerates: later progress gains less than earlier progress
+      ---
+      duration_ms: 0.185334
+      type: 'test'
+      ...
+    1..2
+ok 66 - easeOutCubic
+  ---
+  duration_ms: 0.348208
+  type: 'suite'
+  ...
+# Subtest: practice deck ordering
+    # Subtest: starts with a shuffled permutation of every card
+    ok 1 - starts with a shuffled permutation of every card
+      ---
+      duration_ms: 0.949
+      type: 'test'
+      ...
+    # Subtest: shows every card once before any repeats, across many cycles
+    ok 2 - shows every card once before any repeats, across many cycles
+      ---
+      duration_ms: 0.311792
+      type: 'test'
+      ...
+    # Subtest: keeps re-showing the only card when there is just one
+    ok 3 - keeps re-showing the only card when there is just one
+      ---
+      duration_ms: 0.06
+      type: 'test'
+      ...
+    # Subtest: defers the current card 4 to 6 cards ahead when enough remain
+    ok 4 - defers the current card 4 to 6 cards ahead when enough remain
+      ---
+      duration_ms: 0.064416
+      type: 'test'
+      ...
+    # Subtest: defers to the end of the queue when fewer cards remain than the delay
+    ok 5 - defers to the end of the queue when fewer cards remain than the delay
+      ---
+      duration_ms: 0.04075
+      type: 'test'
+      ...
+    # Subtest: defers to immediate re-show when it is the only card in the deck
+    ok 6 - defers to immediate re-show when it is the only card in the deck
+      ---
+      duration_ms: 0.084417
+      type: 'test'
+      ...
+    1..6
+ok 67 - practice deck ordering
+  ---
+  duration_ms: 2.069792
+  type: 'suite'
+  ...
+# Subtest: shouldRevalidate
+    # Subtest: revalidates a tab restored from the back/forward cache
+    ok 1 - revalidates a tab restored from the back/forward cache
+      ---
+      duration_ms: 0.423083
+      type: 'test'
+      ...
+    # Subtest: revalidates a tab that was hidden and came back
+    ok 2 - revalidates a tab that was hidden and came back
+      ---
+      duration_ms: 0.046041
+      type: 'test'
+      ...
+    # Subtest: does nothing when the tab was never hidden
+    ok 3 - does nothing when the tab was never hidden
+      ---
+      duration_ms: 0.038166
+      type: 'test'
+      ...
+    # Subtest: never revalidates while a rating is in flight
+    ok 4 - never revalidates while a rating is in flight
+      ---
+      duration_ms: 0.080792
+      type: 'test'
+      ...
+    # Subtest: never revalidates a bfcache restore while the answer is revealed but unrated
+    ok 5 - never revalidates a bfcache restore while the answer is revealed but unrated
+      ---
+      duration_ms: 0.036292
+      type: 'test'
+      ...
+    # Subtest: never revalidates a visibility restore while the answer is revealed but unrated
+    ok 6 - never revalidates a visibility restore while the answer is revealed but unrated
+      ---
+      duration_ms: 0.031417
+      type: 'test'
+      ...
+    1..6
+ok 68 - shouldRevalidate
+  ---
+  duration_ms: 1.188042
+  type: 'suite'
+  ...
+# Subtest: toRomaji
+    # Subtest: writes the base Hepburn consonants the way a learner types them
+    ok 1 - writes the base Hepburn consonants the way a learner types them
+      ---
+      duration_ms: 0.636917
+      type: 'test'
+      ...
+    # Subtest: combines small ゃ ゅ ょ into one mora
+    ok 2 - combines small ゃ ゅ ょ into one mora
+      ---
+      duration_ms: 0.05775
+      type: 'test'
+      ...
+    # Subtest: doubles the next consonant for small っ, using t before a ch- mora
+    ok 3 - doubles the next consonant for small っ, using t before a ch- mora
+      ---
+      duration_ms: 0.057542
+      type: 'test'
+      ...
+    # Subtest: writes long vowels as spelled, with ー repeating the vowel before it
+    ok 4 - writes long vowels as spelled, with ー repeating the vowel before it
+      ---
+      duration_ms: 0.084458
+      type: 'test'
+      ...
+    # Subtest: writes ん before a vowel or y as n'
+    ok 5 - writes ん before a vowel or y as n'
+      ---
+      duration_ms: 0.039334
+      type: 'test'
+      ...
+    # Subtest: reads katakana the same as hiragana
+    ok 6 - reads katakana the same as hiragana
+      ---
+      duration_ms: 0.088
+      type: 'test'
+      ...
+    # Subtest: passes anything that is not kana through unchanged
+    ok 7 - passes anything that is not kana through unchanged
+      ---
+      duration_ms: 0.063583
+      type: 'test'
+      ...
+    # Subtest: never drops a character or emits undefined for a stray kanji in a reading
+    ok 8 - never drops a character or emits undefined for a stray kanji in a reading
+      ---
+      duration_ms: 0.100167
+      type: 'test'
+      ...
+    # Subtest: resolves a dangling sokuon so no kana survives, as the seed stems need
+    ok 9 - resolves a dangling sokuon so no kana survives, as the seed stems need
+      ---
+      duration_ms: 0.111583
+      type: 'test'
+      ...
+    1..9
+ok 69 - toRomaji
+  ---
+  duration_ms: 2.262375
+  type: 'suite'
+  ...
+# Subtest: toRomaji over the real seed
+    # Subtest: has readings to sweep
+    ok 1 - has readings to sweep
+      ---
+      duration_ms: 2.00375
+      type: 'test'
+      ...
+    # Subtest: romanizes にち / ひ with no leftover kana
+    ok 2 - romanizes にち / ひ with no leftover kana
+      ---
+      duration_ms: 0.129125
+      type: 'test'
+      ...
+    # Subtest: romanizes ほん / もと with no leftover kana
+    ok 3 - romanizes ほん / もと with no leftover kana
+      ---
+      duration_ms: 0.0425
+      type: 'test'
+      ...
+    # Subtest: romanizes じん / ひと with no leftover kana
+    ok 4 - romanizes じん / ひと with no leftover kana
+      ---
+      duration_ms: 0.022708
+      type: 'test'
+      ...
+    # Subtest: romanizes つき / がつ with no leftover kana
+    ok 5 - romanizes つき / がつ with no leftover kana
+      ---
+      duration_ms: 0.020375
+      type: 'test'
+      ...
+    # Subtest: romanizes ねん / とし with no leftover kana
+    ok 6 - romanizes ねん / とし with no leftover kana
+      ---
+      duration_ms: 0.021916
+      type: 'test'
+      ...
+    # Subtest: romanizes だい / おお with no leftover kana
+    ok 7 - romanizes だい / おお with no leftover kana
+      ---
+      duration_ms: 0.018875
+      type: 'test'
+      ...
+    # Subtest: romanizes がく / まな with no leftover kana
+    ok 8 - romanizes がく / まな with no leftover kana
+      ---
+      duration_ms: 0.018583
+      type: 'test'
+      ...
+    # Subtest: romanizes せい / い with no leftover kana
+    ok 9 - romanizes せい / い with no leftover kana
+      ---
+      duration_ms: 0.018459
+      type: 'test'
+      ...
+    # Subtest: romanizes せん / さき with no leftover kana
+    ok 10 - romanizes せん / さき with no leftover kana
+      ---
+      duration_ms: 0.061708
+      type: 'test'
+      ...
+    # Subtest: romanizes わたし with no leftover kana
+    ok 11 - romanizes わたし with no leftover kana
+      ---
+      duration_ms: 0.021334
+      type: 'test'
+      ...
+    # Subtest: romanizes くに / こく with no leftover kana
+    ok 12 - romanizes くに / こく with no leftover kana
+      ---
+      duration_ms: 0.018416
+      type: 'test'
+      ...
+    # Subtest: romanizes いま / こん with no leftover kana
+    ok 13 - romanizes いま / こん with no leftover kana
+      ---
+      duration_ms: 0.018583
+      type: 'test'
+      ...
+    # Subtest: romanizes じ / とき with no leftover kana
+    ok 14 - romanizes じ / とき with no leftover kana
+      ---
+      duration_ms: 0.016625
+      type: 'test'
+      ...
+    # Subtest: romanizes なに / なん with no leftover kana
+    ok 15 - romanizes なに / なん with no leftover kana
+      ---
+      duration_ms: 0.017167
+      type: 'test'
+      ...
+    # Subtest: romanizes た / しょく with no leftover kana
+    ok 16 - romanizes た / しょく with no leftover kana
+      ---
+      duration_ms: 0.026541
+      type: 'test'
+      ...
+    # Subtest: romanizes の / いん with no leftover kana
+    ok 17 - romanizes の / いん with no leftover kana
+      ---
+      duration_ms: 0.019084
+      type: 'test'
+      ...
+    # Subtest: romanizes い / こう with no leftover kana
+    ok 18 - romanizes い / こう with no leftover kana
+      ---
+      duration_ms: 0.017
+      type: 'test'
+      ...
+    # Subtest: romanizes く / らい with no leftover kana
+    ok 19 - romanizes く / らい with no leftover kana
+      ---
+      duration_ms: 0.017167
+      type: 'test'
+      ...
+    # Subtest: romanizes み / けん with no leftover kana
+    ok 20 - romanizes み / けん with no leftover kana
+      ---
+      duration_ms: 0.017042
+      type: 'test'
+      ...
+    # Subtest: romanizes き / もん with no leftover kana
+    ok 21 - romanizes き / もん with no leftover kana
+      ---
+      duration_ms: 0.016667
+      type: 'test'
+      ...
+    # Subtest: romanizes いち / ひと with no leftover kana
+    ok 22 - romanizes いち / ひと with no leftover kana
+      ---
+      duration_ms: 0.019791
+      type: 'test'
+      ...
+    # Subtest: romanizes に / ふた with no leftover kana
+    ok 23 - romanizes に / ふた with no leftover kana
+      ---
+      duration_ms: 0.017084
+      type: 'test'
+      ...
+    # Subtest: romanizes さん / み with no leftover kana
+    ok 24 - romanizes さん / み with no leftover kana
+      ---
+      duration_ms: 0.018375
+      type: 'test'
+      ...
+    # Subtest: romanizes し / よ with no leftover kana
+    ok 25 - romanizes し / よ with no leftover kana
+      ---
+      duration_ms: 0.037125
+      type: 'test'
+      ...
+    # Subtest: romanizes ご / いつ with no leftover kana
+    ok 26 - romanizes ご / いつ with no leftover kana
+      ---
+      duration_ms: 0.064583
+      type: 'test'
+      ...
+    # Subtest: romanizes ろく / むっ with no leftover kana
+    ok 27 - romanizes ろく / むっ with no leftover kana
+      ---
+      duration_ms: 0.020292
+      type: 'test'
+      ...
+    # Subtest: romanizes しち / なな with no leftover kana
+    ok 28 - romanizes しち / なな with no leftover kana
+      ---
+      duration_ms: 0.01775
+      type: 'test'
+      ...
+    # Subtest: romanizes はち / やっ with no leftover kana
+    ok 29 - romanizes はち / やっ with no leftover kana
+      ---
+      duration_ms: 0.017
+      type: 'test'
+      ...
+    # Subtest: romanizes く / きゅう with no leftover kana
+    ok 30 - romanizes く / きゅう with no leftover kana
+      ---
+      duration_ms: 0.016166
+      type: 'test'
+      ...
+    # Subtest: romanizes じゅう / とお with no leftover kana
+    ok 31 - romanizes じゅう / とお with no leftover kana
+      ---
+      duration_ms: 0.016458
+      type: 'test'
+      ...
+    # Subtest: romanizes ひゃく with no leftover kana
+    ok 32 - romanizes ひゃく with no leftover kana
+      ---
+      duration_ms: 0.015667
+      type: 'test'
+      ...
+    # Subtest: romanizes せん with no leftover kana
+    ok 33 - romanizes せん with no leftover kana
+      ---
+      duration_ms: 0.0155
+      type: 'test'
+      ...
+    # Subtest: romanizes まん with no leftover kana
+    ok 34 - romanizes まん with no leftover kana
+      ---
+      duration_ms: 0.015541
+      type: 'test'
+      ...
+    # Subtest: romanizes えん with no leftover kana
+    ok 35 - romanizes えん with no leftover kana
+      ---
+      duration_ms: 0.0165
+      type: 'test'
+      ...
+    # Subtest: romanizes かん / あいだ with no leftover kana
+    ok 36 - romanizes かん / あいだ with no leftover kana
+      ---
+      duration_ms: 0.026208
+      type: 'test'
+      ...
+    # Subtest: romanizes ふん / ぶん with no leftover kana
+    ok 37 - romanizes ふん / ぶん with no leftover kana
+      ---
+      duration_ms: 0.023083
+      type: 'test'
+      ...
+    # Subtest: romanizes はん with no leftover kana
+    ok 38 - romanizes はん with no leftover kana
+      ---
+      duration_ms: 0.0175
+      type: 'test'
+      ...
+    # Subtest: romanizes まえ / ぜん with no leftover kana
+    ok 39 - romanizes まえ / ぜん with no leftover kana
+      ---
+      duration_ms: 0.016209
+      type: 'test'
+      ...
+    # Subtest: romanizes あと / ご with no leftover kana
+    ok 40 - romanizes あと / ご with no leftover kana
+      ---
+      duration_ms: 0.016083
+      type: 'test'
+      ...
+    # Subtest: romanizes えき with no leftover kana
+    ok 41 - romanizes えき with no leftover kana
+      ---
+      duration_ms: 0.015208
+      type: 'test'
+      ...
+    # Subtest: romanizes い / げん with no leftover kana
+    ok 42 - romanizes い / げん with no leftover kana
+      ---
+      duration_ms: 0.017667
+      type: 'test'
+      ...
+    # Subtest: romanizes か / しょ with no leftover kana
+    ok 43 - romanizes か / しょ with no leftover kana
+      ---
+      duration_ms: 0.016459
+      type: 'test'
+      ...
+    # Subtest: romanizes よ / どく with no leftover kana
+    ok 44 - romanizes よ / どく with no leftover kana
+      ---
+      duration_ms: 0.016958
+      type: 'test'
+      ...
+    # Subtest: romanizes はな / わ with no leftover kana
+    ok 45 - romanizes はな / わ with no leftover kana
+      ---
+      duration_ms: 0.016
+      type: 'test'
+      ...
+    # Subtest: romanizes か / ばい with no leftover kana
+    ok 46 - romanizes か / ばい with no leftover kana
+      ---
+      duration_ms: 0.027583
+      type: 'test'
+      ...
+    # Subtest: romanizes う / ばい with no leftover kana
+    ok 47 - romanizes う / ばい with no leftover kana
+      ---
+      duration_ms: 0.020667
+      type: 'test'
+      ...
+    # Subtest: romanizes つか / し with no leftover kana
+    ok 48 - romanizes つか / し with no leftover kana
+      ---
+      duration_ms: 0.016375
+      type: 'test'
+      ...
+    # Subtest: romanizes おも / し with no leftover kana
+    ok 49 - romanizes おも / し with no leftover kana
+      ---
+      duration_ms: 0.018417
+      type: 'test'
+      ...
+    # Subtest: romanizes し / ち with no leftover kana
+    ok 50 - romanizes し / ち with no leftover kana
+      ---
+      duration_ms: 0.015167
+      type: 'test'
+      ...
+    # Subtest: romanizes ま / たい with no leftover kana
+    ok 51 - romanizes ま / たい with no leftover kana
+      ---
+      duration_ms: 0.014458
+      type: 'test'
+      ...
+    # Subtest: romanizes す / こう with no leftover kana
+    ok 52 - romanizes す / こう with no leftover kana
+      ---
+      duration_ms: 0.014292
+      type: 'test'
+      ...
+    # Subtest: romanizes おお / た with no leftover kana
+    ok 53 - romanizes おお / た with no leftover kana
+      ---
+      duration_ms: 0.014333
+      type: 'test'
+      ...
+    # Subtest: romanizes すく / しょう with no leftover kana
+    ok 54 - romanizes すく / しょう with no leftover kana
+      ---
+      duration_ms: 0.015125
+      type: 'test'
+      ...
+    # Subtest: romanizes たか / こう with no leftover kana
+    ok 55 - romanizes たか / こう with no leftover kana
+      ---
+      duration_ms: 0.014791
+      type: 'test'
+      ...
+    # Subtest: romanizes やす / あん with no leftover kana
+    ok 56 - romanizes やす / あん with no leftover kana
+      ---
+      duration_ms: 0.016417
+      type: 'test'
+      ...
+    # Subtest: romanizes あたら / しん with no leftover kana
+    ok 57 - romanizes あたら / しん with no leftover kana
+      ---
+      duration_ms: 0.016042
+      type: 'test'
+      ...
+    # Subtest: romanizes ふる / こ with no leftover kana
+    ok 58 - romanizes ふる / こ with no leftover kana
+      ---
+      duration_ms: 0.015916
+      type: 'test'
+      ...
+    # Subtest: romanizes なが / ちょう with no leftover kana
+    ok 59 - romanizes なが / ちょう with no leftover kana
+      ---
+      duration_ms: 0.015541
+      type: 'test'
+      ...
+    # Subtest: romanizes みじか / たん with no leftover kana
+    ok 60 - romanizes みじか / たん with no leftover kana
+      ---
+      duration_ms: 0.017584
+      type: 'test'
+      ...
+    # Subtest: romanizes ひろ / こう with no leftover kana
+    ok 61 - romanizes ひろ / こう with no leftover kana
+      ---
+      duration_ms: 0.015625
+      type: 'test'
+      ...
+    # Subtest: romanizes みせ / てん with no leftover kana
+    ok 62 - romanizes みせ / てん with no leftover kana
+      ---
+      duration_ms: 0.015875
+      type: 'test'
+      ...
+    # Subtest: romanizes みち / どう with no leftover kana
+    ok 63 - romanizes みち / どう with no leftover kana
+      ---
+      duration_ms: 0.015542
+      type: 'test'
+      ...
+    # Subtest: romanizes でん with no leftover kana
+    ok 64 - romanizes でん with no leftover kana
+      ---
+      duration_ms: 0.014583
+      type: 'test'
+      ...
+    # Subtest: romanizes くるま / しゃ with no leftover kana
+    ok 65 - romanizes くるま / しゃ with no leftover kana
+      ---
+      duration_ms: 0.01775
+      type: 'test'
+      ...
+    # Subtest: romanizes き / げ with no leftover kana
+    ok 66 - romanizes き / げ with no leftover kana
+      ---
+      duration_ms: 0.015666
+      type: 'test'
+      ...
+    # Subtest: romanizes てん / あま with no leftover kana
+    ok 67 - romanizes てん / あま with no leftover kana
+      ---
+      duration_ms: 0.015375
+      type: 'test'
+      ...
+    # Subtest: romanizes みず / すい with no leftover kana
+    ok 68 - romanizes みず / すい with no leftover kana
+      ---
+      duration_ms: 0.034916
+      type: 'test'
+      ...
+    # Subtest: romanizes ひ / か with no leftover kana
+    ok 69 - romanizes ひ / か with no leftover kana
+      ---
+      duration_ms: 0.014
+      type: 'test'
+      ...
+    # Subtest: romanizes き / もく with no leftover kana
+    ok 70 - romanizes き / もく with no leftover kana
+      ---
+      duration_ms: 0.015709
+      type: 'test'
+      ...
+    # Subtest: romanizes かね / きん with no leftover kana
+    ok 71 - romanizes かね / きん with no leftover kana
+      ---
+      duration_ms: 0.021125
+      type: 'test'
+      ...
+    # Subtest: romanizes つち / ど with no leftover kana
+    ok 72 - romanizes つち / ど with no leftover kana
+      ---
+      duration_ms: 0.01575
+      type: 'test'
+      ...
+    # Subtest: romanizes うえ / じょう with no leftover kana
+    ok 73 - romanizes うえ / じょう with no leftover kana
+      ---
+      duration_ms: 0.015875
+      type: 'test'
+      ...
+    # Subtest: romanizes した / か with no leftover kana
+    ok 74 - romanizes した / か with no leftover kana
+      ---
+      duration_ms: 0.015375
+      type: 'test'
+      ...
+    # Subtest: romanizes なか / ちゅう with no leftover kana
+    ok 75 - romanizes なか / ちゅう with no leftover kana
+      ---
+      duration_ms: 0.015417
+      type: 'test'
+      ...
+    # Subtest: romanizes そと / がい with no leftover kana
+    ok 76 - romanizes そと / がい with no leftover kana
+      ---
+      duration_ms: 0.017167
+      type: 'test'
+      ...
+    # Subtest: romanizes みぎ / う with no leftover kana
+    ok 77 - romanizes みぎ / う with no leftover kana
+      ---
+      duration_ms: 0.017166
+      type: 'test'
+      ...
+    # Subtest: romanizes ひだり / さ with no leftover kana
+    ok 78 - romanizes ひだり / さ with no leftover kana
+      ---
+      duration_ms: 0.016709
+      type: 'test'
+      ...
+    # Subtest: romanizes ひがし / とう with no leftover kana
+    ok 79 - romanizes ひがし / とう with no leftover kana
+      ---
+      duration_ms: 0.015791
+      type: 'test'
+      ...
+    # Subtest: romanizes にし / せい with no leftover kana
+    ok 80 - romanizes にし / せい with no leftover kana
+      ---
+      duration_ms: 0.016209
+      type: 'test'
+      ...
+    # Subtest: romanizes みなみ / なん with no leftover kana
+    ok 81 - romanizes みなみ / なん with no leftover kana
+      ---
+      duration_ms: 0.015875
+      type: 'test'
+      ...
+    # Subtest: romanizes おきる with no leftover kana
+    ok 82 - romanizes おきる with no leftover kana
+      ---
+      duration_ms: 0.024292
+      type: 'test'
+      ...
+    # Subtest: romanizes ねる with no leftover kana
+    ok 83 - romanizes ねる with no leftover kana
+      ---
+      duration_ms: 0.014166
+      type: 'test'
+      ...
+    # Subtest: romanizes たべる with no leftover kana
+    ok 84 - romanizes たべる with no leftover kana
+      ---
+      duration_ms: 0.012917
+      type: 'test'
+      ...
+    # Subtest: romanizes のむ with no leftover kana
+    ok 85 - romanizes のむ with no leftover kana
+      ---
+      duration_ms: 0.014041
+      type: 'test'
+      ...
+    # Subtest: romanizes きる with no leftover kana
+    ok 86 - romanizes きる with no leftover kana
+      ---
+      duration_ms: 0.015834
+      type: 'test'
+      ...
+    # Subtest: romanizes はく with no leftover kana
+    ok 87 - romanizes はく with no leftover kana
+      ---
+      duration_ms: 0.012708
+      type: 'test'
+      ...
+    # Subtest: romanizes あらう with no leftover kana
+    ok 88 - romanizes あらう with no leftover kana
+      ---
+      duration_ms: 0.014292
+      type: 'test'
+      ...
+    # Subtest: romanizes つくる with no leftover kana
+    ok 89 - romanizes つくる with no leftover kana
+      ---
+      duration_ms: 0.01425
+      type: 'test'
+      ...
+    # Subtest: romanizes そうじする with no leftover kana
+    ok 90 - romanizes そうじする with no leftover kana
+      ---
+      duration_ms: 0.05075
+      type: 'test'
+      ...
+    # Subtest: romanizes せんたくする with no leftover kana
+    ok 91 - romanizes せんたくする with no leftover kana
+      ---
+      duration_ms: 0.0165
+      type: 'test'
+      ...
+    # Subtest: romanizes りょうりする with no leftover kana
+    ok 92 - romanizes りょうりする with no leftover kana
+      ---
+      duration_ms: 0.015625
+      type: 'test'
+      ...
+    # Subtest: romanizes でかける with no leftover kana
+    ok 93 - romanizes でかける with no leftover kana
+      ---
+      duration_ms: 0.013667
+      type: 'test'
+      ...
+    # Subtest: romanizes かえる with no leftover kana
+    ok 94 - romanizes かえる with no leftover kana
+      ---
+      duration_ms: 0.014459
+      type: 'test'
+      ...
+    # Subtest: romanizes やすむ with no leftover kana
+    ok 95 - romanizes やすむ with no leftover kana
+      ---
+      duration_ms: 0.014041
+      type: 'test'
+      ...
+    # Subtest: romanizes はたらく with no leftover kana
+    ok 96 - romanizes はたらく with no leftover kana
+      ---
+      duration_ms: 0.015333
+      type: 'test'
+      ...
+    # Subtest: romanizes べんきょうする with no leftover kana
+    ok 97 - romanizes べんきょうする with no leftover kana
+      ---
+      duration_ms: 0.014792
+      type: 'test'
+      ...
+    # Subtest: romanizes きょう with no leftover kana
+    ok 98 - romanizes きょう with no leftover kana
+      ---
+      duration_ms: 0.013375
+      type: 'test'
+      ...
+    # Subtest: romanizes あした with no leftover kana
+    ok 99 - romanizes あした with no leftover kana
+      ---
+      duration_ms: 0.013292
+      type: 'test'
+      ...
+    # Subtest: romanizes きのう with no leftover kana
+    ok 100 - romanizes きのう with no leftover kana
+      ---
+      duration_ms: 0.014666
+      type: 'test'
+      ...
+    # Subtest: romanizes こんしゅう with no leftover kana
+    ok 101 - romanizes こんしゅう with no leftover kana
+      ---
+      duration_ms: 0.014833
+      type: 'test'
+      ...
+    # Subtest: romanizes らいしゅう with no leftover kana
+    ok 102 - romanizes らいしゅう with no leftover kana
+      ---
+      duration_ms: 0.014583
+      type: 'test'
+      ...
+    # Subtest: romanizes せんしゅう with no leftover kana
+    ok 103 - romanizes せんしゅう with no leftover kana
+      ---
+      duration_ms: 0.014666
+      type: 'test'
+      ...
+    # Subtest: romanizes こんげつ with no leftover kana
+    ok 104 - romanizes こんげつ with no leftover kana
+      ---
+      duration_ms: 0.013708
+      type: 'test'
+      ...
+    # Subtest: romanizes らいげつ with no leftover kana
+    ok 105 - romanizes らいげつ with no leftover kana
+      ---
+      duration_ms: 0.014667
+      type: 'test'
+      ...
+    # Subtest: romanizes ことし with no leftover kana
+    ok 106 - romanizes ことし with no leftover kana
+      ---
+      duration_ms: 0.01375
+      type: 'test'
+      ...
+    # Subtest: romanizes らいねん with no leftover kana
+    ok 107 - romanizes らいねん with no leftover kana
+      ---
+      duration_ms: 0.014292
+      type: 'test'
+      ...
+    # Subtest: romanizes まいにち with no leftover kana
+    ok 108 - romanizes まいにち with no leftover kana
+      ---
+      duration_ms: 0.012833
+      type: 'test'
+      ...
+    # Subtest: romanizes まいしゅう with no leftover kana
+    ok 109 - romanizes まいしゅう with no leftover kana
+      ---
+      duration_ms: 0.013917
+      type: 'test'
+      ...
+    # Subtest: romanizes いつも with no leftover kana
+    ok 110 - romanizes いつも with no leftover kana
+      ---
+      duration_ms: 0.023208
+      type: 'test'
+      ...
+    # Subtest: romanizes ときどき with no leftover kana
+    ok 111 - romanizes ときどき with no leftover kana
+      ---
+      duration_ms: 0.015
+      type: 'test'
+      ...
+    # Subtest: romanizes たまに with no leftover kana
+    ok 112 - romanizes たまに with no leftover kana
+      ---
+      duration_ms: 0.012583
+      type: 'test'
+      ...
+    # Subtest: romanizes もう with no leftover kana
+    ok 113 - romanizes もう with no leftover kana
+      ---
+      duration_ms: 0.014334
+      type: 'test'
+      ...
+    # Subtest: romanizes ごはん with no leftover kana
+    ok 114 - romanizes ごはん with no leftover kana
+      ---
+      duration_ms: 0.014833
+      type: 'test'
+      ...
+    # Subtest: romanizes パン with no leftover kana
+    ok 115 - romanizes パン with no leftover kana
+      ---
+      duration_ms: 0.014292
+      type: 'test'
+      ...
+    # Subtest: romanizes にく with no leftover kana
+    ok 116 - romanizes にく with no leftover kana
+      ---
+      duration_ms: 0.012541
+      type: 'test'
+      ...
+    # Subtest: romanizes さかな with no leftover kana
+    ok 117 - romanizes さかな with no leftover kana
+      ---
+      duration_ms: 0.017458
+      type: 'test'
+      ...
+    # Subtest: romanizes やさい with no leftover kana
+    ok 118 - romanizes やさい with no leftover kana
+      ---
+      duration_ms: 0.013834
+      type: 'test'
+      ...
+    # Subtest: romanizes くだもの with no leftover kana
+    ok 119 - romanizes くだもの with no leftover kana
+      ---
+      duration_ms: 0.016084
+      type: 'test'
+      ...
+    # Subtest: romanizes たまご with no leftover kana
+    ok 120 - romanizes たまご with no leftover kana
+      ---
+      duration_ms: 0.013625
+      type: 'test'
+      ...
+    # Subtest: romanizes ぎゅうにゅう with no leftover kana
+    ok 121 - romanizes ぎゅうにゅう with no leftover kana
+      ---
+      duration_ms: 0.014042
+      type: 'test'
+      ...
+    # Subtest: romanizes みず with no leftover kana
+    ok 122 - romanizes みず with no leftover kana
+      ---
+      duration_ms: 0.013708
+      type: 'test'
+      ...
+    # Subtest: romanizes おちゃ with no leftover kana
+    ok 123 - romanizes おちゃ with no leftover kana
+      ---
+      duration_ms: 0.013459
+      type: 'test'
+      ...
+    # Subtest: romanizes おいしい with no leftover kana
+    ok 124 - romanizes おいしい with no leftover kana
+      ---
+      duration_ms: 0.013042
+      type: 'test'
+      ...
+    # Subtest: romanizes まずい with no leftover kana
+    ok 125 - romanizes まずい with no leftover kana
+      ---
+      duration_ms: 0.013791
+      type: 'test'
+      ...
+    # Subtest: romanizes からい with no leftover kana
+    ok 126 - romanizes からい with no leftover kana
+      ---
+      duration_ms: 0.013291
+      type: 'test'
+      ...
+    # Subtest: romanizes あまい with no leftover kana
+    ok 127 - romanizes あまい with no leftover kana
+      ---
+      duration_ms: 0.013542
+      type: 'test'
+      ...
+    # Subtest: romanizes ちゅうもんする with no leftover kana
+    ok 128 - romanizes ちゅうもんする with no leftover kana
+      ---
+      duration_ms: 0.013333
+      type: 'test'
+      ...
+    # Subtest: romanizes かいけい with no leftover kana
+    ok 129 - romanizes かいけい with no leftover kana
+      ---
+      duration_ms: 0.013
+      type: 'test'
+      ...
+    # Subtest: romanizes いくら with no leftover kana
+    ok 130 - romanizes いくら with no leftover kana
+      ---
+      duration_ms: 0.015166
+      type: 'test'
+      ...
+    # Subtest: romanizes たかい with no leftover kana
+    ok 131 - romanizes たかい with no leftover kana
+      ---
+      duration_ms: 0.012292
+      type: 'test'
+      ...
+    # Subtest: romanizes やすい with no leftover kana
+    ok 132 - romanizes やすい with no leftover kana
+      ---
+      duration_ms: 0.015416
+      type: 'test'
+      ...
+    # Subtest: romanizes はらう with no leftover kana
+    ok 133 - romanizes はらう with no leftover kana
+      ---
+      duration_ms: 0.013583
+      type: 'test'
+      ...
+    # Subtest: romanizes かいもの with no leftover kana
+    ok 134 - romanizes かいもの with no leftover kana
+      ---
+      duration_ms: 0.014041
+      type: 'test'
+      ...
+    # Subtest: romanizes さいふ with no leftover kana
+    ok 135 - romanizes さいふ with no leftover kana
+      ---
+      duration_ms: 0.014
+      type: 'test'
+      ...
+    # Subtest: romanizes クレジットカード with no leftover kana
+    ok 136 - romanizes クレジットカード with no leftover kana
+      ---
+      duration_ms: 0.017375
+      type: 'test'
+      ...
+    # Subtest: romanizes レシート with no leftover kana
+    ok 137 - romanizes レシート with no leftover kana
+      ---
+      duration_ms: 0.014334
+      type: 'test'
+      ...
+    # Subtest: romanizes えん with no leftover kana
+    ok 138 - romanizes えん with no leftover kana
+      ---
+      duration_ms: 0.013875
+      type: 'test'
+      ...
+    # Subtest: romanizes ひとつ/ふたつ/みっつ with no leftover kana
+    ok 139 - romanizes ひとつ/ふたつ/みっつ with no leftover kana
+      ---
+      duration_ms: 0.016416
+      type: 'test'
+      ...
+    # Subtest: romanizes まい with no leftover kana
+    ok 140 - romanizes まい with no leftover kana
+      ---
+      duration_ms: 0.013917
+      type: 'test'
+      ...
+    # Subtest: romanizes ほん with no leftover kana
+    ok 141 - romanizes ほん with no leftover kana
+      ---
+      duration_ms: 0.013833
+      type: 'test'
+      ...
+    # Subtest: romanizes はい with no leftover kana
+    ok 142 - romanizes はい with no leftover kana
+      ---
+      duration_ms: 0.012917
+      type: 'test'
+      ...
+    # Subtest: romanizes こ with no leftover kana
+    ok 143 - romanizes こ with no leftover kana
+      ---
+      duration_ms: 0.012666
+      type: 'test'
+      ...
+    # Subtest: romanizes だい with no leftover kana
+    ok 144 - romanizes だい with no leftover kana
+      ---
+      duration_ms: 0.01475
+      type: 'test'
+      ...
+    # Subtest: romanizes さつ with no leftover kana
+    ok 145 - romanizes さつ with no leftover kana
+      ---
+      duration_ms: 0.013375
+      type: 'test'
+      ...
+    # Subtest: romanizes でんしゃ with no leftover kana
+    ok 146 - romanizes でんしゃ with no leftover kana
+      ---
+      duration_ms: 0.0155
+      type: 'test'
+      ...
+    # Subtest: romanizes ちかてつ with no leftover kana
+    ok 147 - romanizes ちかてつ with no leftover kana
+      ---
+      duration_ms: 0.013791
+      type: 'test'
+      ...
+    # Subtest: romanizes えき with no leftover kana
+    ok 148 - romanizes えき with no leftover kana
+      ---
+      duration_ms: 0.014
+      type: 'test'
+      ...
+    # Subtest: romanizes くうこう with no leftover kana
+    ok 149 - romanizes くうこう with no leftover kana
+      ---
+      duration_ms: 0.013708
+      type: 'test'
+      ...
+    # Subtest: romanizes みぎ with no leftover kana
+    ok 150 - romanizes みぎ with no leftover kana
+      ---
+      duration_ms: 0.014709
+      type: 'test'
+      ...
+    # Subtest: romanizes ひだり with no leftover kana
+    ok 151 - romanizes ひだり with no leftover kana
+      ---
+      duration_ms: 0.014
+      type: 'test'
+      ...
+    # Subtest: romanizes まっすぐ with no leftover kana
+    ok 152 - romanizes まっすぐ with no leftover kana
+      ---
+      duration_ms: 0.014334
+      type: 'test'
+      ...
+    # Subtest: romanizes まがる with no leftover kana
+    ok 153 - romanizes まがる with no leftover kana
+      ---
+      duration_ms: 0.013917
+      type: 'test'
+      ...
+    # Subtest: romanizes のる with no leftover kana
+    ok 154 - romanizes のる with no leftover kana
+      ---
+      duration_ms: 0.013208
+      type: 'test'
+      ...
+    # Subtest: romanizes おりる with no leftover kana
+    ok 155 - romanizes おりる with no leftover kana
+      ---
+      duration_ms: 0.878292
+      type: 'test'
+      ...
+    # Subtest: romanizes のりかえる with no leftover kana
+    ok 156 - romanizes のりかえる with no leftover kana
+      ---
+      duration_ms: 0.025542
+      type: 'test'
+      ...
+    # Subtest: romanizes きっぷ with no leftover kana
+    ok 157 - romanizes きっぷ with no leftover kana
+      ---
+      duration_ms: 0.030458
+      type: 'test'
+      ...
+    # Subtest: romanizes ばんせん with no leftover kana
+    ok 158 - romanizes ばんせん with no leftover kana
+      ---
+      duration_ms: 0.017041
+      type: 'test'
+      ...
+    # Subtest: romanizes でぐち with no leftover kana
+    ok 159 - romanizes でぐち with no leftover kana
+      ---
+      duration_ms: 0.014334
+      type: 'test'
+      ...
+    # Subtest: romanizes かぞく with no leftover kana
+    ok 160 - romanizes かぞく with no leftover kana
+      ---
+      duration_ms: 0.013542
+      type: 'test'
+      ...
+    # Subtest: romanizes ちち with no leftover kana
+    ok 161 - romanizes ちち with no leftover kana
+      ---
+      duration_ms: 0.013709
+      type: 'test'
+      ...
+    # Subtest: romanizes はは with no leftover kana
+    ok 162 - romanizes はは with no leftover kana
+      ---
+      duration_ms: 0.0125
+      type: 'test'
+      ...
+    # Subtest: romanizes おとうさん with no leftover kana
+    ok 163 - romanizes おとうさん with no leftover kana
+      ---
+      duration_ms: 0.016375
+      type: 'test'
+      ...
+    # Subtest: romanizes おかあさん with no leftover kana
+    ok 164 - romanizes おかあさん with no leftover kana
+      ---
+      duration_ms: 0.01325
+      type: 'test'
+      ...
+    # Subtest: romanizes あに with no leftover kana
+    ok 165 - romanizes あに with no leftover kana
+      ---
+      duration_ms: 0.012
+      type: 'test'
+      ...
+    # Subtest: romanizes あね with no leftover kana
+    ok 166 - romanizes あね with no leftover kana
+      ---
+      duration_ms: 0.012667
+      type: 'test'
+      ...
+    # Subtest: romanizes おとうと with no leftover kana
+    ok 167 - romanizes おとうと with no leftover kana
+      ---
+      duration_ms: 0.012
+      type: 'test'
+      ...
+    # Subtest: romanizes いもうと with no leftover kana
+    ok 168 - romanizes いもうと with no leftover kana
+      ---
+      duration_ms: 0.0125
+      type: 'test'
+      ...
+    # Subtest: romanizes ともだち with no leftover kana
+    ok 169 - romanizes ともだち with no leftover kana
+      ---
+      duration_ms: 0.012209
+      type: 'test'
+      ...
+    # Subtest: romanizes かれし with no leftover kana
+    ok 170 - romanizes かれし with no leftover kana
+      ---
+      duration_ms: 0.011916
+      type: 'test'
+      ...
+    # Subtest: romanizes かのじょ with no leftover kana
+    ok 171 - romanizes かのじょ with no leftover kana
+      ---
+      duration_ms: 0.011667
+      type: 'test'
+      ...
+    # Subtest: romanizes どうりょう with no leftover kana
+    ok 172 - romanizes どうりょう with no leftover kana
+      ---
+      duration_ms: 0.012916
+      type: 'test'
+      ...
+    # Subtest: romanizes じょうし with no leftover kana
+    ok 173 - romanizes じょうし with no leftover kana
+      ---
+      duration_ms: 0.011625
+      type: 'test'
+      ...
+    # Subtest: romanizes ぶか with no leftover kana
+    ok 174 - romanizes ぶか with no leftover kana
+      ---
+      duration_ms: 0.0115
+      type: 'test'
+      ...
+    # Subtest: romanizes しりあい with no leftover kana
+    ok 175 - romanizes しりあい with no leftover kana
+      ---
+      duration_ms: 0.012083
+      type: 'test'
+      ...
+    # Subtest: romanizes あたま with no leftover kana
+    ok 176 - romanizes あたま with no leftover kana
+      ---
+      duration_ms: 0.012417
+      type: 'test'
+      ...
+    # Subtest: romanizes め with no leftover kana
+    ok 177 - romanizes め with no leftover kana
+      ---
+      duration_ms: 0.01125
+      type: 'test'
+      ...
+    # Subtest: romanizes みみ with no leftover kana
+    ok 178 - romanizes みみ with no leftover kana
+      ---
+      duration_ms: 0.011583
+      type: 'test'
+      ...
+    # Subtest: romanizes はな with no leftover kana
+    ok 179 - romanizes はな with no leftover kana
+      ---
+      duration_ms: 0.011584
+      type: 'test'
+      ...
+    # Subtest: romanizes くち with no leftover kana
+    ok 180 - romanizes くち with no leftover kana
+      ---
+      duration_ms: 0.011625
+      type: 'test'
+      ...
+    # Subtest: romanizes て with no leftover kana
+    ok 181 - romanizes て with no leftover kana
+      ---
+      duration_ms: 0.011625
+      type: 'test'
+      ...
+    # Subtest: romanizes あし with no leftover kana
+    ok 182 - romanizes あし with no leftover kana
+      ---
+      duration_ms: 0.011416
+      type: 'test'
+      ...
+    # Subtest: romanizes おなか with no leftover kana
+    ok 183 - romanizes おなか with no leftover kana
+      ---
+      duration_ms: 0.011666
+      type: 'test'
+      ...
+    # Subtest: romanizes いたい with no leftover kana
+    ok 184 - romanizes いたい with no leftover kana
+      ---
+      duration_ms: 0.012167
+      type: 'test'
+      ...
+    # Subtest: romanizes ねつ with no leftover kana
+    ok 185 - romanizes ねつ with no leftover kana
+      ---
+      duration_ms: 0.011958
+      type: 'test'
+      ...
+    # Subtest: romanizes かぜ with no leftover kana
+    ok 186 - romanizes かぜ with no leftover kana
+      ---
+      duration_ms: 0.011708
+      type: 'test'
+      ...
+    # Subtest: romanizes くすり with no leftover kana
+    ok 187 - romanizes くすり with no leftover kana
+      ---
+      duration_ms: 0.012459
+      type: 'test'
+      ...
+    # Subtest: romanizes びょういん with no leftover kana
+    ok 188 - romanizes びょういん with no leftover kana
+      ---
+      duration_ms: 0.012959
+      type: 'test'
+      ...
+    # Subtest: romanizes いしゃ with no leftover kana
+    ok 189 - romanizes いしゃ with no leftover kana
+      ---
+      duration_ms: 0.011625
+      type: 'test'
+      ...
+    # Subtest: romanizes だいじょうぶ with no leftover kana
+    ok 190 - romanizes だいじょうぶ with no leftover kana
+      ---
+      duration_ms: 0.011875
+      type: 'test'
+      ...
+    # Subtest: romanizes つかれた with no leftover kana
+    ok 191 - romanizes つかれた with no leftover kana
+      ---
+      duration_ms: 0.013084
+      type: 'test'
+      ...
+    # Subtest: romanizes いえ with no leftover kana
+    ok 192 - romanizes いえ with no leftover kana
+      ---
+      duration_ms: 0.011958
+      type: 'test'
+      ...
+    # Subtest: romanizes へや with no leftover kana
+    ok 193 - romanizes へや with no leftover kana
+      ---
+      duration_ms: 0.011792
+      type: 'test'
+      ...
+    # Subtest: romanizes だいどころ with no leftover kana
+    ok 194 - romanizes だいどころ with no leftover kana
+      ---
+      duration_ms: 0.012292
+      type: 'test'
+      ...
+    # Subtest: romanizes おふろ with no leftover kana
+    ok 195 - romanizes おふろ with no leftover kana
+      ---
+      duration_ms: 0.012416
+      type: 'test'
+      ...
+    # Subtest: romanizes トイレ with no leftover kana
+    ok 196 - romanizes トイレ with no leftover kana
+      ---
+      duration_ms: 0.0125
+      type: 'test'
+      ...
+    # Subtest: romanizes げんかん with no leftover kana
+    ok 197 - romanizes げんかん with no leftover kana
+      ---
+      duration_ms: 0.013459
+      type: 'test'
+      ...
+    # Subtest: romanizes まど with no leftover kana
+    ok 198 - romanizes まど with no leftover kana
+      ---
+      duration_ms: 0.012375
+      type: 'test'
+      ...
+    # Subtest: romanizes ドア with no leftover kana
+    ok 199 - romanizes ドア with no leftover kana
+      ---
+      duration_ms: 0.011583
+      type: 'test'
+      ...
+    # Subtest: romanizes つくえ with no leftover kana
+    ok 200 - romanizes つくえ with no leftover kana
+      ---
+      duration_ms: 0.011625
+      type: 'test'
+      ...
+    # Subtest: romanizes いす with no leftover kana
+    ok 201 - romanizes いす with no leftover kana
+      ---
+      duration_ms: 0.01125
+      type: 'test'
+      ...
+    # Subtest: romanizes れいぞうこ with no leftover kana
+    ok 202 - romanizes れいぞうこ with no leftover kana
+      ---
+      duration_ms: 0.01225
+      type: 'test'
+      ...
+    # Subtest: romanizes せんたくき with no leftover kana
+    ok 203 - romanizes せんたくき with no leftover kana
+      ---
+      duration_ms: 0.012041
+      type: 'test'
+      ...
+    # Subtest: romanizes エアコン with no leftover kana
+    ok 204 - romanizes エアコン with no leftover kana
+      ---
+      duration_ms: 0.011958
+      type: 'test'
+      ...
+    # Subtest: romanizes でんき with no leftover kana
+    ok 205 - romanizes でんき with no leftover kana
+      ---
+      duration_ms: 0.011667
+      type: 'test'
+      ...
+    # Subtest: romanizes かぎ with no leftover kana
+    ok 206 - romanizes かぎ with no leftover kana
+      ---
+      duration_ms: 0.011625
+      type: 'test'
+      ...
+    # Subtest: romanizes となり with no leftover kana
+    ok 207 - romanizes となり with no leftover kana
+      ---
+      duration_ms: 0.011417
+      type: 'test'
+      ...
+    # Subtest: romanizes てんき with no leftover kana
+    ok 208 - romanizes てんき with no leftover kana
+      ---
+      duration_ms: 0.012292
+      type: 'test'
+      ...
+    # Subtest: romanizes はれ with no leftover kana
+    ok 209 - romanizes はれ with no leftover kana
+      ---
+      duration_ms: 0.0115
+      type: 'test'
+      ...
+    # Subtest: romanizes くもり with no leftover kana
+    ok 210 - romanizes くもり with no leftover kana
+      ---
+      duration_ms: 0.011875
+      type: 'test'
+      ...
+    # Subtest: romanizes あめ with no leftover kana
+    ok 211 - romanizes あめ with no leftover kana
+      ---
+      duration_ms: 0.011625
+      type: 'test'
+      ...
+    # Subtest: romanizes ゆき with no leftover kana
+    ok 212 - romanizes ゆき with no leftover kana
+      ---
+      duration_ms: 0.011834
+      type: 'test'
+      ...
+    # Subtest: romanizes かぜ with no leftover kana
+    ok 213 - romanizes かぜ with no leftover kana
+      ---
+      duration_ms: 0.01175
+      type: 'test'
+      ...
+    # Subtest: romanizes あつい with no leftover kana
+    ok 214 - romanizes あつい with no leftover kana
+      ---
+      duration_ms: 0.012084
+      type: 'test'
+      ...
+    # Subtest: romanizes さむい with no leftover kana
+    ok 215 - romanizes さむい with no leftover kana
+      ---
+      duration_ms: 0.011791
+      type: 'test'
+      ...
+    # Subtest: romanizes あたたかい with no leftover kana
+    ok 216 - romanizes あたたかい with no leftover kana
+      ---
+      duration_ms: 0.012208
+      type: 'test'
+      ...
+    # Subtest: romanizes すずしい with no leftover kana
+    ok 217 - romanizes すずしい with no leftover kana
+      ---
+      duration_ms: 0.012667
+      type: 'test'
+      ...
+    # Subtest: romanizes はる with no leftover kana
+    ok 218 - romanizes はる with no leftover kana
+      ---
+      duration_ms: 0.011709
+      type: 'test'
+      ...
+    # Subtest: romanizes なつ with no leftover kana
+    ok 219 - romanizes なつ with no leftover kana
+      ---
+      duration_ms: 0.011375
+      type: 'test'
+      ...
+    # Subtest: romanizes あき with no leftover kana
+    ok 220 - romanizes あき with no leftover kana
+      ---
+      duration_ms: 0.011958
+      type: 'test'
+      ...
+    # Subtest: romanizes ふゆ with no leftover kana
+    ok 221 - romanizes ふゆ with no leftover kana
+      ---
+      duration_ms: 0.011709
+      type: 'test'
+      ...
+    # Subtest: romanizes たいふう with no leftover kana
+    ok 222 - romanizes たいふう with no leftover kana
+      ---
+      duration_ms: 0.011667
+      type: 'test'
+      ...
+    # Subtest: romanizes しっけ with no leftover kana
+    ok 223 - romanizes しっけ with no leftover kana
+      ---
+      duration_ms: 0.012458
+      type: 'test'
+      ...
+    # Subtest: romanizes おおきい with no leftover kana
+    ok 224 - romanizes おおきい with no leftover kana
+      ---
+      duration_ms: 0.012333
+      type: 'test'
+      ...
+    # Subtest: romanizes ちいさい with no leftover kana
+    ok 225 - romanizes ちいさい with no leftover kana
+      ---
+      duration_ms: 0.011959
+      type: 'test'
+      ...
+    # Subtest: romanizes ながい with no leftover kana
+    ok 226 - romanizes ながい with no leftover kana
+      ---
+      duration_ms: 0.011583
+      type: 'test'
+      ...
+    # Subtest: romanizes みじかい with no leftover kana
+    ok 227 - romanizes みじかい with no leftover kana
+      ---
+      duration_ms: 0.012333
+      type: 'test'
+      ...
+    # Subtest: romanizes おもい with no leftover kana
+    ok 228 - romanizes おもい with no leftover kana
+      ---
+      duration_ms: 0.01175
+      type: 'test'
+      ...
+    # Subtest: romanizes かるい with no leftover kana
+    ok 229 - romanizes かるい with no leftover kana
+      ---
+      duration_ms: 0.011625
+      type: 'test'
+      ...
+    # Subtest: romanizes むずかしい with no leftover kana
+    ok 230 - romanizes むずかしい with no leftover kana
+      ---
+      duration_ms: 0.011959
+      type: 'test'
+      ...
+    # Subtest: romanizes やさしい with no leftover kana
+    ok 231 - romanizes やさしい with no leftover kana
+      ---
+      duration_ms: 0.011542
+      type: 'test'
+      ...
+    # Subtest: romanizes おもしろい with no leftover kana
+    ok 232 - romanizes おもしろい with no leftover kana
+      ---
+      duration_ms: 0.012625
+      type: 'test'
+      ...
+    # Subtest: romanizes つまらない with no leftover kana
+    ok 233 - romanizes つまらない with no leftover kana
+      ---
+      duration_ms: 0.012375
+      type: 'test'
+      ...
+    # Subtest: romanizes べんり with no leftover kana
+    ok 234 - romanizes べんり with no leftover kana
+      ---
+      duration_ms: 0.013709
+      type: 'test'
+      ...
+    # Subtest: romanizes ふべん with no leftover kana
+    ok 235 - romanizes ふべん with no leftover kana
+      ---
+      duration_ms: 0.013167
+      type: 'test'
+      ...
+    # Subtest: romanizes たいせつ with no leftover kana
+    ok 236 - romanizes たいせつ with no leftover kana
+      ---
+      duration_ms: 0.012958
+      type: 'test'
+      ...
+    # Subtest: romanizes ゆうめい with no leftover kana
+    ok 237 - romanizes ゆうめい with no leftover kana
+      ---
+      duration_ms: 0.013125
+      type: 'test'
+      ...
+    # Subtest: romanizes しんせつ with no leftover kana
+    ok 238 - romanizes しんせつ with no leftover kana
+      ---
+      duration_ms: 0.012542
+      type: 'test'
+      ...
+    # Subtest: romanizes じょうぶ with no leftover kana
+    ok 239 - romanizes じょうぶ with no leftover kana
+      ---
+      duration_ms: 0.012916
+      type: 'test'
+      ...
+    # Subtest: romanizes かいしゃ with no leftover kana
+    ok 240 - romanizes かいしゃ with no leftover kana
+      ---
+      duration_ms: 0.012708
+      type: 'test'
+      ...
+    # Subtest: romanizes しごと with no leftover kana
+    ok 241 - romanizes しごと with no leftover kana
+      ---
+      duration_ms: 0.013459
+      type: 'test'
+      ...
+    # Subtest: romanizes かいぎ with no leftover kana
+    ok 242 - romanizes かいぎ with no leftover kana
+      ---
+      duration_ms: 0.012917
+      type: 'test'
+      ...
+    # Subtest: romanizes ほうこく with no leftover kana
+    ok 243 - romanizes ほうこく with no leftover kana
+      ---
+      duration_ms: 0.013167
+      type: 'test'
+      ...
+    # Subtest: romanizes しめきり with no leftover kana
+    ok 244 - romanizes しめきり with no leftover kana
+      ---
+      duration_ms: 0.012083
+      type: 'test'
+      ...
+    # Subtest: romanizes きゅうけい with no leftover kana
+    ok 245 - romanizes きゅうけい with no leftover kana
+      ---
+      duration_ms: 0.013334
+      type: 'test'
+      ...
+    # Subtest: romanizes がっこう with no leftover kana
+    ok 246 - romanizes がっこう with no leftover kana
+      ---
+      duration_ms: 0.017333
+      type: 'test'
+      ...
+    # Subtest: romanizes じゅぎょう with no leftover kana
+    ok 247 - romanizes じゅぎょう with no leftover kana
+      ---
+      duration_ms: 0.0145
+      type: 'test'
+      ...
+    # Subtest: romanizes しゅくだい with no leftover kana
+    ok 248 - romanizes しゅくだい with no leftover kana
+      ---
+      duration_ms: 0.012334
+      type: 'test'
+      ...
+    # Subtest: romanizes しけん with no leftover kana
+    ok 249 - romanizes しけん with no leftover kana
+      ---
+      duration_ms: 0.014291
+      type: 'test'
+      ...
+    # Subtest: romanizes せいせき with no leftover kana
+    ok 250 - romanizes せいせき with no leftover kana
+      ---
+      duration_ms: 0.014208
+      type: 'test'
+      ...
+    # Subtest: romanizes そつぎょうする with no leftover kana
+    ok 251 - romanizes そつぎょうする with no leftover kana
+      ---
+      duration_ms: 0.025042
+      type: 'test'
+      ...
+    # Subtest: romanizes にゅうがくする with no leftover kana
+    ok 252 - romanizes にゅうがくする with no leftover kana
+      ---
+      duration_ms: 0.015584
+      type: 'test'
+      ...
+    # Subtest: romanizes ちこくする with no leftover kana
+    ok 253 - romanizes ちこくする with no leftover kana
+      ---
+      duration_ms: 0.012917
+      type: 'test'
+      ...
+    # Subtest: romanizes けっせきする with no leftover kana
+    ok 254 - romanizes けっせきする with no leftover kana
+      ---
+      duration_ms: 0.015458
+      type: 'test'
+      ...
+    # Subtest: romanizes よてい with no leftover kana
+    ok 255 - romanizes よてい with no leftover kana
+      ---
+      duration_ms: 0.013792
+      type: 'test'
+      ...
+    # Subtest: romanizes えいが with no leftover kana
+    ok 256 - romanizes えいが with no leftover kana
+      ---
+      duration_ms: 0.0135
+      type: 'test'
+      ...
+    # Subtest: romanizes おんがく with no leftover kana
+    ok 257 - romanizes おんがく with no leftover kana
+      ---
+      duration_ms: 0.013709
+      type: 'test'
+      ...
+    # Subtest: romanizes こうえん with no leftover kana
+    ok 258 - romanizes こうえん with no leftover kana
+      ---
+      duration_ms: 0.014083
+      type: 'test'
+      ...
+    # Subtest: romanizes としょかん with no leftover kana
+    ok 259 - romanizes としょかん with no leftover kana
+      ---
+      duration_ms: 0.014292
+      type: 'test'
+      ...
+    # Subtest: romanizes ゆうびんきょく with no leftover kana
+    ok 260 - romanizes ゆうびんきょく with no leftover kana
+      ---
+      duration_ms: 0.014667
+      type: 'test'
+      ...
+    # Subtest: romanizes ぎんこう with no leftover kana
+    ok 261 - romanizes ぎんこう with no leftover kana
+      ---
+      duration_ms: 0.01375
+      type: 'test'
+      ...
+    # Subtest: romanizes デパート with no leftover kana
+    ok 262 - romanizes デパート with no leftover kana
+      ---
+      duration_ms: 0.0135
+      type: 'test'
+      ...
+    # Subtest: romanizes りょこう with no leftover kana
+    ok 263 - romanizes りょこう with no leftover kana
+      ---
+      duration_ms: 0.011917
+      type: 'test'
+      ...
+    # Subtest: romanizes よやくする with no leftover kana
+    ok 264 - romanizes よやくする with no leftover kana
+      ---
+      duration_ms: 0.013458
+      type: 'test'
+      ...
+    # Subtest: romanizes にゅうじょうりょう with no leftover kana
+    ok 265 - romanizes にゅうじょうりょう with no leftover kana
+      ---
+      duration_ms: 0.013667
+      type: 'test'
+      ...
+    # Subtest: romanizes えいぎょうじかん with no leftover kana
+    ok 266 - romanizes えいぎょうじかん with no leftover kana
+      ---
+      duration_ms: 0.014292
+      type: 'test'
+      ...
+    # Subtest: romanizes ていきゅうび with no leftover kana
+    ok 267 - romanizes ていきゅうび with no leftover kana
+      ---
+      duration_ms: 0.022208
+      type: 'test'
+      ...
+    # Subtest: romanizes こむ with no leftover kana
+    ok 268 - romanizes こむ with no leftover kana
+      ---
+      duration_ms: 0.012709
+      type: 'test'
+      ...
+    # Subtest: romanizes ならぶ with no leftover kana
+    ok 269 - romanizes ならぶ with no leftover kana
+      ---
+      duration_ms: 0.05575
+      type: 'test'
+      ...
+    # Subtest: romanizes うれしい with no leftover kana
+    ok 270 - romanizes うれしい with no leftover kana
+      ---
+      duration_ms: 0.015209
+      type: 'test'
+      ...
+    # Subtest: romanizes かなしい with no leftover kana
+    ok 271 - romanizes かなしい with no leftover kana
+      ---
+      duration_ms: 0.013875
+      type: 'test'
+      ...
+    # Subtest: romanizes こわい with no leftover kana
+    ok 272 - romanizes こわい with no leftover kana
+      ---
+      duration_ms: 0.0125
+      type: 'test'
+      ...
+    # Subtest: romanizes はずかしい with no leftover kana
+    ok 273 - romanizes はずかしい with no leftover kana
+      ---
+      duration_ms: 0.014292
+      type: 'test'
+      ...
+    # Subtest: romanizes さびしい with no leftover kana
+    ok 274 - romanizes さびしい with no leftover kana
+      ---
+      duration_ms: 0.01325
+      type: 'test'
+      ...
+    # Subtest: romanizes たのしい with no leftover kana
+    ok 275 - romanizes たのしい with no leftover kana
+      ---
+      duration_ms: 0.012958
+      type: 'test'
+      ...
+    # Subtest: romanizes たいくつ with no leftover kana
+    ok 276 - romanizes たいくつ with no leftover kana
+      ---
+      duration_ms: 0.013208
+      type: 'test'
+      ...
+    # Subtest: romanizes きんちょうする with no leftover kana
+    ok 277 - romanizes きんちょうする with no leftover kana
+      ---
+      duration_ms: 0.014042
+      type: 'test'
+      ...
+    # Subtest: romanizes あんしんする with no leftover kana
+    ok 278 - romanizes あんしんする with no leftover kana
+      ---
+      duration_ms: 0.013
+      type: 'test'
+      ...
+    # Subtest: romanizes しんぱいする with no leftover kana
+    ok 279 - romanizes しんぱいする with no leftover kana
+      ---
+      duration_ms: 0.013458
+      type: 'test'
+      ...
+    # Subtest: romanizes びっくりする with no leftover kana
+    ok 280 - romanizes びっくりする with no leftover kana
+      ---
+      duration_ms: 0.014083
+      type: 'test'
+      ...
+    # Subtest: romanizes こまる with no leftover kana
+    ok 281 - romanizes こまる with no leftover kana
+      ---
+      duration_ms: 0.02075
+      type: 'test'
+      ...
+    # Subtest: romanizes おこる with no leftover kana
+    ok 282 - romanizes おこる with no leftover kana
+      ---
+      duration_ms: 0.014
+      type: 'test'
+      ...
+    # Subtest: romanizes なく with no leftover kana
+    ok 283 - romanizes なく with no leftover kana
+      ---
+      duration_ms: 0.01175
+      type: 'test'
+      ...
+    # Subtest: romanizes わらう with no leftover kana
+    ok 284 - romanizes わらう with no leftover kana
+      ---
+      duration_ms: 0.013166
+      type: 'test'
+      ...
+    # Subtest: romanizes あいする with no leftover kana
+    ok 285 - romanizes あいする with no leftover kana
+      ---
+      duration_ms: 0.01275
+      type: 'test'
+      ...
+    # Subtest: romanizes たくさん with no leftover kana
+    ok 286 - romanizes たくさん with no leftover kana
+      ---
+      duration_ms: 0.0145
+      type: 'test'
+      ...
+    # Subtest: romanizes すこし with no leftover kana
+    ok 287 - romanizes すこし with no leftover kana
+      ---
+      duration_ms: 0.01175
+      type: 'test'
+      ...
+    # Subtest: romanizes ちょっと with no leftover kana
+    ok 288 - romanizes ちょっと with no leftover kana
+      ---
+      duration_ms: 0.013292
+      type: 'test'
+      ...
+    # Subtest: romanizes ぜんぶ with no leftover kana
+    ok 289 - romanizes ぜんぶ with no leftover kana
+      ---
+      duration_ms: 0.013042
+      type: 'test'
+      ...
+    # Subtest: romanizes ぜんぜん〜ない with no leftover kana
+    ok 290 - romanizes ぜんぜん〜ない with no leftover kana
+      ---
+      duration_ms: 0.055833
+      type: 'test'
+      ...
+    # Subtest: romanizes あまり〜ない with no leftover kana
+    ok 291 - romanizes あまり〜ない with no leftover kana
+      ---
+      duration_ms: 0.014833
+      type: 'test'
+      ...
+    # Subtest: romanizes とても with no leftover kana
+    ok 292 - romanizes とても with no leftover kana
+      ---
+      duration_ms: 0.012167
+      type: 'test'
+      ...
+    # Subtest: romanizes かなり with no leftover kana
+    ok 293 - romanizes かなり with no leftover kana
+      ---
+      duration_ms: 0.012041
+      type: 'test'
+      ...
+    # Subtest: romanizes だいたい with no leftover kana
+    ok 294 - romanizes だいたい with no leftover kana
+      ---
+      duration_ms: 0.014334
+      type: 'test'
+      ...
+    # Subtest: romanizes もっと with no leftover kana
+    ok 295 - romanizes もっと with no leftover kana
+      ---
+      duration_ms: 0.01875
+      type: 'test'
+      ...
+    # Subtest: romanizes まだ with no leftover kana
+    ok 296 - romanizes まだ with no leftover kana
+      ---
+      duration_ms: 0.01425
+      type: 'test'
+      ...
+    # Subtest: romanizes ほとんど with no leftover kana
+    ok 297 - romanizes ほとんど with no leftover kana
+      ---
+      duration_ms: 0.013709
+      type: 'test'
+      ...
+    # Subtest: romanizes とくに with no leftover kana
+    ok 298 - romanizes とくに with no leftover kana
+      ---
+      duration_ms: 0.011834
+      type: 'test'
+      ...
+    # Subtest: romanizes やはり/やっぱり with no leftover kana
+    ok 299 - romanizes やはり/やっぱり with no leftover kana
+      ---
+      duration_ms: 0.017417
+      type: 'test'
+      ...
+    # Subtest: romanizes なかなか with no leftover kana
+    ok 300 - romanizes なかなか with no leftover kana
+      ---
+      duration_ms: 0.013208
+      type: 'test'
+      ...
+    # Subtest: romanizes かわる with no leftover kana
+    ok 301 - romanizes かわる with no leftover kana
+      ---
+      duration_ms: 0.013709
+      type: 'test'
+      ...
+    # Subtest: romanizes かえる with no leftover kana
+    ok 302 - romanizes かえる with no leftover kana
+      ---
+      duration_ms: 0.011917
+      type: 'test'
+      ...
+    # Subtest: romanizes はじまる with no leftover kana
+    ok 303 - romanizes はじまる with no leftover kana
+      ---
+      duration_ms: 0.01325
+      type: 'test'
+      ...
+    # Subtest: romanizes はじめる with no leftover kana
+    ok 304 - romanizes はじめる with no leftover kana
+      ---
+      duration_ms: 0.013291
+      type: 'test'
+      ...
+    # Subtest: romanizes おわる with no leftover kana
+    ok 305 - romanizes おわる with no leftover kana
+      ---
+      duration_ms: 0.012791
+      type: 'test'
+      ...
+    # Subtest: romanizes はいる with no leftover kana
+    ok 306 - romanizes はいる with no leftover kana
+      ---
+      duration_ms: 0.013791
+      type: 'test'
+      ...
+    # Subtest: romanizes でる with no leftover kana
+    ok 307 - romanizes でる with no leftover kana
+      ---
+      duration_ms: 0.012917
+      type: 'test'
+      ...
+    # Subtest: romanizes わたる with no leftover kana
+    ok 308 - romanizes わたる with no leftover kana
+      ---
+      duration_ms: 0.032542
+      type: 'test'
+      ...
+    # Subtest: romanizes わたす with no leftover kana
+    ok 309 - romanizes わたす with no leftover kana
+      ---
+      duration_ms: 0.013584
+      type: 'test'
+      ...
+    # Subtest: romanizes あげる with no leftover kana
+    ok 310 - romanizes あげる with no leftover kana
+      ---
+      duration_ms: 0.01375
+      type: 'test'
+      ...
+    # Subtest: romanizes もらう with no leftover kana
+    ok 311 - romanizes もらう with no leftover kana
+      ---
+      duration_ms: 0.013833
+      type: 'test'
+      ...
+    # Subtest: romanizes くれる with no leftover kana
+    ok 312 - romanizes くれる with no leftover kana
+      ---
+      duration_ms: 0.011917
+      type: 'test'
+      ...
+    # Subtest: romanizes かす with no leftover kana
+    ok 313 - romanizes かす with no leftover kana
+      ---
+      duration_ms: 0.01125
+      type: 'test'
+      ...
+    # Subtest: romanizes かりる with no leftover kana
+    ok 314 - romanizes かりる with no leftover kana
+      ---
+      duration_ms: 0.013542
+      type: 'test'
+      ...
+    # Subtest: romanizes かえす with no leftover kana
+    ok 315 - romanizes かえす with no leftover kana
+      ---
+      duration_ms: 0.012875
+      type: 'test'
+      ...
+    # Subtest: romanizes あつめる with no leftover kana
+    ok 316 - romanizes あつめる with no leftover kana
+      ---
+      duration_ms: 0.0135
+      type: 'test'
+      ...
+    # Subtest: romanizes せつめいする with no leftover kana
+    ok 317 - romanizes せつめいする with no leftover kana
+      ---
+      duration_ms: 0.013167
+      type: 'test'
+      ...
+    # Subtest: romanizes しょうかいする with no leftover kana
+    ok 318 - romanizes しょうかいする with no leftover kana
+      ---
+      duration_ms: 0.012333
+      type: 'test'
+      ...
+    # Subtest: romanizes かくにんする with no leftover kana
+    ok 319 - romanizes かくにんする with no leftover kana
+      ---
+      duration_ms: 0.014083
+      type: 'test'
+      ...
+    # Subtest: romanizes れんらくする with no leftover kana
+    ok 320 - romanizes れんらくする with no leftover kana
+      ---
+      duration_ms: 0.013708
+      type: 'test'
+      ...
+    # Subtest: romanizes やくそくする with no leftover kana
+    ok 321 - romanizes やくそくする with no leftover kana
+      ---
+      duration_ms: 0.014292
+      type: 'test'
+      ...
+    # Subtest: romanizes くらべる with no leftover kana
+    ok 322 - romanizes くらべる with no leftover kana
+      ---
+      duration_ms: 0.014583
+      type: 'test'
+      ...
+    # Subtest: romanizes えらぶ with no leftover kana
+    ok 323 - romanizes えらぶ with no leftover kana
+      ---
+      duration_ms: 0.014042
+      type: 'test'
+      ...
+    # Subtest: romanizes きめる with no leftover kana
+    ok 324 - romanizes きめる with no leftover kana
+      ---
+      duration_ms: 0.022333
+      type: 'test'
+      ...
+    # Subtest: romanizes わすれる with no leftover kana
+    ok 325 - romanizes わすれる with no leftover kana
+      ---
+      duration_ms: 0.012708
+      type: 'test'
+      ...
+    # Subtest: romanizes おぼえる with no leftover kana
+    ok 326 - romanizes おぼえる with no leftover kana
+      ---
+      duration_ms: 0.02925
+      type: 'test'
+      ...
+    # Subtest: romanizes かんがえる with no leftover kana
+    ok 327 - romanizes かんがえる with no leftover kana
+      ---
+      duration_ms: 0.014417
+      type: 'test'
+      ...
+    # Subtest: romanizes しらべる with no leftover kana
+    ok 328 - romanizes しらべる with no leftover kana
+      ---
+      duration_ms: 0.013833
+      type: 'test'
+      ...
+    # Subtest: romanizes つたえる with no leftover kana
+    ok 329 - romanizes つたえる with no leftover kana
+      ---
+      duration_ms: 0.013042
+      type: 'test'
+      ...
+    # Subtest: romanizes たのむ with no leftover kana
+    ok 330 - romanizes たのむ with no leftover kana
+      ---
+      duration_ms: 0.013083
+      type: 'test'
+      ...
+    # Subtest: romanizes ことわる with no leftover kana
+    ok 331 - romanizes ことわる with no leftover kana
+      ---
+      duration_ms: 0.012375
+      type: 'test'
+      ...
+    # Subtest: romanizes そうだんする with no leftover kana
+    ok 332 - romanizes そうだんする with no leftover kana
+      ---
+      duration_ms: 0.013583
+      type: 'test'
+      ...
+    # Subtest: romanizes りゆう with no leftover kana
+    ok 333 - romanizes りゆう with no leftover kana
+      ---
+      duration_ms: 0.1685
+      type: 'test'
+      ...
+    # Subtest: romanizes ほうほう with no leftover kana
+    ok 334 - romanizes ほうほう with no leftover kana
+      ---
+      duration_ms: 0.061667
+      type: 'test'
+      ...
+    # Subtest: romanizes ばあい with no leftover kana
+    ok 335 - romanizes ばあい with no leftover kana
+      ---
+      duration_ms: 0.0355
+      type: 'test'
+      ...
+    # Subtest: romanizes もんだい with no leftover kana
+    ok 336 - romanizes もんだい with no leftover kana
+      ---
+      duration_ms: 0.034458
+      type: 'test'
+      ...
+    # Subtest: romanizes こたえ with no leftover kana
+    ok 337 - romanizes こたえ with no leftover kana
+      ---
+      duration_ms: 0.031041
+      type: 'test'
+      ...
+    # Subtest: romanizes いみ with no leftover kana
+    ok 338 - romanizes いみ with no leftover kana
+      ---
+      duration_ms: 1.667292
+      type: 'test'
+      ...
+    # Subtest: romanizes もくてき with no leftover kana
+    ok 339 - romanizes もくてき with no leftover kana
+      ---
+      duration_ms: 0.039416
+      type: 'test'
+      ...
+    # Subtest: romanizes けいけん with no leftover kana
+    ok 340 - romanizes けいけん with no leftover kana
+      ---
+      duration_ms: 0.016583
+      type: 'test'
+      ...
+    # Subtest: romanizes きかい with no leftover kana
+    ok 341 - romanizes きかい with no leftover kana
+      ---
+      duration_ms: 0.012792
+      type: 'test'
+      ...
+    # Subtest: romanizes じゅんび with no leftover kana
+    ok 342 - romanizes じゅんび with no leftover kana
+      ---
+      duration_ms: 0.01125
+      type: 'test'
+      ...
+    # Subtest: romanizes れんしゅう with no leftover kana
+    ok 343 - romanizes れんしゅう with no leftover kana
+      ---
+      duration_ms: 0.01175
+      type: 'test'
+      ...
+    # Subtest: romanizes せいかつ with no leftover kana
+    ok 344 - romanizes せいかつ with no leftover kana
+      ---
+      duration_ms: 0.011167
+      type: 'test'
+      ...
+    # Subtest: romanizes しゅうかん with no leftover kana
+    ok 345 - romanizes しゅうかん with no leftover kana
+      ---
+      duration_ms: 0.010958
+      type: 'test'
+      ...
+    # Subtest: romanizes ぶんか with no leftover kana
+    ok 346 - romanizes ぶんか with no leftover kana
+      ---
+      duration_ms: 0.010375
+      type: 'test'
+      ...
+    # Subtest: romanizes しゃかい with no leftover kana
+    ok 347 - romanizes しゃかい with no leftover kana
+      ---
+      duration_ms: 0.01075
+      type: 'test'
+      ...
+    # Subtest: romanizes しぜん with no leftover kana
+    ok 348 - romanizes しぜん with no leftover kana
+      ---
+      duration_ms: 0.010667
+      type: 'test'
+      ...
+    # Subtest: romanizes に with no leftover kana
+    ok 349 - romanizes に with no leftover kana
+      ---
+      duration_ms: 0.010208
+      type: 'test'
+      ...
+    # Subtest: romanizes で with no leftover kana
+    ok 350 - romanizes で with no leftover kana
+      ---
+      duration_ms: 0.009625
+      type: 'test'
+      ...
+    # Subtest: romanizes から with no leftover kana
+    ok 351 - romanizes から with no leftover kana
+      ---
+      duration_ms: 0.009916
+      type: 'test'
+      ...
+    # Subtest: romanizes まで with no leftover kana
+    ok 352 - romanizes まで with no leftover kana
+      ---
+      duration_ms: 0.009875
+      type: 'test'
+      ...
+    # Subtest: romanizes より with no leftover kana
+    ok 353 - romanizes より with no leftover kana
+      ---
+      duration_ms: 0.009458
+      type: 'test'
+      ...
+    # Subtest: romanizes ほど with no leftover kana
+    ok 354 - romanizes ほど with no leftover kana
+      ---
+      duration_ms: 0.009667
+      type: 'test'
+      ...
+    # Subtest: romanizes だけ with no leftover kana
+    ok 355 - romanizes だけ with no leftover kana
+      ---
+      duration_ms: 0.01
+      type: 'test'
+      ...
+    # Subtest: romanizes しか〜ない with no leftover kana
+    ok 356 - romanizes しか〜ない with no leftover kana
+      ---
+      duration_ms: 0.012292
+      type: 'test'
+      ...
+    # Subtest: romanizes も with no leftover kana
+    ok 357 - romanizes も with no leftover kana
+      ---
+      duration_ms: 0.009291
+      type: 'test'
+      ...
+    # Subtest: romanizes の with no leftover kana
+    ok 358 - romanizes の with no leftover kana
+      ---
+      duration_ms: 0.009334
+      type: 'test'
+      ...
+    # Subtest: romanizes と with no leftover kana
+    ok 359 - romanizes と with no leftover kana
+      ---
+      duration_ms: 0.009666
+      type: 'test'
+      ...
+    # Subtest: romanizes や with no leftover kana
+    ok 360 - romanizes や with no leftover kana
+      ---
+      duration_ms: 0.009458
+      type: 'test'
+      ...
+    # Subtest: romanizes ね with no leftover kana
+    ok 361 - romanizes ね with no leftover kana
+      ---
+      duration_ms: 0.009291
+      type: 'test'
+      ...
+    # Subtest: romanizes よ with no leftover kana
+    ok 362 - romanizes よ with no leftover kana
+      ---
+      duration_ms: 0.009375
+      type: 'test'
+      ...
+    # Subtest: romanizes か with no leftover kana
+    ok 363 - romanizes か with no leftover kana
+      ---
+      duration_ms: 0.017708
+      type: 'test'
+      ...
+    # Subtest: romanizes って with no leftover kana
+    ok 364 - romanizes って with no leftover kana
+      ---
+      duration_ms: 0.012541
+      type: 'test'
+      ...
+    # Subtest: romanizes みだし with no leftover kana
+    ok 365 - romanizes みだし with no leftover kana
+      ---
+      duration_ms: 0.01025
+      type: 'test'
+      ...
+    # Subtest: romanizes 〜によると with no leftover kana
+    ok 366 - romanizes 〜によると with no leftover kana
+      ---
+      duration_ms: 0.010375
+      type: 'test'
+      ...
+    # Subtest: romanizes 〜という with no leftover kana
+    ok 367 - romanizes 〜という with no leftover kana
+      ---
+      duration_ms: 0.010208
+      type: 'test'
+      ...
+    # Subtest: romanizes 〜について with no leftover kana
+    ok 368 - romanizes 〜について with no leftover kana
+      ---
+      duration_ms: 0.010458
+      type: 'test'
+      ...
+    # Subtest: romanizes 〜として with no leftover kana
+    ok 369 - romanizes 〜として with no leftover kana
+      ---
+      duration_ms: 0.01
+      type: 'test'
+      ...
+    # Subtest: romanizes 〜ため with no leftover kana
+    ok 370 - romanizes 〜ため with no leftover kana
+      ---
+      duration_ms: 0.01
+      type: 'test'
+      ...
+    # Subtest: romanizes ばあい with no leftover kana
+    ok 371 - romanizes ばあい with no leftover kana
+      ---
+      duration_ms: 0.009917
+      type: 'test'
+      ...
+    # Subtest: romanizes いじょう with no leftover kana
+    ok 372 - romanizes いじょう with no leftover kana
+      ---
+      duration_ms: 0.009792
+      type: 'test'
+      ...
+    # Subtest: romanizes いか with no leftover kana
+    ok 373 - romanizes いか with no leftover kana
+      ---
+      duration_ms: 0.009417
+      type: 'test'
+      ...
+    # Subtest: romanizes じゅう with no leftover kana
+    ok 374 - romanizes じゅう with no leftover kana
+      ---
+      duration_ms: 0.009542
+      type: 'test'
+      ...
+    1..374
+ok 70 - toRomaji over the real seed
+  ---
+  duration_ms: 12.617291
+  type: 'suite'
+  ...
+1..70
+# tests 668
+# suites 70
+# pass 668
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1239.03275
+gates: ok
+[0m[34mChecked 149 files in 26[0m[0m[2m[34mms[0m[0m[34m.[0m[0m[34m No fixes applied.[0m
+
+exit 0

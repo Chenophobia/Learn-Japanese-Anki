@@ -1,0 +1,13 @@
+node_modules
+build
+data
+.git
+.env
+docs
+.superpowers
+.github
+.claude
+deploy
+.verify-evidence
+tickets
+tools

@@ -1,0 +1,58 @@
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { shouldRevalidate } from "../../shared/revalidate.ts";
+import { Header } from "./Header.tsx";
+import { emitRevalidate } from "./revalidate-bus.ts";
+import { revalidationFlags } from "./revalidation-flags.ts";
+import { useRevalidate } from "./useRevalidate.ts";
+
+export function Shell({ path, children }: { path: string; children: ReactNode }) {
+  const wasHidden = useRef(false);
+  const [revalidateCount, setRevalidateCount] = useState(0);
+  useRevalidate(useCallback(() => setRevalidateCount((count) => count + 1), []));
+
+  useEffect(() => {
+    function revalidate(restoredFromBfcache: boolean) {
+      if (
+        !shouldRevalidate({
+          restoredFromBfcache,
+          wasHidden: wasHidden.current,
+          ratingInFlight: revalidationFlags.ratingInFlight,
+          answerRevealed: revalidationFlags.answerRevealed,
+        })
+      ) {
+        return;
+      }
+      wasHidden.current = false;
+      emitRevalidate();
+    }
+
+    function onPageShow(event: PageTransitionEvent) {
+      revalidate(event.persisted);
+    }
+
+    function onVisibility() {
+      if (document.visibilityState === "hidden") {
+        wasHidden.current = true;
+        return;
+      }
+      revalidate(false);
+    }
+
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  return (
+    <>
+      <Header path={path} />
+      <main className="mx-auto w-full max-w-3xl p-4 sm:p-6">{children}</main>
+      <span data-testid="revalidate-count" className="sr-only">
+        {revalidateCount}
+      </span>
+    </>
+  );
+}

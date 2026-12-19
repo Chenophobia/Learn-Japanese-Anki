@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["test/**/*.test.ts", "scripts/*.ts"],
+  "project": ["src/**/*.{ts,tsx}", "test/**/*.ts", "scripts/**/*.ts"],
+  "ignoreDependencies": ["jscpd", "tailwindcss"]
+}

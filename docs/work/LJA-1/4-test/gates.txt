@@ -1,0 +1,1505 @@
+$ sh scripts/gates.sh
+gate: typecheck (strict)
+gate: lint and format
+gate: no comments
+gate: unused files, exports and dependencies
+gate: duplication
+[1mDuplications detection: Found 0 exact clones with 0(0.00%) duplicated lines in 39 (4 formats) files.[22m
+gate: tests
+TAP version 13
+# Subtest: validateCredentials
+    # Subtest: accepts a reasonable username and password
+    ok 1 - accepts a reasonable username and password
+      ---
+      duration_ms: 0.820458
+      type: 'test'
+      ...
+    # Subtest: rejects a username shorter than 3 characters
+    ok 2 - rejects a username shorter than 3 characters
+      ---
+      duration_ms: 0.275875
+      type: 'test'
+      ...
+    # Subtest: rejects a username with spaces or symbols
+    ok 3 - rejects a username with spaces or symbols
+      ---
+      duration_ms: 0.130583
+      type: 'test'
+      ...
+    # Subtest: rejects a password shorter than 8 characters
+    ok 4 - rejects a password shorter than 8 characters
+      ---
+      duration_ms: 0.105458
+      type: 'test'
+      ...
+    # Subtest: rejects a username longer than 32 characters
+    ok 5 - rejects a username longer than 32 characters
+      ---
+      duration_ms: 0.099042
+      type: 'test'
+      ...
+    1..5
+ok 1 - validateCredentials
+  ---
+  duration_ms: 2.576583
+  type: 'suite'
+  ...
+# Subtest: routeForSession
+    # Subtest: sends an anonymous visitor to /login with the path as next
+    ok 1 - sends an anonymous visitor to /login with the path as next
+      ---
+      duration_ms: 0.386
+      type: 'test'
+      ...
+    # Subtest: preserves the query string in next
+    ok 2 - preserves the query string in next
+      ---
+      duration_ms: 0.04925
+      type: 'test'
+      ...
+    # Subtest: lets an anonymous visitor reach /login
+    ok 3 - lets an anonymous visitor reach /login
+      ---
+      duration_ms: 0.038209
+      type: 'test'
+      ...
+    # Subtest: lets a signed-in visitor reach any other page
+    ok 4 - lets a signed-in visitor reach any other page
+      ---
+      duration_ms: 0.036083
+      type: 'test'
+      ...
+    # Subtest: bounces a signed-in visitor away from /login
+    ok 5 - bounces a signed-in visitor away from /login
+      ---
+      duration_ms: 0.035709
+      type: 'test'
+      ...
+    1..5
+ok 2 - routeForSession
+  ---
+  duration_ms: 1.254583
+  type: 'suite'
+  ...
+# Subtest: originAllowed
+    # Subtest: accepts a matching origin and host
+    ok 1 - accepts a matching origin and host
+      ---
+      duration_ms: 0.433916
+      type: 'test'
+      ...
+    # Subtest: ignores scheme, so a tunnel seeing plain HTTP still matches
+    ok 2 - ignores scheme, so a tunnel seeing plain HTTP still matches
+      ---
+      duration_ms: 0.044458
+      type: 'test'
+      ...
+    # Subtest: rejects a mismatched host
+    ok 3 - rejects a mismatched host
+      ---
+      duration_ms: 0.042791
+      type: 'test'
+      ...
+    # Subtest: rejects a missing origin header
+    ok 4 - rejects a missing origin header
+      ---
+      duration_ms: 0.076083
+      type: 'test'
+      ...
+    # Subtest: rejects a missing host header
+    ok 5 - rejects a missing host header
+      ---
+      duration_ms: 0.033584
+      type: 'test'
+      ...
+    # Subtest: rejects an unparsable origin
+    ok 6 - rejects an unparsable origin
+      ---
+      duration_ms: 0.038375
+      type: 'test'
+      ...
+    1..6
+ok 3 - originAllowed
+  ---
+  duration_ms: 1.216584
+  type: 'suite'
+  ...
+# Subtest: password hashing
+    # Subtest: produces a verifiable hash
+    ok 1 - produces a verifiable hash
+      ---
+      duration_ms: 32.092916
+      type: 'test'
+      ...
+    # Subtest: rejects the wrong password
+    ok 2 - rejects the wrong password
+      ---
+      duration_ms: 48.106833
+      type: 'test'
+      ...
+    # Subtest: salts — the same password hashes differently each time
+    ok 3 - salts — the same password hashes differently each time
+      ---
+      duration_ms: 34.609625
+      type: 'test'
+      ...
+    # Subtest: returns false rather than throwing on a malformed hash
+    ok 4 - returns false rather than throwing on a malformed hash
+      ---
+      duration_ms: 0.995959
+      type: 'test'
+      ...
+    1..4
+ok 4 - password hashing
+  ---
+  duration_ms: 116.898041
+  type: 'suite'
+  ...
+# Subtest: safeNextPath
+    # Subtest: honours a plain same-origin path
+    ok 1 - honours a plain same-origin path
+      ---
+      duration_ms: 0.520625
+      type: 'test'
+      ...
+    # Subtest: honours a path with a query string and fragment
+    ok 2 - honours a path with a query string and fragment
+      ---
+      duration_ms: 0.044666
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a missing next
+    ok 3 - falls back to / for a missing next
+      ---
+      duration_ms: 0.039042
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a protocol-relative URL
+    ok 4 - falls back to / for a protocol-relative URL
+      ---
+      duration_ms: 0.03675
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a percent-encoded protocol-relative URL once decoded
+    ok 5 - falls back to / for a percent-encoded protocol-relative URL once decoded
+      ---
+      duration_ms: 0.034875
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a backslash-leading variant
+    ok 6 - falls back to / for a backslash-leading variant
+      ---
+      duration_ms: 0.033291
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a bare backslash-leading value with no leading slash
+    ok 7 - falls back to / for a bare backslash-leading value with no leading slash
+      ---
+      duration_ms: 0.067875
+      type: 'test'
+      ...
+    # Subtest: falls back to / for an absolute URL
+    ok 8 - falls back to / for an absolute URL
+      ---
+      duration_ms: 0.1095
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a path that does not start with a slash
+    ok 9 - falls back to / for a path that does not start with a slash
+      ---
+      duration_ms: 0.11675
+      type: 'test'
+      ...
+    # Subtest: falls back to / for a value containing a control character that a browser would strip
+    ok 10 - falls back to / for a value containing a control character that a browser would strip
+      ---
+      duration_ms: 0.248583
+      type: 'test'
+      ...
+    1..10
+ok 5 - safeNextPath
+  ---
+  duration_ms: 1.943583
+  type: 'suite'
+  ...
+# Subtest: sessionMaxAge
+    # Subtest: is one day without remember-me
+    ok 1 - is one day without remember-me
+      ---
+      duration_ms: 0.5395
+      type: 'test'
+      ...
+    # Subtest: is one year with remember-me
+    ok 2 - is one year with remember-me
+      ---
+      duration_ms: 0.060792
+      type: 'test'
+      ...
+    1..2
+ok 6 - sessionMaxAge
+  ---
+  duration_ms: 1.138042
+  type: 'suite'
+  ...
+# Subtest: sessions
+    # Subtest: creates a session that validates back to its user
+    ok 1 - creates a session that validates back to its user
+      ---
+      duration_ms: 6.393209
+      type: 'test'
+      ...
+    # Subtest: generates unguessable ids
+    ok 2 - generates unguessable ids
+      ---
+      duration_ms: 1.092417
+      type: 'test'
+      ...
+    # Subtest: rejects an unknown session id
+    ok 3 - rejects an unknown session id
+      ---
+      duration_ms: 0.751875
+      type: 'test'
+      ...
+    # Subtest: rejects and deletes an expired session
+    ok 4 - rejects and deletes an expired session
+      ---
+      duration_ms: 0.869708
+      type: 'test'
+      ...
+    # Subtest: honours the remember flag in expiry
+    ok 5 - honours the remember flag in expiry
+      ---
+      duration_ms: 1.9365
+      type: 'test'
+      ...
+    # Subtest: invalidates a session
+    ok 6 - invalidates a session
+      ---
+      duration_ms: 0.94725
+      type: 'test'
+      ...
+    1..6
+ok 7 - sessions
+  ---
+  duration_ms: 12.1915
+  type: 'suite'
+  ...
+# Subtest: usernameTaken
+    # Subtest: is false for an unused username
+    ok 1 - is false for an unused username
+      ---
+      duration_ms: 4.13475
+      type: 'test'
+      ...
+    # Subtest: is true once the username exists
+    ok 2 - is true once the username exists
+      ---
+      duration_ms: 2.822625
+      type: 'test'
+      ...
+    1..2
+ok 8 - usernameTaken
+  ---
+  duration_ms: 7.502167
+  type: 'suite'
+  ...
+# Subtest: insertUser
+    # Subtest: inserts a new user and returns its id and username
+    ok 1 - inserts a new user and returns its id and username
+      ---
+      duration_ms: 0.9355
+      type: 'test'
+      ...
+    # Subtest: returns null instead of throwing on a duplicate username (uniqueness race)
+    ok 2 - returns null instead of throwing on a duplicate username (uniqueness race)
+      ---
+      duration_ms: 0.844208
+      type: 'test'
+      ...
+    # Subtest: leaves the existing password untouched when it refuses a duplicate
+    ok 3 - leaves the existing password untouched when it refuses a duplicate
+      ---
+      duration_ms: 0.711708
+      type: 'test'
+      ...
+    1..3
+ok 9 - insertUser
+  ---
+  duration_ms: 2.624333
+  type: 'suite'
+  ...
+# Subtest: setPasswordHash
+    # Subtest: replaces the hash of an existing user
+    ok 1 - replaces the hash of an existing user
+      ---
+      duration_ms: 0.903334
+      type: 'test'
+      ...
+    # Subtest: reports failure for an unknown username instead of silently doing nothing
+    ok 2 - reports failure for an unknown username instead of silently doing nothing
+      ---
+      duration_ms: 0.573875
+      type: 'test'
+      ...
+    # Subtest: changes only the named user
+    ok 3 - changes only the named user
+      ---
+      duration_ms: 0.755041
+      type: 'test'
+      ...
+    1..3
+ok 10 - setPasswordHash
+  ---
+  duration_ms: 2.403
+  type: 'suite'
+  ...
+# Subtest: connect
+    # Subtest: does not use WAL, whose -shm index is unreliable on the production bind mount
+    ok 1 - does not use WAL, whose -shm index is unreliable on the production bind mount
+      ---
+      duration_ms: 7.118917
+      type: 'test'
+      ...
+    # Subtest: leaves no -wal/-shm sidecar files that a second process could unlink
+    ok 2 - leaves no -wal/-shm sidecar files that a second process could unlink
+      ---
+      duration_ms: 2.414667
+      type: 'test'
+      ...
+    # Subtest: persists committed writes to app.db itself, so a restart cannot lose them
+    ok 3 - persists committed writes to app.db itself, so a restart cannot lose them
+      ---
+      duration_ms: 2.853041
+      type: 'test'
+      ...
+    1..3
+ok 11 - connect
+  ---
+  duration_ms: 13.299334
+  type: 'suite'
+  ...
+# Subtest: createTestDb
+    # Subtest: creates a migrated in-memory database
+    ok 1 - creates a migrated in-memory database
+      ---
+      duration_ms: 8.688291
+      type: 'test'
+      ...
+    1..1
+ok 12 - createTestDb
+  ---
+  duration_ms: 9.141542
+  type: 'suite'
+  ...
+# Subtest: app shell
+    # Subtest: serves the page in the light theme by default, never cached
+    ok 1 - serves the page in the light theme by default, never cached
+      ---
+      duration_ms: 28.978125
+      type: 'test'
+      ...
+    # Subtest: paints the dark theme from the cookie before any script runs
+    ok 2 - paints the dark theme from the cookie before any script runs
+      ---
+      duration_ms: 7.666042
+      type: 'test'
+      ...
+    # Subtest: serves hashed assets as immutable and other files as revalidated
+    ok 3 - serves hashed assets as immutable and other files as revalidated
+      ---
+      duration_ms: 7.75125
+      type: 'test'
+      ...
+    # Subtest: never serves a file outside the client folder
+    ok 4 - never serves a file outside the client folder
+      ---
+      duration_ms: 12.607291
+      type: 'test'
+      ...
+    # Subtest: refuses methods it does not handle
+    ok 5 - refuses methods it does not handle
+      ---
+      duration_ms: 16.913959
+      type: 'test'
+      ...
+    1..5
+ok 13 - app shell
+  ---
+  duration_ms: 80.437583
+  type: 'suite'
+  ...
+# Subtest: the auth guard
+    # Subtest: sends an anonymous visitor to /login with the path and query as next
+    ok 1 - sends an anonymous visitor to /login with the path and query as next
+      ---
+      duration_ms: 2.579792
+      type: 'test'
+      ...
+    # Subtest: lets an anonymous visitor reach /login
+    ok 2 - lets an anonymous visitor reach /login
+      ---
+      duration_ms: 4.345958
+      type: 'test'
+      ...
+    # Subtest: lets a signed-in visitor reach any other page
+    ok 3 - lets a signed-in visitor reach any other page
+      ---
+      duration_ms: 25.7165
+      type: 'test'
+      ...
+    # Subtest: bounces a signed-in visitor away from /login
+    ok 4 - bounces a signed-in visitor away from /login
+      ---
+      duration_ms: 28.777833
+      type: 'test'
+      ...
+    # Subtest: treats a made-up session cookie as signed out and clears it
+    ok 5 - treats a made-up session cookie as signed out and clears it
+      ---
+      duration_ms: 3.367791
+      type: 'test'
+      ...
+    1..5
+ok 14 - the auth guard
+  ---
+  duration_ms: 65.630792
+  type: 'suite'
+  ...
+# Subtest: POST /api/login
+    # Subtest: rejects a wrong password but preserves the typed username
+    ok 1 - rejects a wrong password but preserves the typed username
+      ---
+      duration_ms: 30.36975
+      type: 'test'
+      ...
+    # Subtest: rejects an unknown username the same way
+    ok 2 - rejects an unknown username the same way
+      ---
+      duration_ms: 3.896125
+      type: 'test'
+      ...
+    # Subtest: creates a session and sets the cookie on success
+    ok 3 - creates a session and sets the cookie on success
+      ---
+      duration_ms: 27.299084
+      type: 'test'
+      ...
+    # Subtest: extends the session lifetime when remember-me is checked
+    ok 4 - extends the session lifetime when remember-me is checked
+      ---
+      duration_ms: 34.241292
+      type: 'test'
+      ...
+    # Subtest: honors a same-origin next target
+    ok 5 - honors a same-origin next target
+      ---
+      duration_ms: 27.25275
+      type: 'test'
+      ...
+    # Subtest: falls back to / for an off-site next target
+    ok 6 - falls back to / for an off-site next target
+      ---
+      duration_ms: 23.452875
+      type: 'test'
+      ...
+    # Subtest: refuses a request from another origin and creates no session
+    ok 7 - refuses a request from another origin and creates no session
+      ---
+      duration_ms: 16.092833
+      type: 'test'
+      ...
+    1..7
+ok 15 - POST /api/login
+  ---
+  duration_ms: 163.038292
+  type: 'suite'
+  ...
+# Subtest: POST /logout
+    # Subtest: invalidates the session, clears the cookie, and reports /login
+    ok 1 - invalidates the session, clears the cookie, and reports /login
+      ---
+      duration_ms: 15.946667
+      type: 'test'
+      ...
+    # Subtest: still succeeds when no session cookie is present
+    ok 2 - still succeeds when no session cookie is present
+      ---
+      duration_ms: 2.087125
+      type: 'test'
+      ...
+    # Subtest: refuses a request from another origin
+    ok 3 - refuses a request from another origin
+      ---
+      duration_ms: 12.929666
+      type: 'test'
+      ...
+    1..3
+ok 16 - POST /logout
+  ---
+  duration_ms: 31.156708
+  type: 'suite'
+  ...
+# Subtest: parseCookies
+    # Subtest: reads every cookie and decodes values
+    ok 1 - reads every cookie and decodes values
+      ---
+      duration_ms: 1.442417
+      type: 'test'
+      ...
+    # Subtest: keeps the first of two cookies with one name and survives junk
+    ok 2 - keeps the first of two cookies with one name and survives junk
+      ---
+      duration_ms: 0.263375
+      type: 'test'
+      ...
+    # Subtest: is empty without a header
+    ok 3 - is empty without a header
+      ---
+      duration_ms: 0.130875
+      type: 'test'
+      ...
+    1..3
+ok 17 - parseCookies
+  ---
+  duration_ms: 2.824791
+  type: 'suite'
+  ...
+# Subtest: themeOf
+    # Subtest: is dark only for an exact dark cookie
+    ok 1 - is dark only for an exact dark cookie
+      ---
+      duration_ms: 0.287875
+      type: 'test'
+      ...
+    1..1
+ok 18 - themeOf
+  ---
+  duration_ms: 0.39725
+  type: 'suite'
+  ...
+# Subtest: sessionCookieHeader
+    # Subtest: sets an http-only, SameSite=Lax cookie with the given lifetime
+    ok 1 - sets an http-only, SameSite=Lax cookie with the given lifetime
+      ---
+      duration_ms: 0.289709
+      type: 'test'
+      ...
+    # Subtest: adds Secure only in production
+    ok 2 - adds Secure only in production
+      ---
+      duration_ms: 0.160792
+      type: 'test'
+      ...
+    # Subtest: encodes the value
+    ok 3 - encodes the value
+      ---
+      duration_ms: 0.547125
+      type: 'test'
+      ...
+    1..3
+ok 19 - sessionCookieHeader
+  ---
+  duration_ms: 1.363333
+  type: 'suite'
+  ...
+# Subtest: clearedSessionCookieHeader
+    # Subtest: expires the cookie immediately
+    ok 1 - expires the cookie immediately
+      ---
+      duration_ms: 0.228708
+      type: 'test'
+      ...
+    1..1
+ok 20 - clearedSessionCookieHeader
+  ---
+  duration_ms: 0.449667
+  type: 'suite'
+  ...
+# Subtest: chapterProgress
+    # Subtest: reports zero progress and marks the first unit current
+    ok 1 - reports zero progress and marks the first unit current
+      ---
+      duration_ms: 14.669292
+      type: 'test'
+      ...
+    # Subtest: counts introduced cards
+    ok 2 - counts introduced cards
+      ---
+      duration_ms: 2.838541
+      type: 'test'
+      ...
+    # Subtest: marks a fully introduced unit done and advances current
+    ok 3 - marks a fully introduced unit done and advances current
+      ---
+      duration_ms: 12.473541
+      type: 'test'
+      ...
+    # Subtest: counts a card as mature only at stability >= 21 in Review state
+    ok 4 - counts a card as mature only at stability >= 21 in Review state
+      ---
+      duration_ms: 2.648417
+      type: 'test'
+      ...
+    # Subtest: marks every unit done when the curriculum is finished
+    ok 5 - marks every unit done when the curriculum is finished
+      ---
+      duration_ms: 2.1615
+      type: 'test'
+      ...
+    # Subtest: exposes each chapter kind so the map can draw track headings
+    ok 6 - exposes each chapter kind so the map can draw track headings
+      ---
+      duration_ms: 1.281459
+      type: 'test'
+      ...
+    1..6
+ok 21 - chapterProgress
+  ---
+  duration_ms: 37.10575
+  type: 'suite'
+  ...
+# Subtest: currentUnitId
+    # Subtest: is the first unit when nothing is introduced
+    ok 1 - is the first unit when nothing is introduced
+      ---
+      duration_ms: 8.752291
+      type: 'test'
+      ...
+    # Subtest: advances only once every card in a unit is introduced
+    ok 2 - advances only once every card in a unit is introduced
+      ---
+      duration_ms: 4.518209
+      type: 'test'
+      ...
+    # Subtest: crosses chapter boundaries in global order
+    ok 3 - crosses chapter boundaries in global order
+      ---
+      duration_ms: 7.542083
+      type: 'test'
+      ...
+    # Subtest: is null when the curriculum is exhausted
+    ok 4 - is null when the curriculum is exhausted
+      ---
+      duration_ms: 3.551583
+      type: 'test'
+      ...
+    1..4
+ok 22 - currentUnitId
+  ---
+  duration_ms: 24.995292
+  type: 'suite'
+  ...
+# Subtest: queueCounts
+    # Subtest: offers new cards up to the unit daily cap
+    ok 1 - offers new cards up to the unit daily cap
+      ---
+      duration_ms: 1.689917
+      type: 'test'
+      ...
+    # Subtest: decrements the cap as cards are introduced today
+    ok 2 - decrements the cap as cards are introduced today
+      ---
+      duration_ms: 1.934333
+      type: 'test'
+      ...
+    # Subtest: resets the cap the next day
+    ok 3 - resets the cap the next day
+      ---
+      duration_ms: 4.822958
+      type: 'test'
+      ...
+    # Subtest: counts due reviews across every introduced unit
+    ok 4 - counts due reviews across every introduced unit
+      ---
+      duration_ms: 9.99925
+      type: 'test'
+      ...
+    1..4
+ok 23 - queueCounts
+  ---
+  duration_ms: 18.647042
+  type: 'suite'
+  ...
+# Subtest: nextQueueItem
+    # Subtest: serves a due review before a new card
+    ok 1 - serves a due review before a new card
+      ---
+      duration_ms: 17.967291
+      type: 'test'
+      ...
+    # Subtest: serves new cards in card order when nothing is due
+    ok 2 - serves new cards in card order when nothing is due
+      ---
+      duration_ms: 16.031
+      type: 'test'
+      ...
+    # Subtest: returns null when the cap is spent and nothing is due
+    ok 3 - returns null when the cap is spent and nothing is due
+      ---
+      duration_ms: 2.992875
+      type: 'test'
+      ...
+    # Subtest: never pulls a new card from a later unit
+    ok 4 - never pulls a new card from a later unit
+      ---
+      duration_ms: 4.968292
+      type: 'test'
+      ...
+    # Subtest: surfaces a due review from an earlier unit while the current unit is in a later chapter
+    ok 5 - surfaces a due review from an earlier unit while the current unit is in a later chapter
+      ---
+      duration_ms: 2.354708
+      type: 'test'
+      ...
+    1..5
+ok 24 - nextQueueItem
+  ---
+  duration_ms: 45.274917
+  type: 'suite'
+  ...
+# Subtest: daily cap composes across unit boundaries
+    # Subtest: does not grant a fresh allowance when the current unit finishes mid-day
+    ok 1 - does not grant a fresh allowance when the current unit finishes mid-day
+      ---
+      duration_ms: 22.963625
+      type: 'test'
+      ...
+    # Subtest: floors newAvailable at zero when rolling into a unit with a smaller cap than already spent
+    ok 2 - floors newAvailable at zero when rolling into a unit with a smaller cap than already spent
+      ---
+      duration_ms: 6.003667
+      type: 'test'
+      ...
+    1..2
+ok 25 - daily cap composes across unit boundaries
+  ---
+  duration_ms: 29.050292
+  type: 'suite'
+  ...
+# Subtest: nextDueTime
+    # Subtest: is null when nothing has been introduced
+    ok 1 - is null when nothing has been introduced
+      ---
+      duration_ms: 1.276292
+      type: 'test'
+      ...
+    # Subtest: finds the earliest future due time across every unit
+    ok 2 - finds the earliest future due time across every unit
+      ---
+      duration_ms: 1.866708
+      type: 'test'
+      ...
+    # Subtest: ignores cards already due (nextQueueItem would serve those instead)
+    ok 3 - ignores cards already due (nextQueueItem would serve those instead)
+      ---
+      duration_ms: 1.335292
+      type: 'test'
+      ...
+    1..3
+ok 26 - nextDueTime
+  ---
+  duration_ms: 4.611041
+  type: 'suite'
+  ...
+# Subtest: recordReview
+    # Subtest: creates a user_cards row on first review and updates it on the second
+    ok 1 - creates a user_cards row on first review and updates it on the second
+      ---
+      duration_ms: 4.523
+      type: 'test'
+      ...
+    1..1
+ok 27 - recordReview
+  ---
+  duration_ms: 4.596625
+  type: 'suite'
+  ...
+# Subtest: newUserCard
+    # Subtest: starts in the New state, due now, never reviewed
+    ok 1 - starts in the New state, due now, never reviewed
+      ---
+      duration_ms: 17.680958
+      type: 'test'
+      ...
+    1..1
+ok 28 - newUserCard
+  ---
+  duration_ms: 23.964125
+  type: 'suite'
+  ...
+# Subtest: previewRatings
+    # Subtest: returns four options labelled Again through Easy
+    ok 1 - returns four options labelled Again through Easy
+      ---
+      duration_ms: 8.779625
+      type: 'test'
+      ...
+    # Subtest: gives every option a non-empty interval label
+    ok 2 - gives every option a non-empty interval label
+      ---
+      duration_ms: 0.642458
+      type: 'test'
+      ...
+    # Subtest: never schedules Easy sooner than Good
+    ok 3 - never schedules Easy sooner than Good
+      ---
+      duration_ms: 1.503542
+      type: 'test'
+      ...
+    # Subtest: keeps the button ordering invariant hard <= good < easy across many card states
+    ok 4 - keeps the button ordering invariant hard <= good < easy across many card states
+      ---
+      duration_ms: 3.88025
+      type: 'test'
+      ...
+    1..4
+ok 29 - previewRatings
+  ---
+  duration_ms: 15.092083
+  type: 'suite'
+  ...
+# Subtest: applyRating
+    # Subtest: advances reps and stamps lastReview
+    ok 1 - advances reps and stamps lastReview
+      ---
+      duration_ms: 0.49775
+      type: 'test'
+      ...
+    # Subtest: pushes the due date into the future
+    ok 2 - pushes the due date into the future
+      ---
+      duration_ms: 0.464625
+      type: 'test'
+      ...
+    # Subtest: counts a lapse when a Review-state card is rated Again
+    ok 3 - counts a lapse when a Review-state card is rated Again
+      ---
+      duration_ms: 0.423917
+      type: 'test'
+      ...
+    # Subtest: produces a log snapshotting the pre-review state
+    ok 4 - produces a log snapshotting the pre-review state
+      ---
+      duration_ms: 0.515417
+      type: 'test'
+      ...
+    # Subtest: round-trips through ISO strings without drift
+    ok 5 - round-trips through ISO strings without drift
+      ---
+      duration_ms: 0.780208
+      type: 'test'
+      ...
+    1..5
+ok 30 - applyRating
+  ---
+  duration_ms: 3.10375
+  type: 'suite'
+  ...
+# Subtest: formatInterval
+    # Subtest: formats minutes, hours, days, months and years
+    ok 1 - formats minutes, hours, days, months and years
+      ---
+      duration_ms: 0.105125
+      type: 'test'
+      ...
+    1..1
+ok 31 - formatInterval
+  ---
+  duration_ms: 0.148959
+  type: 'suite'
+  ...
+# Subtest: curriculum
+    # Subtest: has eleven chapters in track order
+    ok 1 - has eleven chapters in track order
+      ---
+      duration_ms: 4.101042
+      type: 'test'
+      ...
+    # Subtest: groups chapters into four contiguous tracks
+    ok 2 - groups chapters into four contiguous tracks
+      ---
+      duration_ms: 0.574791
+      type: 'test'
+      ...
+    # Subtest: keeps all 50 units, and regroups the 40 non-kana ones without loss
+    ok 3 - keeps all 50 units, and regroups the 40 non-kana ones without loss
+      ---
+      duration_ms: 0.737333
+      type: 'test'
+      ...
+    # Subtest: keeps all 667 cards
+    ok 4 - keeps all 667 cards
+      ---
+      duration_ms: 0.3315
+      type: 'test'
+      ...
+    # Subtest: keeps the four kanji units together in Basic Kanji, 20 cards each
+    ok 5 - keeps the four kanji units together in Basic Kanji, 20 cards each
+      ---
+      duration_ms: 5.105667
+      type: 'test'
+      ...
+    # Subtest: spreads the 19 vocab units across four chapters, all capped at 8/day
+    ok 6 - spreads the 19 vocab units across four chapters, all capped at 8/day
+      ---
+      duration_ms: 0.126959
+      type: 'test'
+      ...
+    # Subtest: spreads the 17 grammar units across four chapters
+    ok 7 - spreads the 17 grammar units across four chapters
+      ---
+      duration_ms: 0.112917
+      type: 'test'
+      ...
+    # Subtest: leaves the two kana chapters untouched, vocab unit and all
+    ok 8 - leaves the two kana chapters untouched, vocab unit and all
+      ---
+      duration_ms: 0.140375
+      type: 'test'
+      ...
+    # Subtest: every card has non-empty front and back fields
+    ok 9 - every card has non-empty front and back fields
+      ---
+      duration_ms: 2.98275
+      type: 'test'
+      ...
+    # Subtest: has no duplicate card fronts across the whole curriculum
+    ok 10 - has no duplicate card fronts across the whole curriculum
+      ---
+      duration_ms: 1.972583
+      type: 'test'
+      ...
+    1..10
+ok 32 - curriculum
+  ---
+  duration_ms: 26.022
+  type: 'suite'
+  ...
+# Subtest: groupIntoChapters
+    # Subtest: places each named unit in its chapter, in the order named
+    ok 1 - places each named unit in its chapter, in the order named
+      ---
+      duration_ms: 1.002416
+      type: 'test'
+      ...
+    # Subtest: carries the unit object through unchanged, not a copy
+    ok 2 - carries the unit object through unchanged, not a copy
+      ---
+      duration_ms: 0.072417
+      type: 'test'
+      ...
+    # Subtest: throws when a chapter names a unit that does not exist
+    ok 3 - throws when a chapter names a unit that does not exist
+      ---
+      duration_ms: 0.148792
+      type: 'test'
+      ...
+    # Subtest: throws when a unit is left out of every chapter
+    ok 4 - throws when a unit is left out of every chapter
+      ---
+      duration_ms: 0.0995
+      type: 'test'
+      ...
+    # Subtest: throws when a unit is claimed by two chapters
+    ok 5 - throws when a unit is claimed by two chapters
+      ---
+      duration_ms: 0.05125
+      type: 'test'
+      ...
+    # Subtest: throws when the pool itself has duplicate titles, since titles are the key
+    ok 6 - throws when the pool itself has duplicate titles, since titles are the key
+      ---
+      duration_ms: 0.087417
+      type: 'test'
+      ...
+    1..6
+ok 33 - groupIntoChapters
+  ---
+  duration_ms: 1.991084
+  type: 'suite'
+  ...
+# Subtest: kana chapters
+    # Subtest: hiragana has the five expected units
+    ok 1 - hiragana has the five expected units
+      ---
+      duration_ms: 0.861084
+      type: 'test'
+      ...
+    # Subtest: hiragana unit card counts match the curriculum
+    ok 2 - hiragana unit card counts match the curriculum
+      ---
+      duration_ms: 0.057084
+      type: 'test'
+      ...
+    # Subtest: katakana unit card counts match the curriculum
+    ok 3 - katakana unit card counts match the curriculum
+      ---
+      duration_ms: 0.044375
+      type: 'test'
+      ...
+    # Subtest: every kana card has a non-empty char, romaji and mnemonic
+    ok 4 - every kana card has a non-empty char, romaji and mnemonic
+      ---
+      duration_ms: 0.164084
+      type: 'test'
+      ...
+    # Subtest: has no duplicate fronts within a chapter
+    ok 5 - has no duplicate fronts within a chapter
+      ---
+      duration_ms: 0.125958
+      type: 'test'
+      ...
+    1..5
+ok 34 - kana chapters
+  ---
+  duration_ms: 1.817167
+  type: 'suite'
+  ...
+# Subtest: curriculum naming scheme
+    # Subtest: numbers nothing positionally
+    ok 1 - numbers nothing positionally
+      ---
+      duration_ms: 1.0625
+      type: 'test'
+      ...
+    # Subtest: uses a spaced em dash for glosses, never a colon
+    ok 2 - uses a spaced em dash for glosses, never a colon
+      ---
+      duration_ms: 0.094667
+      type: 'test'
+      ...
+    # Subtest: uses "&" rather than "and"
+    ok 3 - uses "&" rather than "and"
+      ---
+      duration_ms: 0.12475
+      type: 'test'
+      ...
+    # Subtest: is written in English, with no CJK characters
+    ok 4 - is written in English, with no CJK characters
+      ---
+      duration_ms: 0.065584
+      type: 'test'
+      ...
+    # Subtest: titles chapters in Title Case and units in sentence case
+    ok 5 - titles chapters in Title Case and units in sentence case
+      ---
+      duration_ms: 0.608833
+      type: 'test'
+      ...
+    # Subtest: never prefixes a unit with its own track or chapter name
+    ok 6 - never prefixes a unit with its own track or chapter name
+      ---
+      duration_ms: 6.741125
+      type: 'test'
+      ...
+    # Subtest: gives the Hiragana and Katakana chapters parallel unit names
+    ok 7 - gives the Hiragana and Katakana chapters parallel unit names
+      ---
+      duration_ms: 0.6255
+      type: 'test'
+      ...
+    # Subtest: has no leading, trailing, or doubled whitespace
+    ok 8 - has no leading, trailing, or doubled whitespace
+      ---
+      duration_ms: 0.818709
+      type: 'test'
+      ...
+    1..8
+ok 35 - curriculum naming scheme
+  ---
+  duration_ms: 11.155584
+  type: 'suite'
+  ...
+# Subtest: seedIfEmpty
+    # Subtest: inserts every chapter, unit and card
+    ok 1 - inserts every chapter, unit and card
+      ---
+      duration_ms: 25.453459
+      type: 'test'
+      ...
+    # Subtest: assigns 1-based order within each parent
+    ok 2 - assigns 1-based order within each parent
+      ---
+      duration_ms: 12.194333
+      type: 'test'
+      ...
+    # Subtest: assigns contiguous 1-based order for units within every chapter, and cards within every unit
+    ok 3 - assigns contiguous 1-based order for units within every chapter, and cards within every unit
+      ---
+      duration_ms: 11.099375
+      type: 'test'
+      ...
+    # Subtest: is idempotent — a second call inserts nothing
+    ok 4 - is idempotent — a second call inserts nothing
+      ---
+      duration_ms: 10.557875
+      type: 'test'
+      ...
+    # Subtest: is idempotent when the emptiness check runs inside the write transaction
+    ok 5 - is idempotent when the emptiness check runs inside the write transaction
+      ---
+      duration_ms: 10.285834
+      type: 'test'
+      ...
+    # Subtest: stores faces as parseable JSON
+    ok 6 - stores faces as parseable JSON
+      ---
+      duration_ms: 8.36975
+      type: 'test'
+      ...
+    # Subtest: round-trips every card front/back exactly against the source curriculum
+    ok 7 - round-trips every card front/back exactly against the source curriculum
+      ---
+      duration_ms: 10.579
+      type: 'test'
+      ...
+    1..7
+ok 36 - seedIfEmpty
+  ---
+  duration_ms: 89.442583
+  type: 'suite'
+  ...
+# Subtest: syncCurriculumTitles
+    # Subtest: rewrites stale titles to match the curriculum
+    ok 1 - rewrites stale titles to match the curriculum
+      ---
+      duration_ms: 21.817708
+      type: 'test'
+      ...
+    # Subtest: leaves a freshly seeded database alone
+    ok 2 - leaves a freshly seeded database alone
+      ---
+      duration_ms: 11.970041
+      type: 'test'
+      ...
+    # Subtest: is idempotent — the second run writes nothing
+    ok 3 - is idempotent — the second run writes nothing
+      ---
+      duration_ms: 10.619708
+      type: 'test'
+      ...
+    # Subtest: preserves study progress and card identity
+    ok 4 - preserves study progress and card identity
+      ---
+      duration_ms: 11.413458
+      type: 'test'
+      ...
+    # Subtest: writes nothing when the chapter count has diverged
+    ok 5 - writes nothing when the chapter count has diverged
+      ---
+      duration_ms: 11.422583
+      type: 'test'
+      ...
+    # Subtest: writes nothing when a chapter has gained a unit
+    ok 6 - writes nothing when a chapter has gained a unit
+      ---
+      duration_ms: 12.510792
+      type: 'test'
+      ...
+    # Subtest: writes nothing when unit order values have gaps
+    ok 7 - writes nothing when unit order values have gaps
+      ---
+      duration_ms: 8.487042
+      type: 'test'
+      ...
+    # Subtest: skips an empty database without complaint
+    ok 8 - skips an empty database without complaint
+      ---
+      duration_ms: 0.715667
+      type: 'test'
+      ...
+    1..8
+ok 37 - syncCurriculumTitles
+  ---
+  duration_ms: 89.759416
+  type: 'suite'
+  ...
+# Subtest: userStats
+    # Subtest: is all zeros for a fresh user
+    ok 1 - is all zeros for a fresh user
+      ---
+      duration_ms: 7.28575
+      type: 'test'
+      ...
+    # Subtest: splits learned cards into mature and young
+    ok 2 - splits learned cards into mature and young
+      ---
+      duration_ms: 1.964875
+      type: 'test'
+      ...
+    # Subtest: computes retention from Review-state reviews only
+    ok 3 - computes retention from Review-state reviews only
+      ---
+      duration_ms: 2.27725
+      type: 'test'
+      ...
+    # Subtest: counts a streak of consecutive days ending today
+    ok 4 - counts a streak of consecutive days ending today
+      ---
+      duration_ms: 1.28
+      type: 'test'
+      ...
+    # Subtest: keeps the streak alive when today has no reviews yet but yesterday did
+    ok 5 - keeps the streak alive when today has no reviews yet but yesterday did
+      ---
+      duration_ms: 1.084
+      type: 'test'
+      ...
+    # Subtest: breaks the streak after a missed day
+    ok 6 - breaks the streak after a missed day
+      ---
+      duration_ms: 1.014334
+      type: 'test'
+      ...
+    # Subtest: handles a streak spanning a month boundary
+    ok 7 - handles a streak spanning a month boundary
+      ---
+      duration_ms: 1.158083
+      type: 'test'
+      ...
+    # Subtest: counts cards due today and tomorrow
+    ok 8 - counts cards due today and tomorrow
+      ---
+      duration_ms: 1.197666
+      type: 'test'
+      ...
+    # Subtest: buckets reviews by UTC day for the heatmap
+    ok 9 - buckets reviews by UTC day for the heatmap
+      ---
+      duration_ms: 1.865417
+      type: 'test'
+      ...
+    # Subtest: never reviewed has a streak of zero, not a crash
+    ok 10 - never reviewed has a streak of zero, not a crash
+      ---
+      duration_ms: 1.175667
+      type: 'test'
+      ...
+    # Subtest: resolves a streak longer than the heatmap window
+    ok 11 - resolves a streak longer than the heatmap window
+      ---
+      duration_ms: 18.248708
+      type: 'test'
+      ...
+    # Subtest: still resolves a long streak on a Saturday, when the window has no future columns
+    ok 12 - still resolves a long streak on a Saturday, when the window has no future columns
+      ---
+      duration_ms: 13.222708
+      type: 'test'
+      ...
+    1..12
+ok 38 - userStats
+  ---
+  duration_ms: 52.671583
+  type: 'suite'
+  ...
+# Subtest: utcDayStart
+    # Subtest: truncates to midnight UTC
+    ok 1 - truncates to midnight UTC
+      ---
+      duration_ms: 1.286333
+      type: 'test'
+      ...
+    # Subtest: is a fixed point at exactly midnight
+    ok 2 - is a fixed point at exactly midnight
+      ---
+      duration_ms: 0.056959
+      type: 'test'
+      ...
+    # Subtest: keeps 23:59:59.999 on the same day
+    ok 3 - keeps 23:59:59.999 on the same day
+      ---
+      duration_ms: 0.04375
+      type: 'test'
+      ...
+    # Subtest: shifts forward across a month boundary
+    ok 4 - shifts forward across a month boundary
+      ---
+      duration_ms: 0.088542
+      type: 'test'
+      ...
+    # Subtest: shifts backward across a year boundary
+    ok 5 - shifts backward across a year boundary
+      ---
+      duration_ms: 0.041291
+      type: 'test'
+      ...
+    # Subtest: handles leap-day arithmetic
+    ok 6 - handles leap-day arithmetic
+      ---
+      duration_ms: 0.034666
+      type: 'test'
+      ...
+    1..6
+ok 39 - utcDayStart
+  ---
+  duration_ms: 2.117125
+  type: 'suite'
+  ...
+# Subtest: parseCardFaces
+    # Subtest: round-trips a kana card
+    ok 1 - round-trips a kana card
+      ---
+      duration_ms: 2.418833
+      type: 'test'
+      ...
+    # Subtest: round-trips a vocab card
+    ok 2 - round-trips a vocab card
+      ---
+      duration_ms: 0.189333
+      type: 'test'
+      ...
+    # Subtest: throws on malformed JSON rather than returning junk
+    ok 3 - throws on malformed JSON rather than returning junk
+      ---
+      duration_ms: 0.166125
+      type: 'test'
+      ...
+    1..3
+ok 40 - parseCardFaces
+  ---
+  duration_ms: 4.008542
+  type: 'suite'
+  ...
+# Subtest: heatmapRange
+    # Subtest: spans exactly the grid the component draws, whatever the weekday
+    ok 1 - spans exactly the grid the component draws, whatever the weekday
+      ---
+      duration_ms: 2.344709
+      type: 'test'
+      ...
+    # Subtest: ends on a Saturday so the last column is a complete week
+    ok 2 - ends on a Saturday so the last column is a complete week
+      ---
+      duration_ms: 0.275166
+      type: 'test'
+      ...
+    # Subtest: always contains today
+    ok 3 - always contains today
+      ---
+      duration_ms: 0.205416
+      type: 'test'
+      ...
+    # Subtest: starts no earlier than a window anchored on today, which is what made the query and grid disagree
+    ok 4 - starts no earlier than a window anchored on today, which is what made the query and grid disagree
+      ---
+      duration_ms: 0.387083
+      type: 'test'
+      ...
+    # Subtest: never labels two columns closer together than a label is wide
+    ok 5 - never labels two columns closer together than a label is wide
+      ---
+      duration_ms: 14.084
+      type: 'test'
+      ...
+    # Subtest: leaves room after the last label so it cannot overflow the right edge
+    ok 6 - leaves room after the last label so it cannot overflow the right edge
+      ---
+      duration_ms: 5.001917
+      type: 'test'
+      ...
+    # Subtest: still labels most of the year — the spacing rule must not swallow months
+    ok 7 - still labels most of the year — the spacing rule must not swallow months
+      ---
+      duration_ms: 0.364792
+      type: 'test'
+      ...
+    # Subtest: drops the leading partial month that used to collide with the next one
+    ok 8 - drops the leading partial month that used to collide with the next one
+      ---
+      duration_ms: 0.260875
+      type: 'test'
+      ...
+    # Subtest: is unaffected by the local timezone of the host
+    ok 9 - is unaffected by the local timezone of the host
+      ---
+      duration_ms: 0.35275
+      type: 'test'
+      ...
+    1..9
+ok 41 - heatmapRange
+  ---
+  duration_ms: 25.033375
+  type: 'suite'
+  ...
+# Subtest: motionDuration
+    # Subtest: passes the duration through when motion is welcome
+    ok 1 - passes the duration through when motion is welcome
+      ---
+      duration_ms: 0.44175
+      type: 'test'
+      ...
+    # Subtest: collapses to zero under reduced motion
+    ok 2 - collapses to zero under reduced motion
+      ---
+      duration_ms: 0.059292
+      type: 'test'
+      ...
+    # Subtest: collapses every duration, including long ones
+    ok 3 - collapses every duration, including long ones
+      ---
+      duration_ms: 0.081208
+      type: 'test'
+      ...
+    1..3
+ok 42 - motionDuration
+  ---
+  duration_ms: 1.157917
+  type: 'suite'
+  ...
+# Subtest: shouldRevalidate
+    # Subtest: revalidates a tab restored from the back/forward cache
+    ok 1 - revalidates a tab restored from the back/forward cache
+      ---
+      duration_ms: 0.473375
+      type: 'test'
+      ...
+    # Subtest: revalidates a tab that was hidden and came back
+    ok 2 - revalidates a tab that was hidden and came back
+      ---
+      duration_ms: 0.047667
+      type: 'test'
+      ...
+    # Subtest: does nothing when the tab was never hidden
+    ok 3 - does nothing when the tab was never hidden
+      ---
+      duration_ms: 0.037083
+      type: 'test'
+      ...
+    # Subtest: never revalidates while a rating is in flight
+    ok 4 - never revalidates while a rating is in flight
+      ---
+      duration_ms: 0.088833
+      type: 'test'
+      ...
+    # Subtest: never revalidates a bfcache restore while the answer is revealed but unrated
+    ok 5 - never revalidates a bfcache restore while the answer is revealed but unrated
+      ---
+      duration_ms: 0.039333
+      type: 'test'
+      ...
+    # Subtest: never revalidates a visibility restore while the answer is revealed but unrated
+    ok 6 - never revalidates a visibility restore while the answer is revealed but unrated
+      ---
+      duration_ms: 0.034834
+      type: 'test'
+      ...
+    1..6
+ok 43 - shouldRevalidate
+  ---
+  duration_ms: 1.310459
+  type: 'suite'
+  ...
+1..43
+# tests 197
+# suites 43
+# pass 197
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 978.526375
+gates: ok
+[0m[34mChecked 83 files in 14[0m[0m[2m[34mms[0m[0m[34m.[0m[0m[34m No fixes applied.[0m
+
+exit 0

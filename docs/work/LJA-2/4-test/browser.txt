@@ -1,0 +1,28 @@
+$ node tools/verify/drive.mjs all
+[auth] step 1: signed-out guard sent us to /login?next=%2Fstats%3Frange%3D30
+[auth] step 2: wrong password shows the error and keeps the typed username
+[auth] step 3: signed in, landed back on /stats?range=30
+[auth] step 4: visiting /login while signed in bounces to /
+[auth] step 5: signed out, landed on /login
+[auth] step 5: the session is really gone server-side after sign out
+[auth] step 6: a made-up session cookie is treated as signed out
+[auth] step 7: next="//evil.example" landed on /, not the off-site target
+[auth] step 7: next="/\\evil.example" landed on /, not the off-site target
+[auth] step 7: next="/stats\t/evil.example" landed on /, not the off-site target
+[auth] PASS
+[shell] root text: "Sign in\nUsername\nPassword\nKeep me signed in on this device\nSign in"
+[shell] icons and manifest all answer 200: /favicon-32.png, /favicon-192.png, /apple-touch-icon.png, /site.webmanifest
+[shell] PASS
+[shell-theme] signed in, on the course map
+[shell-theme] step 1: header shows Map/Study/Stats, theme toggle, Sign out; Map is current
+[shell-theme] step 1: clicking Study navigated with no reload, title and aria-current updated
+[shell-theme] step 2: toggling switched the live DOM to dark at once
+[shell-theme] step 2: after a real reload the server painted class=dark and theme-color #14171c
+[shell-theme] step 2: theme cookie is SameSite=Lax, not HttpOnly, lasts ~1 year
+[shell-theme] step 2: toggling back returned to light
+[shell-theme] step 3: hiding then showing the tab revalidated the page
+[shell-theme] step 3: a back-forward cache restore revalidated the page again
+[shell-theme] PASS
+drive: 3 flow(s) passed
+
+exit 0

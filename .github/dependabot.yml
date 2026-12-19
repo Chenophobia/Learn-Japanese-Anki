@@ -1,0 +1,97 @@
+version: 2
+# Kept deliberately quiet. Version updates run once a month, only for major
+# versions, and arrive as one PR per ecosystem (Dependabot cannot group
+# across ecosystems). Minor and patch releases are skipped entirely.
+#
+# Security updates are separate and unaffected by any of that: an `ignore`
+# rule with `update-types` only filters version updates, so a dependency with
+# a known vulnerability still gets a fix PR as soon as the advisory lands,
+# whatever the size of the bump. Those are grouped into one PR per ecosystem.
+updates:
+  - package-ecosystem: npm
+    directory: '/'
+    schedule:
+      interval: monthly
+      time: '06:00'
+    open-pull-requests-limit: 1
+    groups:
+      # Every major bump in one PR. fetch-metadata reports a group's highest
+      # semver change, so this PR is never auto-merged.
+      major:
+        applies-to: version-updates
+        patterns:
+          - '*'
+      security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+    ignore:
+      - dependency-name: '*'
+        update-types:
+          - 'version-update:semver-minor'
+          - 'version-update:semver-patch'
+      # TypeScript is pinned exactly: it is one of the gates the Achentic
+      # template enforces, so a major bump is a deliberate change, not a
+      # routine update.
+      - dependency-name: typescript
+        update-types:
+          - 'version-update:semver-major'
+      # Transitive-only, and no direct bump reaches it — Dependabot would
+      # re-attempt the security update on every run and fail. The alert stays
+      # visible in the Security tab, so this hides no risk.
+      #
+      # esbuild@0.18.20 comes via the abandoned @esbuild-kit/* packages under
+      # drizzle-kit (a devDependency), so it never ships in the image — and
+      # the advisory only concerns the dev server. drizzle-kit 0.31.10 is
+      # already current; the fix has to come from upstream.
+      - dependency-name: esbuild
+
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: monthly
+      time: '06:00'
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        applies-to: version-updates
+        patterns:
+          - '*'
+      security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+    ignore:
+      - dependency-name: '*'
+        update-types:
+          - 'version-update:semver-minor'
+          - 'version-update:semver-patch'
+
+  # Watches the base images in the Dockerfile (node:22-slim).
+  - package-ecosystem: docker
+    directory: '/'
+    schedule:
+      interval: monthly
+      time: '06:00'
+    open-pull-requests-limit: 1
+    groups:
+      docker:
+        applies-to: version-updates
+        patterns:
+          - '*'
+      security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+    ignore:
+      - dependency-name: '*'
+        update-types:
+          - 'version-update:semver-minor'
+          - 'version-update:semver-patch'
+      # Dependabot offers the newest Node tag regardless of support status —
+      # it proposed node:25, an odd-numbered line that never becomes LTS and
+      # went end-of-life on 2026-03-31. Only even majors are worth taking, so
+      # those jumps are made by hand.
+      - dependency-name: node
+        update-types:
+          - 'version-update:semver-major'
