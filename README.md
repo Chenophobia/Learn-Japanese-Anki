@@ -12,7 +12,7 @@ It is not a general flashcard tool. The curriculum is part of the code, and ther
 
 ## Requirements
 
-- Node 22.6 or later
+- Node 24 or later
 - Docker with Compose, for deployment
 - Chrome or Chromium, for the browser checks
 

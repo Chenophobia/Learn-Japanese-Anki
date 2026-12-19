@@ -19,7 +19,7 @@ import {
 const PRE_PHONEME_LENGTH = 0.3;
 const FFMPEG_MISSING = "ffmpeg not found; install ffmpeg before recording.";
 
-export type Encoder = (wav: Buffer) => Promise<Buffer>;
+type Encoder = (wav: Buffer) => Promise<Buffer>;
 
 export type GenerateDeps = {
   voicevoxUrl: string;
