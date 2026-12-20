@@ -198,6 +198,8 @@ async function handlePractice(config: AppConfig, req: IncomingMessage, res: Serv
     cards: practiceCards(config.db, user.id).map((row) => ({
       cardId: row.cardId,
       topicId: row.topicId,
+      missCount: row.missCount,
+      lastMissedAt: row.lastMissedAt,
       ...parseCardFaces(row.unitKind, row.frontJson, row.backJson),
     })),
   } satisfies PracticeData);

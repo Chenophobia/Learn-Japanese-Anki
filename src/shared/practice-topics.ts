@@ -58,3 +58,22 @@ export function selectedCardIds<T extends { cardId: number; topicId: number }>(
   const wanted = new Set(topicIds);
   return cards.filter((card) => wanted.has(card.topicId)).map((card) => card.cardId);
 }
+
+const WEAK_SPOT_CAP = 20;
+
+export function cardsInPlay<
+  T extends { cardId: number; topicId: number; missCount: number; lastMissedAt: string | null },
+>(cards: readonly T[], topicIds: readonly number[], weakSpotsOn: boolean): number[] {
+  const topicCardIds = selectedCardIds(cards, topicIds);
+  if (!weakSpotsOn) return topicCardIds;
+
+  const inTopics = new Set(topicCardIds);
+  return cards
+    .filter((card) => inTopics.has(card.cardId) && card.missCount > 0)
+    .sort(
+      (a, b) =>
+        b.missCount - a.missCount || (b.lastMissedAt ?? "").localeCompare(a.lastMissedAt ?? ""),
+    )
+    .slice(0, WEAK_SPOT_CAP)
+    .map((card) => card.cardId);
+}

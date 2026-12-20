@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PracticeChapter } from "../../src/shared/api.ts";
 import {
+  cardsInPlay,
   encodeTopicSelection,
   learnedTopicIds,
   parseTopicSelection,
@@ -111,5 +112,49 @@ describe("selectedCardIds", () => {
     ];
     assert.deepEqual(selectedCardIds(cards, [10, 21]), [100, 102, 103]);
     assert.deepEqual(selectedCardIds(cards, []), []);
+  });
+});
+
+describe("cardsInPlay", () => {
+  function weakCard(
+    cardId: number,
+    topicId: number,
+    missCount: number,
+    lastMissedAt: string | null,
+  ) {
+    return { cardId, topicId, missCount, lastMissedAt };
+  }
+
+  it("with weak spots off, returns the plain topic selection", () => {
+    const cards = [weakCard(1, 10, 0, null), weakCard(2, 10, 3, "2026-01-01")];
+    assert.deepEqual(cardsInPlay(cards, [10], false), [1, 2]);
+  });
+
+  it("with weak spots on, keeps only cards in the chosen topics with at least one miss", () => {
+    const cards = [
+      weakCard(1, 10, 0, null),
+      weakCard(2, 10, 2, "2026-01-01"),
+      weakCard(3, 20, 5, "2026-01-02"),
+    ];
+    assert.deepEqual(cardsInPlay(cards, [10], true), [2]);
+  });
+
+  it("orders by miss count descending, ties broken by most recently missed", () => {
+    const cards = [
+      weakCard(1, 10, 2, "2026-01-01"),
+      weakCard(2, 10, 5, "2026-01-02"),
+      weakCard(3, 10, 5, "2026-01-05"),
+    ];
+    assert.deepEqual(cardsInPlay(cards, [10], true), [3, 2, 1]);
+  });
+
+  it("caps the round at the 20 highest weak scores", () => {
+    const cards = Array.from({ length: 25 }, (_, i) => weakCard(i, 10, 25 - i, "2026-01-01"));
+    const result = cardsInPlay(cards, [10], true);
+    assert.equal(result.length, 20);
+    assert.deepEqual(
+      result,
+      Array.from({ length: 20 }, (_, i) => i),
+    );
   });
 });

@@ -10,6 +10,7 @@ import {
   users,
 } from "../../src/server/db/schema.ts";
 import { practiceCards, practiceTopics } from "../../src/server/practice.ts";
+import { Rating } from "../../src/server/scheduler.ts";
 import { createTestDb } from "../support/test-db.ts";
 
 const NOW = new Date("2026-03-10T09:00:00.000Z");
@@ -53,6 +54,27 @@ function makeCard(db: ReturnType<typeof createTestDb>, unitId: number, order: nu
       .returning()
       .all(),
   );
+}
+
+function review(
+  db: ReturnType<typeof createTestDb>,
+  userId: number,
+  cardId: number,
+  rating: number,
+  reviewedAt: string,
+) {
+  db.insert(reviewLogs)
+    .values({
+      userId,
+      cardId,
+      rating,
+      reviewedAt,
+      state: 2,
+      stability: 3,
+      difficulty: 5,
+      scheduledDays: 1,
+    })
+    .run();
 }
 
 function learn(db: ReturnType<typeof createTestDb>, userId: number, cardId: number) {
@@ -175,6 +197,28 @@ describe("practiceCards", () => {
       rows.map((r) => r.cardId),
       [f.aCard1.id],
     );
+  });
+});
+
+describe("practiceCards miss stats", () => {
+  it("counts only this user's Again-rated reviews per card, with the latest miss date", () => {
+    const f = fixture();
+    review(f.db, f.alice.id, f.aCard1.id, Rating.Again, "2026-03-01T00:00:00.000Z");
+    review(f.db, f.alice.id, f.aCard1.id, Rating.Again, "2026-03-05T00:00:00.000Z");
+    review(f.db, f.alice.id, f.aCard1.id, Rating.Good, "2026-03-06T00:00:00.000Z");
+    review(f.db, f.alice.id, f.bCard1.id, Rating.Hard, "2026-03-02T00:00:00.000Z");
+    review(f.db, f.bob.id, f.aCard1.id, Rating.Again, "2026-03-09T00:00:00.000Z");
+
+    const rows = practiceCards(f.db, f.alice.id);
+    const byId = new Map(
+      rows.map((r) => [r.cardId, { missCount: r.missCount, lastMissedAt: r.lastMissedAt }]),
+    );
+
+    assert.deepEqual(byId.get(f.aCard1.id), {
+      missCount: 2,
+      lastMissedAt: "2026-03-05T00:00:00.000Z",
+    });
+    assert.deepEqual(byId.get(f.bCard1.id), { missCount: 0, lastMissedAt: null });
   });
 });
 
