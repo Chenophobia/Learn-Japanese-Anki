@@ -50,6 +50,8 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 ## Practice
 
 - **An explicit `?topics=` that resolves to nothing falls back to every learned topic, not an empty round.** Unknown or no-longer-learned ids in the address, and an empty `topics` value, both resolve this way on load or reload. Choosing "None" in the picker during a session stays empty, with no such fallback, because the ticket asks for a live empty selection without a reload. A change that made the two agree would break one of them.
+- **Weak spots is a second shaping of the same "cards in play" list the topic picker already produces**, not a separate fetch. `/api/practice` carries each learned card's miss count and last-missed date alongside its faces, so turning the switch on or off, or changing topics while it's on, is the same pure client-side recompute `selectedCardIds` already did for topics. The topic count in "N weak spots from M topics" is the chosen topic count, not the count of topics that actually contributed a weak card, matching the existing "N cards from M topics" wording.
+- **The weak-spot tie-break is most-recently-missed first.** Two cards with the same miss count sort by `lastMissedAt` descending, so a card missed again today outranks one not seen since last month even at an equal score.
 
 ## Look and feel
 

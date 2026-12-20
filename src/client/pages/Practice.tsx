@@ -6,6 +6,7 @@ import {
   startPracticeDeck,
 } from "../../shared/practice-deck.ts";
 import {
+  cardsInPlay,
   encodeTopicSelection,
   parseTopicSelection,
   resolveTopicSelection,
@@ -18,6 +19,7 @@ import { BottomActionBar } from "../components/BottomActionBar.tsx";
 import { CardStack } from "../components/CardStack.tsx";
 import { ShowAnswerButton } from "../components/ShowAnswerButton.tsx";
 import { TopicPicker } from "../components/TopicPicker.tsx";
+import { WeakSpotsToggle } from "../components/WeakSpotsToggle.tsx";
 import { isActivatableTarget } from "../shell/keyboard.ts";
 import { readJson } from "../shell/readJson.ts";
 import { navigateOnClick } from "../shell/router.ts";
@@ -29,12 +31,14 @@ function readStoredTopicIds(): number[] {
   return parseTopicSelection(window.localStorage.getItem(STORAGE_KEY) ?? "");
 }
 
-function persistSelection(ids: readonly number[]): void {
-  const encoded = encodeTopicSelection(ids);
+function persistPracticeState(topicIds: readonly number[], weakSpotsOn: boolean): void {
+  const encoded = encodeTopicSelection(topicIds);
   window.localStorage.setItem(STORAGE_KEY, encoded);
   const url = new URL(window.location.href);
   url.searchParams.set("topics", encoded);
   url.searchParams.delete("kind");
+  if (weakSpotsOn) url.searchParams.set("weak", "1");
+  else url.searchParams.delete("weak");
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
 }
 
@@ -64,9 +68,113 @@ function ChooseATopic() {
   );
 }
 
+function NoWeakSpots({ onTurnOff }: { onTurnOff: () => void }) {
+  return (
+    <div className="border-hairline bg-surface flex flex-col items-center gap-3 rounded-2xl border p-10 text-center">
+      <p className="text-ink text-xl font-semibold">No weak spots here</p>
+      <p className="text-ink-muted max-w-sm text-sm">
+        None of your chosen topics have a card you've missed yet.
+      </p>
+      <button
+        type="button"
+        onClick={onTurnOff}
+        className="text-accent focus-visible:ring-accent mt-2 rounded-sm text-sm font-medium underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
+      >
+        Turn off Weak spots
+      </button>
+    </div>
+  );
+}
+
+function summaryLine(cardCount: number, topicCount: number, weakSpotsOn: boolean): string {
+  const noun = weakSpotsOn ? "weak spot" : "card";
+  const cardWord = `${cardCount} ${noun}${cardCount === 1 ? "" : "s"}`;
+  const topicWord = `${topicCount} topic${topicCount === 1 ? "" : "s"}`;
+  return `${cardWord} from ${topicWord}`;
+}
+
+function missedLine(missCount: number, lastMissedAt: string | null): string {
+  const times = `${missCount} time${missCount === 1 ? "" : "s"}`;
+  const lastOn = lastMissedAt ? `, last on ${lastMissedAt.slice(0, 10)}` : "";
+  return `Missed ${times}${lastOn}`;
+}
+
+type PracticeItem = PracticeData["cards"][number];
+
+function PracticeRound({
+  item,
+  revealed,
+  reveal,
+  next,
+  againSoon,
+  audio,
+  voiceCredit,
+  summary,
+  showMissed,
+  autoPlaySound,
+  toggleAutoPlaySound,
+}: {
+  item: PracticeItem;
+  revealed: boolean;
+  reveal: () => void;
+  next: () => void;
+  againSoon: () => void;
+  audio: ReactNode;
+  voiceCredit: ReactNode;
+  summary: string;
+  showMissed: boolean;
+  autoPlaySound: boolean;
+  toggleAutoPlaySound: () => void;
+}) {
+  return (
+    <>
+      <p className="text-ink-muted mb-3 flex items-baseline justify-between gap-3 text-sm">
+        <span>{summary}</span>
+        <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
+      </p>
+
+      <CardStack item={item} revealed={revealed} onReveal={reveal} audio={audio} />
+      {voiceCredit}
+      {showMissed && (
+        <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
+          {missedLine(item.missCount, item.lastMissedAt)}
+        </p>
+      )}
+      <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
+        Practice doesn't affect your review schedule.
+      </p>
+
+      <BottomActionBar>
+        {revealed ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={next}
+              className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
+            >
+              Next
+              <span className="ml-1.5 hidden text-sm opacity-70 sm:inline">(space)</span>
+            </button>
+            <button
+              type="button"
+              onClick={againSoon}
+              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg border py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
+            >
+              Again soon
+            </button>
+          </div>
+        ) : (
+          <ShowAnswerButton onReveal={reveal} />
+        )}
+      </BottomActionBar>
+    </>
+  );
+}
+
 export function Practice() {
   const [data, setData] = useState<PracticeData | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
+  const [weakSpotsOn, setWeakSpotsOn] = useState(false);
   const [turn, setTurn] = useState(0);
   const [deckState, setDeckState] = useState<{ currentId: number; queue: number[] } | null>(null);
   const [autoPlaySound, toggleAutoPlaySound] = useAutoPlaySound();
@@ -78,26 +186,48 @@ export function Practice() {
         return;
       }
       void readJson(res, practiceDataSchema).then((loaded) => {
-        const initial = resolveTopicSelection(
+        const initialTopics = resolveTopicSelection(
           new URLSearchParams(window.location.search),
           loaded.chapters,
           readStoredTopicIds(),
         );
-        persistSelection(initial);
+        const initialWeak = new URLSearchParams(window.location.search).get("weak") === "1";
+        persistPracticeState(initialTopics, initialWeak);
         setData(loaded);
-        setSelectedIds(initial);
+        setSelectedIds(initialTopics);
+        setWeakSpotsOn(initialWeak);
       });
     });
   }, []);
 
-  const selectTopics = useCallback((ids: number[]) => {
-    persistSelection(ids);
-    setSelectedIds(ids);
-  }, []);
+  const selectTopics = useCallback(
+    (ids: number[]) => {
+      persistPracticeState(ids, weakSpotsOn);
+      setSelectedIds(ids);
+    },
+    [weakSpotsOn],
+  );
 
-  const cardIds = useMemo(
+  const setWeakSpots = useCallback(
+    (on: boolean) => {
+      if (selectedIds) persistPracticeState(selectedIds, on);
+      setWeakSpotsOn(on);
+    },
+    [selectedIds],
+  );
+
+  const toggleWeakSpots = useCallback(() => {
+    setWeakSpots(!weakSpotsOn);
+  }, [setWeakSpots, weakSpotsOn]);
+
+  const topicCardIds = useMemo(
     () => (data && selectedIds ? selectedCardIds(data.cards, selectedIds) : []),
     [data, selectedIds],
+  );
+
+  const cardIds = useMemo(
+    () => (data && selectedIds ? cardsInPlay(data.cards, selectedIds, weakSpotsOn) : []),
+    [data, selectedIds, weakSpotsOn],
   );
 
   useEffect(() => {
@@ -150,57 +280,40 @@ export function Practice() {
   if (data.chapters.length === 0) return <NoPracticeYet />;
 
   let body: ReactNode;
-  if (cardIds.length === 0) {
+  if (topicCardIds.length === 0) {
     body = <ChooseATopic />;
+  } else if (weakSpotsOn && cardIds.length === 0) {
+    body = <NoWeakSpots onTurnOff={() => setWeakSpots(false)} />;
   } else if (!currentItem) {
     body = <p className="text-ink-muted text-sm">Loading…</p>;
   } else {
     body = (
-      <>
-        <p className="text-ink-muted mb-3 flex items-baseline justify-between gap-3 text-sm">
-          <span>
-            {cardIds.length} card{cardIds.length === 1 ? "" : "s"} from {selectedIds.length} topic
-            {selectedIds.length === 1 ? "" : "s"}
-          </span>
-          <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
-        </p>
-
-        <CardStack item={currentItem} revealed={revealed} onReveal={reveal} audio={playButton} />
-        {voiceCredit}
-        <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
-          Practice doesn't affect your review schedule.
-        </p>
-
-        <BottomActionBar>
-          {revealed ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={next}
-                className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
-              >
-                Next
-                <span className="ml-1.5 hidden text-sm opacity-70 sm:inline">(space)</span>
-              </button>
-              <button
-                type="button"
-                onClick={againSoon}
-                className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg border py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
-              >
-                Again soon
-              </button>
-            </div>
-          ) : (
-            <ShowAnswerButton onReveal={reveal} />
-          )}
-        </BottomActionBar>
-      </>
+      <PracticeRound
+        item={currentItem}
+        revealed={revealed}
+        reveal={reveal}
+        next={next}
+        againSoon={againSoon}
+        audio={playButton}
+        voiceCredit={voiceCredit}
+        summary={summaryLine(cardIds.length, selectedIds.length, weakSpotsOn)}
+        showMissed={weakSpotsOn && revealed && currentItem.missCount > 0}
+        autoPlaySound={autoPlaySound}
+        toggleAutoPlaySound={toggleAutoPlaySound}
+      />
     );
   }
 
   return (
     <>
-      <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
+        </div>
+        <div className="shrink-0 pt-4">
+          <WeakSpotsToggle on={weakSpotsOn} onToggle={toggleWeakSpots} />
+        </div>
+      </div>
       {body}
     </>
   );

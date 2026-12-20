@@ -87,7 +87,12 @@ export type PracticeChapter = z.infer<typeof practiceChapterSchema>;
 
 const practiceCardSchema = z.intersection(
   cardFacesSchema,
-  z.object({ cardId: z.number(), topicId: z.number() }),
+  z.object({
+    cardId: z.number(),
+    topicId: z.number(),
+    missCount: z.number(),
+    lastMissedAt: z.nullable(z.string()),
+  }),
 );
 export const practiceDataSchema = z.object({
   chapters: z.array(practiceChapterSchema),
