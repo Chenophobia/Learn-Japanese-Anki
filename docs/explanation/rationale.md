@@ -23,7 +23,7 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **The daily new-card cap is per user per UTC day across all units.** Counting only the current unit would hand out a second full allowance when a unit finishes mid-day.
 - **`introducedToday` counts review logs whose pre-review state was New.**
 - **Retention counts only reviews of cards already in Review state**, so learning steps don't dilute it.
-- **The streak ends today or yesterday**, so an unstudied morning doesn't zero it. It is computed on the heatmap window first and only scans all history when it hits the window's edge.
+- **The streak ends today or yesterday**, so an unstudied morning doesn't zero it. It scans the full set of ever-active days, not the heatmap window alone, because best streak needs that full history anyway, and computing current streak from the same set removed a conditional second query.
 - **The heatmap window is defined once** (53 weeks ending the Saturday on or after today) and shared by the query and the grid. They once disagreed by up to six days.
 - **Month labels need three columns of room**, or "Jul" and "Aug" overlap and the last label clips.
 

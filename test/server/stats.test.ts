@@ -187,6 +187,67 @@ describe("userStats", () => {
     assert.strictEqual(userStats(db, userId, NOW).streak, 0);
   });
 
+  it("never reviewed has no best streak and an empty accuracy trend", () => {
+    const { db, userId } = fixture();
+    const stats = userStats(db, userId, NOW);
+    assert.strictEqual(stats.bestStreak, 0);
+    assert.deepStrictEqual(stats.accuracyByDay, []);
+  });
+
+  it("remembers the best streak across a gap that broke the current one", () => {
+    const { db, userId, ids } = fixture();
+    log(db, userId, at(ids, 0), 3, "2026-02-01T08:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-02-02T08:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-02-03T08:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-02-04T08:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-02-05T08:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-03-09T08:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-03-10T08:00:00.000Z");
+    const stats = userStats(db, userId, NOW);
+    assert.strictEqual(stats.streak, 2);
+    assert.strictEqual(stats.bestStreak, 5);
+  });
+
+  it("has a best streak equal to the current one when it has never been broken", () => {
+    const { db, userId, ids } = fixture();
+    log(db, userId, at(ids, 0), 3, "2026-03-08T20:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-03-09T20:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-03-10T08:00:00.000Z");
+    const stats = userStats(db, userId, NOW);
+    assert.strictEqual(stats.streak, stats.bestStreak);
+    assert.strictEqual(stats.streak, 3);
+  });
+
+  it("computes accuracy per day from mixed ratings, skipping days without reviews", () => {
+    const { db, userId, ids } = fixture();
+    log(db, userId, at(ids, 0), 1, "2026-03-08T08:00:00.000Z");
+    log(db, userId, at(ids, 1), 3, "2026-03-08T09:00:00.000Z");
+    log(db, userId, at(ids, 2), 4, "2026-03-08T10:00:00.000Z");
+    log(db, userId, at(ids, 3), 1, "2026-03-08T11:00:00.000Z");
+    log(db, userId, at(ids, 0), 3, "2026-03-10T08:00:00.000Z");
+    const stats = userStats(db, userId, NOW);
+    assert.deepStrictEqual(stats.accuracyByDay, [
+      { date: "2026-03-08", accuracy: 0.5, reviews: 4 },
+      { date: "2026-03-10", accuracy: 1, reviews: 1 },
+    ]);
+  });
+
+  it("keeps only the most recent 30 study days", () => {
+    const { db, userId, ids } = fixture();
+    for (let i = 0; i < 35; i++) {
+      const day = new Date(NOW);
+      day.setUTCDate(day.getUTCDate() - i);
+      const when = new Date(
+        Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 8, 0, 0),
+      );
+      log(db, userId, at(ids, i % ids.length), 3, when.toISOString());
+    }
+    const stats = userStats(db, userId, NOW);
+    assert.strictEqual(stats.accuracyByDay.length, 30);
+    assert.strictEqual(stats.accuracyByDay[0]?.date, "2026-02-09");
+    assert.strictEqual(stats.accuracyByDay[29]?.date, "2026-03-10");
+  });
+
   it("resolves a streak longer than the heatmap window", () => {
     const { db, userId, ids } = fixture();
     const totalDays = HEATMAP_WINDOW_DAYS + 5;

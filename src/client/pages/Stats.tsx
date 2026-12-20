@@ -1,5 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { accuracyTrend, average, latestDay, studyDayComparison } from "../../shared/accuracy.ts";
 import {
+  type AccuracyDay,
   type ChapterProgress,
   type Stats as StatsPayload,
   statsDataSchema,
@@ -58,6 +60,12 @@ function streakCaption(streak: number): string {
   if (streak === 0) return "Study today to start one";
   if (streak === 1) return "First day — keep it up";
   return "days running";
+}
+
+function bestStreakCaption(streak: number, bestStreak: number): string {
+  if (bestStreak === 0) return "Study today to start one";
+  if (streak === bestStreak) return "That's your current streak too";
+  return "longest ever";
 }
 
 function TriBar({
@@ -239,6 +247,85 @@ function Heatmap({ stats }: { stats: StatsPayload }) {
   );
 }
 
+function pct(fraction: number): number {
+  return Math.round(fraction * 100);
+}
+
+function reviewCount(reviews: number): string {
+  return `${reviews} review${reviews === 1 ? "" : "s"}`;
+}
+
+const TREND_WORDS: Record<ReturnType<typeof accuracyTrend>, string> = {
+  up: "trending up",
+  down: "trending down",
+  flat: "holding steady",
+};
+
+function chartSummary(days: AccuracyDay[]): string {
+  const latest = latestDay(days);
+  if (!latest) return "";
+  const trendWord = TREND_WORDS[accuracyTrend(days)];
+  return `Latest day ${latest.date}: ${pct(latest.accuracy)}% accuracy. Average over the last ${days.length} study day${days.length === 1 ? "" : "s"}: ${pct(average(days))}%, ${trendWord}.`;
+}
+
+function comparisonLine(days: AccuracyDay[]): string {
+  const comparison = studyDayComparison(days);
+  if (comparison.kind === "insufficient") return "Not enough study days yet to show a trend.";
+  const { windowDays, recentAvg, priorAvg } = comparison;
+  const recentPct = pct(recentAvg);
+  const priorPct = pct(priorAvg);
+  const noun = `study day${windowDays === 1 ? "" : "s"}`;
+  if (recentPct === priorPct) {
+    return `${recentPct}% over your last ${windowDays} ${noun}, same as the ${windowDays} before`;
+  }
+  const direction = recentPct > priorPct ? "up" : "down";
+  return `${recentPct}% over your last ${windowDays} ${noun}, ${direction} from ${priorPct}%`;
+}
+
+function AccuracyChart({ days }: { days: AccuracyDay[] }) {
+  const [active, setActive] = useState<AccuracyDay | null>(null);
+  const latest = latestDay(days);
+  if (!latest) return null;
+  const shown = active ?? latest;
+
+  return (
+    <div>
+      <div className="flex h-32 items-end gap-[3px]" data-testid="accuracy-chart">
+        {days.map((day) => (
+          <button
+            key={day.date}
+            type="button"
+            data-testid="accuracy-bar"
+            data-date={day.date}
+            data-accuracy={pct(day.accuracy)}
+            className="focus-visible:ring-accent flex h-full flex-1 items-end rounded-t-sm focus-visible:ring-2 focus-visible:outline-none"
+            onMouseEnter={() => setActive(day)}
+            onMouseLeave={() => setActive(null)}
+            onFocus={() => setActive(day)}
+            onBlur={() => setActive(null)}
+            aria-label={`${day.date}: ${pct(day.accuracy)}% accuracy, ${reviewCount(day.reviews)}`}
+          >
+            <span
+              className="bg-accent block w-full rounded-t-sm"
+              style={{ height: `${pct(day.accuracy)}%` }}
+            />
+          </button>
+        ))}
+      </div>
+      <p
+        data-testid="accuracy-tooltip"
+        aria-live="polite"
+        className="text-ink-muted mt-2 text-xs tabular-nums"
+      >
+        {shown.date}: {pct(shown.accuracy)}% · {reviewCount(shown.reviews)}
+      </p>
+      <p data-testid="accuracy-summary" className="sr-only">
+        {chartSummary(days)}
+      </p>
+    </div>
+  );
+}
+
 export function Stats() {
   const data = useAuthedJson("/api/stats", statsDataSchema);
 
@@ -258,7 +345,7 @@ export function Stats() {
         </p>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3">
+      <div className="mb-4 grid grid-cols-3 gap-3">
         <Tile
           label="Day streak"
           value={String(stats.streak)}
@@ -269,6 +356,11 @@ export function Stats() {
           }
         />
         <Tile
+          label="Best streak"
+          value={String(stats.bestStreak)}
+          caption={bestStreakCaption(stats.streak, stats.bestStreak)}
+        />
+        <Tile
           label="Retention"
           value={retentionLabel}
           caption={
@@ -277,6 +369,22 @@ export function Stats() {
               : "of graded reviews recalled"
           }
         />
+      </div>
+
+      <div className="border-hairline bg-surface mb-6 rounded-lg border p-4">
+        <h2 className="text-ink mb-3 text-lg font-semibold">Accuracy</h2>
+        {stats.accuracyByDay.length === 0 ? (
+          <p data-testid="accuracy-empty" className="text-ink-muted text-sm">
+            Rate some cards to see your accuracy trend.
+          </p>
+        ) : (
+          <>
+            <AccuracyChart days={stats.accuracyByDay} />
+            <p data-testid="accuracy-comparison" className="text-ink-muted mt-3 text-xs">
+              {comparisonLine(stats.accuracyByDay)}
+            </p>
+          </>
+        )}
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
