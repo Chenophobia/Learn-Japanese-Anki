@@ -23,7 +23,20 @@ export function preload(url: string): HTMLAudioElement {
 export function play(url: string): void {
   const el = preload(url);
   el.currentTime = 0;
+  el.muted = false;
   void el.play().catch(() => {});
+}
+
+export function playWithoutGesture(url: string): void {
+  const el = preload(url);
+  el.currentTime = 0;
+  el.muted = true;
+  void el
+    .play()
+    .catch(() => {})
+    .finally(() => {
+      el.muted = false;
+    });
 }
 
 export function pause(): void {

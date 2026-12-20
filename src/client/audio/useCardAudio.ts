@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { type AudioManifest, recordingText, recordingUrl } from "../../shared/card-audio.ts";
 import type { CardFaces } from "../../shared/cards.ts";
-import { pause, play, preload } from "./player.ts";
+import { pause, play, playWithoutGesture, preload } from "./player.ts";
 
 export type CardAudioItem = CardFaces;
 
 export function useCardAudio(
   manifest: AudioManifest | null,
   item: CardAudioItem | null,
-): { available: boolean; play: () => void } {
+): { available: boolean; play: () => void; playWithoutGesture: () => void } {
   const url = manifest && item ? recordingUrl(manifest, recordingText(item)) : null;
   const [available, setAvailable] = useState(false);
 
@@ -37,5 +37,9 @@ export function useCardAudio(
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, []);
 
-  return { available, play: () => (available && url ? play(url) : undefined) };
+  return {
+    available,
+    play: () => (available && url ? play(url) : undefined),
+    playWithoutGesture: () => (available && url ? playWithoutGesture(url) : undefined),
+  };
 }
