@@ -48,7 +48,7 @@ function learnKnownCards(dataDir, username) {
 
 async function gotoPractice(cdp, baseUrl, kind) {
   await cdp.navigate(`${baseUrl}/practice?kind=${kind}`);
-  await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("in this selection")`), {
+  await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("Show answer")`), {
     label: `practice loaded for kind=${kind}`,
   });
 }

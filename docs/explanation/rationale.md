@@ -47,6 +47,10 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Both faces share one grid cell and identical sizing**, so the flip can't change the page height and move the rating bar under the thumb.
 - **The hidden face is `inert` and `aria-hidden`**; `backface-visibility` alone leaves it in the accessibility tree.
 
+## Practice
+
+- **An explicit `?topics=` that resolves to nothing falls back to every learned topic, not an empty round.** Unknown or no-longer-learned ids in the address, and an empty `topics` value, both resolve this way on load or reload. Choosing "None" in the picker during a session stays empty, with no such fallback, because the ticket asks for a live empty selection without a reload. A change that made the two agree would break one of them.
+
 ## Look and feel
 
 - **The active nav indicator is its own bar.** A bottom border on a rounded box arcs up the corners, and iOS Safari antialiases those arcs into a visible bleed.

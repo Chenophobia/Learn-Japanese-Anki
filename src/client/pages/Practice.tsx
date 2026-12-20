@@ -1,47 +1,40 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { type PracticeData, practiceDataSchema } from "../../shared/api.ts";
-import { PRACTICE_KINDS, type PracticeKind, practiceKindSchema } from "../../shared/cards.ts";
 import {
   deferPracticeCard,
   nextPracticeCard,
   startPracticeDeck,
 } from "../../shared/practice-deck.ts";
+import {
+  encodeTopicSelection,
+  parseTopicSelection,
+  resolveTopicSelection,
+  selectedCardIds,
+} from "../../shared/practice-topics.ts";
 import { useAutoPlaySound } from "../audio/useAutoPlaySound.ts";
 import { useCardAudioPanel } from "../audio/useCardAudioPanel.tsx";
 import { AutoPlayToggle } from "../components/AutoPlayToggle.tsx";
 import { BottomActionBar } from "../components/BottomActionBar.tsx";
 import { CardStack } from "../components/CardStack.tsx";
 import { ShowAnswerButton } from "../components/ShowAnswerButton.tsx";
+import { TopicPicker } from "../components/TopicPicker.tsx";
 import { isActivatableTarget } from "../shell/keyboard.ts";
 import { readJson } from "../shell/readJson.ts";
 import { navigateOnClick } from "../shell/router.ts";
 import { useCardReveal } from "../shell/useCardReveal.ts";
 
-type Counts = PracticeData["counts"];
+const STORAGE_KEY = "learn-japanese:practice-topics";
 
-const KIND_LABELS: Record<PracticeKind, string> = {
-  all: "All",
-  kana: "Kana",
-  kanji: "Kanji",
-  vocab: "Vocab",
-  grammar: "Grammar",
-};
-
-function totalLearned(counts: Counts): number {
-  return counts.kana + counts.kanji + counts.vocab + counts.grammar;
+function readStoredTopicIds(): number[] {
+  return parseTopicSelection(window.localStorage.getItem(STORAGE_KEY) ?? "");
 }
 
-function readKindFromLocation(): PracticeKind {
-  const parsed = practiceKindSchema.safeParse(
-    new URLSearchParams(window.location.search).get("kind"),
-  );
-  return parsed.success ? parsed.data : "all";
-}
-
-function writeKindToLocation(kind: PracticeKind): void {
+function persistSelection(ids: readonly number[]): void {
+  const encoded = encodeTopicSelection(ids);
+  window.localStorage.setItem(STORAGE_KEY, encoded);
   const url = new URL(window.location.href);
-  if (kind === "all") url.searchParams.delete("kind");
-  else url.searchParams.set("kind", kind);
+  url.searchParams.set("topics", encoded);
+  url.searchParams.delete("kind");
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
 }
 
@@ -63,71 +56,49 @@ function NoPracticeYet() {
   );
 }
 
-function KindFilter({
-  kind,
-  counts,
-  onSelect,
-}: {
-  kind: PracticeKind;
-  counts: Counts;
-  onSelect: (kind: PracticeKind) => void;
-}) {
+function ChooseATopic() {
   return (
-    <fieldset className="mb-3 flex flex-wrap gap-1.5 border-0 p-0">
-      <legend className="sr-only">Filter by kind</legend>
-      {PRACTICE_KINDS.map((option) => {
-        const disabled = option !== "all" && counts[option] === 0;
-        const selected = option === kind;
-        return (
-          <button
-            key={option}
-            type="button"
-            disabled={disabled}
-            aria-pressed={selected}
-            onClick={() => onSelect(option)}
-            className={`focus-visible:ring-accent rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
-              selected
-                ? "bg-accent text-paper"
-                : "bg-surface text-ink-muted border-hairline hover:text-ink border"
-            }`}
-          >
-            {KIND_LABELS[option]}
-          </button>
-        );
-      })}
-    </fieldset>
+    <p className="text-ink-muted border-hairline bg-surface rounded-lg border p-6 text-center text-sm">
+      Choose at least one topic to start practising.
+    </p>
   );
 }
 
 export function Practice() {
-  const [kind, setKind] = useState<PracticeKind>(() => readKindFromLocation());
   const [data, setData] = useState<PracticeData | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
   const [turn, setTurn] = useState(0);
   const [deckState, setDeckState] = useState<{ currentId: number; queue: number[] } | null>(null);
   const [autoPlaySound, toggleAutoPlaySound] = useAutoPlaySound();
 
-  const selectKind = useCallback((next: PracticeKind) => {
-    setKind(next);
-    writeKindToLocation(next);
-  }, []);
-
   useEffect(() => {
-    setData(null);
-    void fetch(`/api/practice?kind=${kind}`).then((res) => {
+    void fetch("/api/practice").then((res) => {
       if (res.status === 401) {
         window.location.href = "/login";
         return;
       }
-      void readJson(res, practiceDataSchema).then(setData);
+      void readJson(res, practiceDataSchema).then((loaded) => {
+        const initial = resolveTopicSelection(
+          new URLSearchParams(window.location.search),
+          loaded.chapters,
+          readStoredTopicIds(),
+        );
+        persistSelection(initial);
+        setData(loaded);
+        setSelectedIds(initial);
+      });
     });
-  }, [kind]);
+  }, []);
 
-  useEffect(() => {
-    if (!data || kind === "all" || data.cards.length > 0) return;
-    if (totalLearned(data.counts) > 0) selectKind("all");
-  }, [data, kind, selectKind]);
+  const selectTopics = useCallback((ids: number[]) => {
+    persistSelection(ids);
+    setSelectedIds(ids);
+  }, []);
 
-  const cardIds = useMemo(() => data?.cards.map((c) => c.cardId) ?? [], [data]);
+  const cardIds = useMemo(
+    () => (data && selectedIds ? selectedCardIds(data.cards, selectedIds) : []),
+    [data, selectedIds],
+  );
 
   useEffect(() => {
     if (cardIds.length === 0) {
@@ -174,52 +145,63 @@ export function Practice() {
     onAfterReveal,
   });
 
-  if (!data) return <p className="text-ink-muted text-sm">Loading…</p>;
+  if (!data || !selectedIds) return <p className="text-ink-muted text-sm">Loading…</p>;
 
-  if (totalLearned(data.counts) === 0) return <NoPracticeYet />;
+  if (data.chapters.length === 0) return <NoPracticeYet />;
 
-  if (!currentItem) return <p className="text-ink-muted text-sm">Loading…</p>;
+  let body: ReactNode;
+  if (cardIds.length === 0) {
+    body = <ChooseATopic />;
+  } else if (!currentItem) {
+    body = <p className="text-ink-muted text-sm">Loading…</p>;
+  } else {
+    body = (
+      <>
+        <p className="text-ink-muted mb-3 flex items-baseline justify-between gap-3 text-sm">
+          <span>
+            {cardIds.length} card{cardIds.length === 1 ? "" : "s"} from {selectedIds.length} topic
+            {selectedIds.length === 1 ? "" : "s"}
+          </span>
+          <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
+        </p>
+
+        <CardStack item={currentItem} revealed={revealed} onReveal={reveal} audio={playButton} />
+        {voiceCredit}
+        <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
+          Practice doesn't affect your review schedule.
+        </p>
+
+        <BottomActionBar>
+          {revealed ? (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={next}
+                className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
+              >
+                Next
+                <span className="ml-1.5 hidden text-sm opacity-70 sm:inline">(space)</span>
+              </button>
+              <button
+                type="button"
+                onClick={againSoon}
+                className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg border py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
+              >
+                Again soon
+              </button>
+            </div>
+          ) : (
+            <ShowAnswerButton onReveal={reveal} />
+          )}
+        </BottomActionBar>
+      </>
+    );
+  }
 
   return (
     <>
-      <KindFilter kind={kind} counts={data.counts} onSelect={selectKind} />
-
-      <p className="text-ink-muted mb-3 flex items-baseline justify-between gap-3 text-sm">
-        <span>
-          {data.cards.length} card{data.cards.length === 1 ? "" : "s"} in this selection
-        </span>
-        <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
-      </p>
-
-      <CardStack item={currentItem} revealed={revealed} onReveal={reveal} audio={playButton} />
-      {voiceCredit}
-      <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
-        Practice doesn't affect your review schedule.
-      </p>
-
-      <BottomActionBar>
-        {revealed ? (
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={next}
-              className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
-            >
-              Next
-              <span className="ml-1.5 hidden text-sm opacity-70 sm:inline">(space)</span>
-            </button>
-            <button
-              type="button"
-              onClick={againSoon}
-              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg border py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
-            >
-              Again soon
-            </button>
-          </div>
-        ) : (
-          <ShowAnswerButton onReveal={reveal} />
-        )}
-      </BottomActionBar>
+      <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
+      {body}
     </>
   );
 }

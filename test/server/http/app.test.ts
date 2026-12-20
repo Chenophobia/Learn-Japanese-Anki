@@ -388,7 +388,7 @@ describe("GET /api/practice", () => {
     assert.strictEqual(res.headers.get("cache-control"), "no-store");
   });
 
-  it("returns only cards the user has rated at least once, never another user's", async () => {
+  it("returns only cards the user has rated at least once, tagged with topic, never another user's", async () => {
     const user = await seedUserIn(practiceDb, "practice-ok", "pw-123456");
     const other = await seedUserIn(practiceDb, "practice-other", "pw-123456");
     const session = await createSession(practiceDb, user.id, false);
@@ -413,11 +413,12 @@ describe("GET /api/practice", () => {
     const body = await res.json();
     assert.strictEqual(body.cards.length, 1);
     assert.strictEqual(body.cards[0].cardId, learned.id);
+    assert.strictEqual(body.cards[0].topicId, unit.id);
     assert.strictEqual(body.cards[0].front.char, "あ");
   });
 
-  it("filters by kind and reports counts per kind", async () => {
-    const user = await seedUserIn(practiceDb, "practice-kind", "pw-123456");
+  it("groups learned topics by chapter with per-topic counts", async () => {
+    const user = await seedUserIn(practiceDb, "practice-topics", "pw-123456");
     const session = await createSession(practiceDb, user.id, false);
     const ch = first(
       practiceDb
@@ -450,14 +451,17 @@ describe("GET /api/practice", () => {
     recordReview(practiceDb, user.id, kanaCard.id, Rating.Good);
     recordReview(practiceDb, user.id, kanjiCard.id, Rating.Good);
 
-    const res = await fetch(`${practiceBase}/api/practice?kind=kanji`, {
+    const res = await fetch(`${practiceBase}/api/practice`, {
       headers: { cookie: sessionCookie(session.id) },
     });
     const body = await res.json();
-    assert.strictEqual(body.kind, "kanji");
-    assert.deepStrictEqual(body.counts, { kana: 1, kanji: 1, vocab: 0, grammar: 0 });
-    assert.strictEqual(body.cards.length, 1);
-    assert.strictEqual(body.cards[0].cardId, kanjiCard.id);
+    assert.strictEqual(body.chapters.length, 1);
+    assert.strictEqual(body.chapters[0].title, "Ch1");
+    assert.deepStrictEqual(body.chapters[0].topics, [
+      { id: kanaUnit.id, title: "Kana", kind: "kana", learned: 1 },
+      { id: kanjiUnit.id, title: "Kanji", kind: "kanji", learned: 1 },
+    ]);
+    assert.strictEqual(body.cards.length, 2);
   });
 
   it("never writes: review_logs and user_cards are unchanged after repeated reads", async () => {
@@ -480,9 +484,6 @@ describe("GET /api/practice", () => {
     };
     for (let i = 0; i < 3; i++) {
       await fetch(`${practiceBase}/api/practice`, {
-        headers: { cookie: sessionCookie(session.id) },
-      });
-      await fetch(`${practiceBase}/api/practice?kind=kana`, {
         headers: { cookie: sessionCookie(session.id) },
       });
     }
