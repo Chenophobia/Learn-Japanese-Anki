@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Practice's mode switch gains Sentences (`?mode=sentences`, kept in the address like Listening's `?mode=listen`): see the English of a sentence from your chosen topics, rebuild it from word tiles mixed with up to two tiles from your other sentences in play, tap a tile or use the keyboard, then Check reveals the right order along with the sentence's romaji, its source card and a play button when it has a recording. A running score is kept and a wrong answer comes back 4-6 sentences later. (LJA-18)
 - Practice has a topic picker instead of a Kana/Kanji/Vocab/Grammar filter: pick any combination of already-learned topics, from any chapter, and practise them mixed in one round. An old `?kind=` address still works. (LJA-14)
 - Practice has a Weak spots switch, off by default: narrow the round to the cards you miss most, up to 20 from the chosen topics, showing how often and when each was last missed. (LJA-15)
 - Practice has a Cards/Listening mode switch, kept in the address as `?mode=listen` and surviving a reload: Listening shows how many cards can be heard, plays a card's recording, hides its Japanese, and asks you to pick its meaning from four choices, with keys 1-4 to answer, R to replay and Space or Enter to continue. (LJA-17)

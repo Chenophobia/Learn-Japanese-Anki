@@ -1,13 +1,7 @@
 import { type AudioManifest, recordingText, recordingUrl } from "./card-audio.ts";
 import type { CardFaces } from "./cards.ts";
+import { splitExample } from "./example-text.ts";
 import { shuffle } from "./shuffle.ts";
-
-function parenthetical(text: string): string | null {
-  const open = text.indexOf("(");
-  const close = text.lastIndexOf(")");
-  if (open === -1 || close === -1 || close <= open) return null;
-  return text.slice(open + 1, close).trim();
-}
 
 export function englishAnswer(faces: CardFaces): string {
   switch (faces.unitKind) {
@@ -16,13 +10,13 @@ export function englishAnswer(faces: CardFaces): string {
     case "vocab":
       return faces.back.meaning;
     case "kanji": {
-      const inside = parenthetical(faces.back.example_word);
+      const inside = splitExample(faces.back.example_word).english;
       if (inside === null) return "";
       const dash = inside.indexOf("—");
       return dash === -1 ? inside : inside.slice(dash + 1).trim();
     }
     case "grammar":
-      return parenthetical(faces.back.example) ?? "";
+      return splitExample(faces.back.example).english ?? "";
     default: {
       const _exhaustive: never = faces;
       return _exhaustive;

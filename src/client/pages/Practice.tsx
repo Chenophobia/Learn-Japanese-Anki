@@ -14,6 +14,7 @@ import {
   resolveTopicSelection,
   selectedCardIds,
 } from "../../shared/practice-topics.ts";
+import { type SentenceItem, sentencePool } from "../../shared/sentences.ts";
 import { useAudioManifest } from "../audio/manifest.ts";
 import { useAutoPlaySound } from "../audio/useAutoPlaySound.ts";
 import { useCardAudioPanel } from "../audio/useCardAudioPanel.tsx";
@@ -22,6 +23,7 @@ import { BottomActionBar } from "../components/BottomActionBar.tsx";
 import { CardStack } from "../components/CardStack.tsx";
 import { ListeningRound } from "../components/ListeningRound.tsx";
 import { type ModeOption, ModeSwitch } from "../components/ModeSwitch.tsx";
+import { SentenceRound } from "../components/SentenceRound.tsx";
 import { ShowAnswerButton } from "../components/ShowAnswerButton.tsx";
 import { TopicPicker } from "../components/TopicPicker.tsx";
 import { WeakSpotsToggle } from "../components/WeakSpotsToggle.tsx";
@@ -32,12 +34,25 @@ import { useCardReveal } from "../shell/useCardReveal.ts";
 
 const STORAGE_KEY = "learn-japanese:practice-topics";
 
-type PracticeMode = "cards" | "listening";
+type PracticeMode = "cards" | "listening" | "sentences";
 
 const MODE_OPTIONS: readonly ModeOption<PracticeMode>[] = [
   { value: "cards", label: "Cards" },
   { value: "listening", label: "Listening" },
+  { value: "sentences", label: "Sentences" },
 ];
+
+const MODE_PARAM: Record<PracticeMode, string | null> = {
+  cards: null,
+  listening: "listen",
+  sentences: "sentences",
+};
+
+function modeFromParam(param: string | null): PracticeMode {
+  if (param === "listen") return "listening";
+  if (param === "sentences") return "sentences";
+  return "cards";
+}
 
 function readStoredTopicIds(): number[] {
   return parseTopicSelection(window.localStorage.getItem(STORAGE_KEY) ?? "");
@@ -55,7 +70,8 @@ function persistPracticeState(
   url.searchParams.delete("kind");
   if (weakSpotsOn) url.searchParams.set("weak", "1");
   else url.searchParams.delete("weak");
-  if (mode === "listening") url.searchParams.set("mode", "listen");
+  const modeParam = MODE_PARAM[mode];
+  if (modeParam) url.searchParams.set("mode", modeParam);
   else url.searchParams.delete("mode");
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
 }
@@ -124,6 +140,18 @@ function NothingToHear({ onBackToCards }: { onBackToCards: () => void }) {
   );
 }
 
+function NoSentences() {
+  return (
+    <div className="border-hairline bg-surface flex flex-col items-center gap-3 rounded-2xl border p-10 text-center">
+      <p className="text-ink text-xl font-semibold">No sentences here yet</p>
+      <p className="text-ink-muted max-w-sm text-sm">
+        The chosen topics have no example sentences, or only very short ones. Choose other topics
+        above to find longer ones.
+      </p>
+    </div>
+  );
+}
+
 function summaryLine(cardCount: number, topicCount: number, weakSpotsOn: boolean): string {
   const noun = weakSpotsOn ? "weak spot" : "card";
   const cardWord = `${cardCount} ${noun}${cardCount === 1 ? "" : "s"}`;
@@ -133,6 +161,10 @@ function summaryLine(cardCount: number, topicCount: number, weakSpotsOn: boolean
 
 function audibleLine(count: number): string {
   return `${count} card${count === 1 ? "" : "s"} can be heard`;
+}
+
+function sentenceCountLine(count: number): string {
+  return `${count} sentence${count === 1 ? "" : "s"} in play`;
 }
 
 function missedLine(missCount: number, lastMissedAt: string | null): string {
@@ -251,6 +283,40 @@ function ListeningBody({
   );
 }
 
+function SentenceBody({
+  manifest,
+  sentences,
+  currentId,
+  turn,
+  onCorrect,
+  onWrong,
+}: {
+  manifest: AudioManifest | null;
+  sentences: readonly SentenceItem<PracticeItem>[];
+  currentId: number | null;
+  turn: number;
+  onCorrect: () => void;
+  onWrong: () => void;
+}) {
+  if (sentences.length === 0) return <NoSentences />;
+  const current = sentences.find((sentence) => sentence.cardId === currentId) ?? null;
+  if (!current) return <Loading />;
+  return (
+    <>
+      <p className="text-ink-muted mb-3 text-sm">{sentenceCountLine(sentences.length)}</p>
+      <SentenceRound
+        key={sentences.map((sentence) => sentence.cardId).join(",")}
+        item={current}
+        allItems={sentences}
+        manifest={manifest}
+        turnKey={turn}
+        onCorrect={onCorrect}
+        onWrong={onWrong}
+      />
+    </>
+  );
+}
+
 export function Practice() {
   const [data, setData] = useState<PracticeData | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
@@ -271,7 +337,7 @@ export function Practice() {
         const params = new URLSearchParams(window.location.search);
         const initialTopics = resolveTopicSelection(params, loaded.chapters, readStoredTopicIds());
         const initialWeak = params.get("weak") === "1";
-        const initialMode: PracticeMode = params.get("mode") === "listen" ? "listening" : "cards";
+        const initialMode = modeFromParam(params.get("mode"));
         persistPracticeState(initialTopics, initialWeak, initialMode);
         setData(loaded);
         setSelectedIds(initialTopics);
@@ -325,10 +391,16 @@ export function Practice() {
     [mode, data, manifest, cardIds],
   );
 
-  const activePool = useMemo(
-    () => (mode === "listening" ? listeningIds : cardIds),
-    [mode, listeningIds, cardIds],
+  const sentenceItems = useMemo(
+    () => (mode === "sentences" && data ? sentencePool(data.cards, cardIds) : []),
+    [mode, data, cardIds],
   );
+
+  const activePool = useMemo(() => {
+    if (mode === "listening") return listeningIds;
+    if (mode === "sentences") return sentenceItems.map((sentence) => sentence.cardId);
+    return cardIds;
+  }, [mode, listeningIds, sentenceItems, cardIds]);
 
   useEffect(() => {
     if (activePool.length === 0) {
@@ -397,6 +469,17 @@ export function Practice() {
         onCorrect={next}
         onWrong={againSoon}
         onBackToCards={() => changeMode("cards")}
+      />
+    );
+  } else if (mode === "sentences") {
+    body = (
+      <SentenceBody
+        manifest={manifest}
+        sentences={sentenceItems}
+        currentId={deckState?.currentId ?? null}
+        turn={turn}
+        onCorrect={next}
+        onWrong={againSoon}
       />
     );
   } else if (!currentItem) {
