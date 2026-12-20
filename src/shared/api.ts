@@ -25,15 +25,24 @@ const chapterProgressSchema = z.object({
 });
 export type ChapterProgress = z.infer<typeof chapterProgressSchema>;
 
+const accuracyDaySchema = z.object({
+  date: z.string(),
+  accuracy: z.number(),
+  reviews: z.number(),
+});
+export type AccuracyDay = z.infer<typeof accuracyDaySchema>;
+
 const statsSchema = z.object({
   learned: z.number(),
   mature: z.number(),
   young: z.number(),
   streak: z.number(),
+  bestStreak: z.number(),
   retention: z.nullable(z.number()),
   dueToday: z.number(),
   dueTomorrow: z.number(),
   reviewsByDay: z.array(z.object({ date: z.string(), count: z.number() })),
+  accuracyByDay: z.array(accuracyDaySchema),
 });
 export type Stats = z.infer<typeof statsSchema>;
 

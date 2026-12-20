@@ -1,10 +1,12 @@
-import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import type { Stats } from "../shared/api.ts";
 import { heatmapRange } from "../shared/heatmap.ts";
 import type { Db } from "./db/connect.ts";
 import { reviewLogs, userCards } from "./db/schema.ts";
 import { MATURE_STABILITY_DAYS, REVIEW_STATE } from "./progress.ts";
 import { utcDayStart } from "./utc-day.ts";
+
+const ACCURACY_DAYS = 30;
 
 function isoDay(date: Date): string {
   return utcDayStart(date).toISOString().slice(0, 10);
@@ -48,8 +50,6 @@ export function userStats(db: Db, userId: number, now: Date = new Date()): Stats
 
   const window = heatmapRange(now);
 
-  const pastDaysInWindow = (Date.parse(isoDay(now)) - Date.parse(window.start)) / 86_400_000 + 1;
-
   const dayCol = sql<string>`substr(${reviewLogs.reviewedAt}, 1, 10)`;
   const byDay = db
     .select({ date: dayCol, count: sql<number>`count(*)` })
@@ -65,21 +65,38 @@ export function userStats(db: Db, userId: number, now: Date = new Date()): Stats
     .orderBy(asc(dayCol))
     .all();
 
-  let streak = computeStreak(new Set(byDay.map((d) => d.date)), now);
+  const allDays = allActivityDays(db, userId, dayCol);
+  const streak = computeStreak(allDays, now);
+  const bestStreak = longestRun(allDays);
 
-  if (streak >= pastDaysInWindow) {
-    streak = computeStreak(allActivityDays(db, userId, dayCol), now);
-  }
+  const accuracyRows = db
+    .select({
+      date: dayCol,
+      reviews: sql<number>`count(*)`,
+      correct: sql<number>`sum(case when ${reviewLogs.rating} >= 2 then 1 else 0 end)`,
+    })
+    .from(reviewLogs)
+    .where(eq(reviewLogs.userId, userId))
+    .groupBy(dayCol)
+    .orderBy(desc(dayCol))
+    .limit(ACCURACY_DAYS)
+    .all();
+
+  const accuracyByDay = accuracyRows
+    .map((row) => ({ date: row.date, accuracy: row.correct / row.reviews, reviews: row.reviews }))
+    .reverse();
 
   return {
     learned,
     mature,
     young: learned - mature,
     streak,
+    bestStreak,
     retention: recall && recall.reviewed > 0 ? recall.recalled / recall.reviewed : null,
     dueToday: due?.dueToday ?? 0,
     dueTomorrow: due?.dueTomorrow ?? 0,
     reviewsByDay: byDay,
+    accuracyByDay,
   };
 }
 
@@ -105,4 +122,20 @@ function computeStreak(days: Set<string>, now: Date): number {
     cursor = utcDayStart(cursor, -1);
   }
   return streak;
+}
+
+function longestRun(days: Set<string>): number {
+  const dayIndices = [...days]
+    .map((day) => Date.parse(`${day}T00:00:00.000Z`) / 86_400_000)
+    .sort((a, b) => a - b);
+
+  let best = 0;
+  let current = 0;
+  let previous: number | null = null;
+  for (const day of dayIndices) {
+    current = previous !== null && day === previous + 1 ? current + 1 : 1;
+    best = Math.max(best, current);
+    previous = day;
+  }
+  return best;
 }
