@@ -206,54 +206,6 @@ async function assertReplayed(cdp, trigger, label) {
   );
 }
 
-function installRKeyDiagnostics(cdp) {
-  return cdp.evalExpr(`
-    (() => {
-      if (window.__rKeyDiag) return true;
-      window.__rKeyDiag = { keydowns: [], playCalls: [], audioElementCount: document.querySelectorAll("audio").length };
-      window.addEventListener("keydown", (e) => {
-        if (e.key.toLowerCase() !== "r") return;
-        window.__rKeyDiag.keydowns.push({
-          t: Math.round(performance.now()),
-          target: e.target.tagName,
-          defaultPrevented: e.defaultPrevented,
-        });
-      });
-      const originalPlay = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = function (...args) {
-        window.__rKeyDiag.playCalls.push({
-          t: Math.round(performance.now()),
-          tag: this.tagName,
-          isSharedAudioEl: this === document.querySelector("audio"),
-        });
-        return originalPlay.apply(this, args);
-      };
-      return true;
-    })()
-  `);
-}
-
-function rKeyDiagnostics(cdp) {
-  return cdp.evalExpr(`window.__rKeyDiag ?? { keydowns: [], playCalls: [], audioElementCount: 0 }`);
-}
-
-function audioSnapshot(cdp) {
-  return cdp.evalExpr(`
-    (() => {
-      const el = document.querySelector("audio");
-      if (!el) return { exists: false };
-      return {
-        exists: true,
-        paused: el.paused,
-        currentTime: el.currentTime,
-        ended: el.ended,
-        readyState: el.readyState,
-        src: el.currentSrc,
-      };
-    })()
-  `);
-}
-
 async function assertFirstQuestionPlaysOnDemand(cdp, log) {
   await installReplayCounter(cdp);
   await assertReplayed(
@@ -261,28 +213,7 @@ async function assertFirstQuestionPlaysOnDemand(cdp, log) {
     () => cdp.clickOn(`document.querySelector('button[aria-label="Play sound"]')`),
     "the large Play sound button",
   );
-
-  await installRKeyDiagnostics(cdp);
-  const before = await audioSnapshot(cdp);
-  const replayBefore = await replayCount(cdp);
-  await cdp.pressKey("r");
-  try {
-    await waitFor(async () => ((await replayCount(cdp)) > replayBefore ? true : null), {
-      label: "the R key asked the recording to play from the start",
-    });
-  } finally {
-    const after = await audioSnapshot(cdp);
-    const diag = await rKeyDiagnostics(cdp);
-    await log(`diagnostic: audio element before R = ${JSON.stringify(before)}`);
-    await log(`diagnostic: audio element after R = ${JSON.stringify(after)}`);
-    await log(
-      `diagnostic: 'r' keydowns seen by a listener registered after React's own (defaultPrevented true means a Listening handler already claimed the key) = ${JSON.stringify(diag.keydowns)}`,
-    );
-    await log(
-      `diagnostic: HTMLMediaElement.play() calls since R was pressed, and whether each hit the shared <audio> element (audioElementCount=${diag.audioElementCount}) = ${JSON.stringify(diag.playCalls)}`,
-    );
-  }
-
+  await assertReplayed(cdp, () => cdp.pressKey("r"), "the R key");
   await log(
     "step 3: a fresh page load needs one click before any sound can play (the browser's own autoplay rule, confirmed even for a muted play() called with no React involved) — the large Play button starts the first question, and the Play button and R key both replay it",
   );

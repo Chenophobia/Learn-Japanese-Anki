@@ -22,7 +22,7 @@ export function preload(url: string): HTMLAudioElement {
 
 export function play(url: string): void {
   const el = preload(url);
-  el.currentTime = 0;
+  if (el.currentTime > 0) el.currentTime = 0;
   void el.play().catch(() => {});
 }
 

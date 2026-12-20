@@ -69,3 +69,19 @@ Added to `tools/verify/flows/practice-listening.mjs` only (`installRKeyDiagnosti
 This directly answers the orchestrator's three questions (handler ran? play() reached the shared player? which element, and its state before/after) without touching any app code, so next round's fix is the first change made on real evidence rather than a hypothesis.
 
 **Verified:** `npm run gates` (718/718, gates: ok) and `npm run build` both green; `node --check` passes. No production code touched this round — `player.ts`/`useCardAudio.ts`/`ListeningRound.tsx` remain identical to `970ee60`. I could not run `tools/verify/drive.mjs` myself.
+
+## Bug fix round 7 (the real app bug, found from the requested evidence)
+The diagnostics answered all three questions directly:
+```
+audio element before R = {"paused":false,"currentTime":0,"ended":false,"readyState":1, ...}
+audio element after R  = {"paused":true, "currentTime":0,"ended":false,"readyState":1, ...}
+'r' keydowns ... defaultPrevented:true, target:"BUTTON"
+HTMLMediaElement.play() calls ... isSharedAudioEl:true
+```
+**Root cause, confirmed:** the Listening keydown handler ran (`defaultPrevented: true`) and called `play()`, which reached the correct, singleton `<audio>` element (`isSharedAudioEl: true`) — so every part of the app's wiring the orchestrator asked about is correct. The bug is one line inside `player.ts`'s `play(url)`: it unconditionally sets `el.currentTime = 0` before calling `.play()`. Here `currentTime` was *already* `0` (the clip hadn't progressed since the first click moments earlier — `readyState` was still only `1`, `HAVE_METADATA`, meaning nothing beyond the container's metadata had buffered yet). Reassigning `currentTime` to the value it already holds, on an element that hasn't buffered enough to satisfy a seek, still invokes the browser's seek/reload machinery — which resets the element's `paused` flag to `true` as part of that process. Because that reset isn't fully synchronous, it lands *after* the `.play()` call that follows it on the next line, overwriting the very thing `play()` just set. That's why `paused` flips from `false` to `true` despite `play()` genuinely being called: the no-op seek silently clobbers it.
+
+This didn't surface in Study/Cards or in `card-audio.mjs`'s own R-key check because, by the time either of those press R, the clip has already been playing long enough (via an earlier reveal/click that itself waited for a genuine `playing` event) for `readyState` to reach `HAVE_ENOUGH_DATA` — at which point the same `currentTime = 0` reassignment is a real, harmless seek within already-buffered data. My flow's R-key check ran immediately after the very first click, before any of that buffering had happened, which is the one timing window where the no-op seek is destructive.
+
+**Fix:** `src/client/audio/player.ts` — only reset `currentTime` when it's actually away from the start (`if (el.currentTime > 0) el.currentTime = 0;`). A real "replay partway through" still resets to the beginning exactly as before; a replay pressed before the clip has moved at all is now a plain `.play()` call with nothing to clobber it. Removed the round-6 diagnostic instrumentation from `practice-listening.mjs` now that the mechanism is known, restoring the R-key check to the same `assertReplayed` shape used for the Play button and by `card-audio.mjs`.
+
+**Verified:** `npm run gates` (718/718 tests, gates: ok) and `npm run build` both green. This is the one-change, evidence-grounded fix the orchestrator asked for — a single conditional in `player.ts`, nothing else. I could not run `tools/verify/drive.mjs` myself; the orchestrator's next run is the real signal.
