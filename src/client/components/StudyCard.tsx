@@ -8,7 +8,7 @@ const FACE =
   "rounded-2xl border border-hairline bg-surface p-6 text-center [backface-visibility:hidden] " +
   "[-webkit-backface-visibility:hidden] sm:min-h-80 sm:p-10";
 
-function FrontFace({ faces }: { faces: CardFaces }) {
+export function FrontFace({ faces }: { faces: CardFaces }) {
   switch (faces.unitKind) {
     case "kana":
     case "kanji":
@@ -45,7 +45,7 @@ function ReadingWithRomaji({ reading, audio }: { reading: string; audio: ReactNo
   );
 }
 
-function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode }) {
+export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode }) {
   switch (faces.unitKind) {
     case "kana":
       return (

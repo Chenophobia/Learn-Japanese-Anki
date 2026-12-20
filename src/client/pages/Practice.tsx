@@ -1,5 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { type PracticeData, practiceDataSchema } from "../../shared/api.ts";
+import type { AudioManifest } from "../../shared/card-audio.ts";
+import { listeningPool } from "../../shared/listening.ts";
 import {
   deferPracticeCard,
   nextPracticeCard,
@@ -12,11 +14,14 @@ import {
   resolveTopicSelection,
   selectedCardIds,
 } from "../../shared/practice-topics.ts";
+import { useAudioManifest } from "../audio/manifest.ts";
 import { useAutoPlaySound } from "../audio/useAutoPlaySound.ts";
 import { useCardAudioPanel } from "../audio/useCardAudioPanel.tsx";
 import { AutoPlayToggle } from "../components/AutoPlayToggle.tsx";
 import { BottomActionBar } from "../components/BottomActionBar.tsx";
 import { CardStack } from "../components/CardStack.tsx";
+import { ListeningRound } from "../components/ListeningRound.tsx";
+import { type ModeOption, ModeSwitch } from "../components/ModeSwitch.tsx";
 import { ShowAnswerButton } from "../components/ShowAnswerButton.tsx";
 import { TopicPicker } from "../components/TopicPicker.tsx";
 import { WeakSpotsToggle } from "../components/WeakSpotsToggle.tsx";
@@ -27,11 +32,22 @@ import { useCardReveal } from "../shell/useCardReveal.ts";
 
 const STORAGE_KEY = "learn-japanese:practice-topics";
 
+type PracticeMode = "cards" | "listening";
+
+const MODE_OPTIONS: readonly ModeOption<PracticeMode>[] = [
+  { value: "cards", label: "Cards" },
+  { value: "listening", label: "Listening" },
+];
+
 function readStoredTopicIds(): number[] {
   return parseTopicSelection(window.localStorage.getItem(STORAGE_KEY) ?? "");
 }
 
-function persistPracticeState(topicIds: readonly number[], weakSpotsOn: boolean): void {
+function persistPracticeState(
+  topicIds: readonly number[],
+  weakSpotsOn: boolean,
+  mode: PracticeMode,
+): void {
   const encoded = encodeTopicSelection(topicIds);
   window.localStorage.setItem(STORAGE_KEY, encoded);
   const url = new URL(window.location.href);
@@ -39,7 +55,13 @@ function persistPracticeState(topicIds: readonly number[], weakSpotsOn: boolean)
   url.searchParams.delete("kind");
   if (weakSpotsOn) url.searchParams.set("weak", "1");
   else url.searchParams.delete("weak");
+  if (mode === "listening") url.searchParams.set("mode", "listen");
+  else url.searchParams.delete("mode");
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+}
+
+function Loading() {
+  return <p className="text-ink-muted text-sm">Loading…</p>;
 }
 
 function NoPracticeYet() {
@@ -86,11 +108,31 @@ function NoWeakSpots({ onTurnOff }: { onTurnOff: () => void }) {
   );
 }
 
+function NothingToHear({ onBackToCards }: { onBackToCards: () => void }) {
+  return (
+    <div className="border-hairline bg-surface flex flex-col items-center gap-3 rounded-2xl border p-10 text-center">
+      <p className="text-ink text-xl font-semibold">Nothing to hear yet</p>
+      <p className="text-ink-muted max-w-sm text-sm">Nothing here can be heard yet.</p>
+      <button
+        type="button"
+        onClick={onBackToCards}
+        className="text-accent focus-visible:ring-accent mt-2 rounded-sm text-sm font-medium underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
+      >
+        Back to Cards
+      </button>
+    </div>
+  );
+}
+
 function summaryLine(cardCount: number, topicCount: number, weakSpotsOn: boolean): string {
   const noun = weakSpotsOn ? "weak spot" : "card";
   const cardWord = `${cardCount} ${noun}${cardCount === 1 ? "" : "s"}`;
   const topicWord = `${topicCount} topic${topicCount === 1 ? "" : "s"}`;
   return `${cardWord} from ${topicWord}`;
+}
+
+function audibleLine(count: number): string {
+  return `${count} card${count === 1 ? "" : "s"} can be heard`;
 }
 
 function missedLine(missCount: number, lastMissedAt: string | null): string {
@@ -171,13 +213,53 @@ function PracticeRound({
   );
 }
 
+function ListeningBody({
+  manifest,
+  listeningIds,
+  currentItem,
+  allCards,
+  turn,
+  onCorrect,
+  onWrong,
+  onBackToCards,
+}: {
+  manifest: AudioManifest | null;
+  listeningIds: number[];
+  currentItem: PracticeItem | null;
+  allCards: readonly PracticeItem[];
+  turn: number;
+  onCorrect: () => void;
+  onWrong: () => void;
+  onBackToCards: () => void;
+}) {
+  if (!manifest) return <Loading />;
+  if (listeningIds.length === 0) return <NothingToHear onBackToCards={onBackToCards} />;
+  if (!currentItem) return <Loading />;
+  return (
+    <>
+      <p className="text-ink-muted mb-3 text-sm">{audibleLine(listeningIds.length)}</p>
+      <ListeningRound
+        key={listeningIds.join(",")}
+        item={currentItem}
+        allCards={allCards}
+        manifest={manifest}
+        turnKey={turn}
+        onCorrect={onCorrect}
+        onWrong={onWrong}
+      />
+    </>
+  );
+}
+
 export function Practice() {
   const [data, setData] = useState<PracticeData | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
   const [weakSpotsOn, setWeakSpotsOn] = useState(false);
+  const [mode, setMode] = useState<PracticeMode>("cards");
   const [turn, setTurn] = useState(0);
   const [deckState, setDeckState] = useState<{ currentId: number; queue: number[] } | null>(null);
   const [autoPlaySound, toggleAutoPlaySound] = useAutoPlaySound();
+  const manifest = useAudioManifest();
 
   useEffect(() => {
     void fetch("/api/practice").then((res) => {
@@ -186,39 +268,46 @@ export function Practice() {
         return;
       }
       void readJson(res, practiceDataSchema).then((loaded) => {
-        const initialTopics = resolveTopicSelection(
-          new URLSearchParams(window.location.search),
-          loaded.chapters,
-          readStoredTopicIds(),
-        );
-        const initialWeak = new URLSearchParams(window.location.search).get("weak") === "1";
-        persistPracticeState(initialTopics, initialWeak);
+        const params = new URLSearchParams(window.location.search);
+        const initialTopics = resolveTopicSelection(params, loaded.chapters, readStoredTopicIds());
+        const initialWeak = params.get("weak") === "1";
+        const initialMode: PracticeMode = params.get("mode") === "listen" ? "listening" : "cards";
+        persistPracticeState(initialTopics, initialWeak, initialMode);
         setData(loaded);
         setSelectedIds(initialTopics);
         setWeakSpotsOn(initialWeak);
+        setMode(initialMode);
       });
     });
   }, []);
 
   const selectTopics = useCallback(
     (ids: number[]) => {
-      persistPracticeState(ids, weakSpotsOn);
+      persistPracticeState(ids, weakSpotsOn, mode);
       setSelectedIds(ids);
     },
-    [weakSpotsOn],
+    [weakSpotsOn, mode],
   );
 
   const setWeakSpots = useCallback(
     (on: boolean) => {
-      if (selectedIds) persistPracticeState(selectedIds, on);
+      if (selectedIds) persistPracticeState(selectedIds, on, mode);
       setWeakSpotsOn(on);
     },
-    [selectedIds],
+    [selectedIds, mode],
   );
 
   const toggleWeakSpots = useCallback(() => {
     setWeakSpots(!weakSpotsOn);
   }, [setWeakSpots, weakSpotsOn]);
+
+  const changeMode = useCallback(
+    (nextMode: PracticeMode) => {
+      if (selectedIds) persistPracticeState(selectedIds, weakSpotsOn, nextMode);
+      setMode(nextMode);
+    },
+    [selectedIds, weakSpotsOn],
+  );
 
   const topicCardIds = useMemo(
     () => (data && selectedIds ? selectedCardIds(data.cards, selectedIds) : []),
@@ -230,33 +319,46 @@ export function Practice() {
     [data, selectedIds, weakSpotsOn],
   );
 
+  const listeningIds = useMemo(
+    () =>
+      mode === "listening" && data && manifest ? listeningPool(data.cards, manifest, cardIds) : [],
+    [mode, data, manifest, cardIds],
+  );
+
+  const activePool = useMemo(
+    () => (mode === "listening" ? listeningIds : cardIds),
+    [mode, listeningIds, cardIds],
+  );
+
   useEffect(() => {
-    if (cardIds.length === 0) {
+    if (activePool.length === 0) {
       setDeckState(null);
       return;
     }
-    setDeckState(startPracticeDeck(cardIds, Math.random));
+    setDeckState(startPracticeDeck(activePool, Math.random));
     setTurn((t) => t + 1);
-  }, [cardIds]);
+  }, [activePool]);
 
   const next = useCallback(() => {
-    setDeckState((prev) => (prev ? nextPracticeCard(prev, cardIds, Math.random) : prev));
+    setDeckState((prev) => (prev ? nextPracticeCard(prev, activePool, Math.random) : prev));
     setTurn((t) => t + 1);
-  }, [cardIds]);
+  }, [activePool]);
 
   const againSoon = useCallback(() => {
     setDeckState((prev) =>
-      prev ? nextPracticeCard(deferPracticeCard(prev, Math.random), cardIds, Math.random) : prev,
+      prev ? nextPracticeCard(deferPracticeCard(prev, Math.random), activePool, Math.random) : prev,
     );
     setTurn((t) => t + 1);
-  }, [cardIds]);
+  }, [activePool]);
 
   const currentItem = useMemo(
     () => (deckState ? (data?.cards.find((c) => c.cardId === deckState.currentId) ?? null) : null),
     [deckState, data],
   );
 
-  const { play, playButton, voiceCredit } = useCardAudioPanel(currentItem);
+  const { play, playButton, voiceCredit } = useCardAudioPanel(
+    mode === "cards" ? currentItem : null,
+  );
 
   const onAfterReveal = useCallback(
     (event: KeyboardEvent) => {
@@ -269,13 +371,13 @@ export function Practice() {
   );
 
   const { revealed, reveal } = useCardReveal(turn, {
-    active: currentItem !== null,
+    active: mode === "cards" && currentItem !== null,
     autoPlaySound,
     play,
     onAfterReveal,
   });
 
-  if (!data || !selectedIds) return <p className="text-ink-muted text-sm">Loading…</p>;
+  if (!data || !selectedIds) return <Loading />;
 
   if (data.chapters.length === 0) return <NoPracticeYet />;
 
@@ -284,8 +386,21 @@ export function Practice() {
     body = <ChooseATopic />;
   } else if (weakSpotsOn && cardIds.length === 0) {
     body = <NoWeakSpots onTurnOff={() => setWeakSpots(false)} />;
+  } else if (mode === "listening") {
+    body = (
+      <ListeningBody
+        manifest={manifest}
+        listeningIds={listeningIds}
+        currentItem={currentItem}
+        allCards={data.cards}
+        turn={turn}
+        onCorrect={next}
+        onWrong={againSoon}
+        onBackToCards={() => changeMode("cards")}
+      />
+    );
   } else if (!currentItem) {
-    body = <p className="text-ink-muted text-sm">Loading…</p>;
+    body = <Loading />;
   } else {
     body = (
       <PracticeRound
@@ -306,6 +421,9 @@ export function Practice() {
 
   return (
     <>
+      <div className="mb-3">
+        <ModeSwitch value={mode} options={MODE_OPTIONS} onChange={changeMode} />
+      </div>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
