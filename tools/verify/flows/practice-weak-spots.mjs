@@ -95,8 +95,12 @@ function missedTopic(dataDir, username) {
 
 function seedCleanTopic(db, user, missedUnitId) {
   const unitRows = db.select().from(units).orderBy(asc(units.order)).all();
-  const cleanUnit = unitRows.find((u) => u.id !== missedUnitId);
-  if (!cleanUnit) throw new Error("seed has only one unit, cannot pick a clean topic");
+  const titleCounts = new Map();
+  for (const unit of unitRows) titleCounts.set(unit.title, (titleCounts.get(unit.title) ?? 0) + 1);
+  const cleanUnit = unitRows.find((u) => u.id !== missedUnitId && titleCounts.get(u.title) === 1);
+  if (!cleanUnit) {
+    throw new Error("no unit with a title unique enough in the DOM to pick as the clean topic");
+  }
   const [cleanCard] = db
     .select()
     .from(cards)
