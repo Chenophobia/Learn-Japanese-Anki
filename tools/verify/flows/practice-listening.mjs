@@ -206,10 +206,87 @@ async function assertReplayed(cdp, trigger, label) {
   );
 }
 
+function installAudioEventTimeline(cdp) {
+  return cdp.evalExpr(`
+    (() => {
+      if (window.__audioEvents) return true;
+      window.__audioEvents = [];
+      const el = document.querySelector('audio');
+      if (!el) return false;
+      const types = ["play", "playing", "pause", "error", "canplay", "canplaythrough", "stalled", "suspend", "abort", "volumechange"];
+      for (const type of types) {
+        el.addEventListener(type, () => {
+          window.__audioEvents.push({
+            type,
+            t: Math.round(performance.now()),
+            muted: el.muted,
+            paused: el.paused,
+            readyState: el.readyState,
+            errorCode: el.error ? el.error.code : null,
+          });
+        });
+      }
+      return true;
+    })()
+  `);
+}
+
+function audioElementSnapshot(cdp) {
+  return cdp.evalExpr(`
+    (() => {
+      const el = document.querySelector('audio');
+      if (!el) return { exists: false };
+      return {
+        exists: true,
+        muted: el.muted,
+        paused: el.paused,
+        readyState: el.readyState,
+        networkState: el.networkState,
+        errorCode: el.error ? el.error.code : null,
+        currentTime: el.currentTime,
+        duration: el.duration,
+      };
+    })()
+  `);
+}
+
+async function probeDirectMutedPlay(cdp) {
+  return cdp.evalExpr(`
+    (async () => {
+      const el = document.querySelector('audio');
+      if (!el) return { ok: false, reason: "no element" };
+      const wasMuted = el.muted;
+      el.muted = true;
+      try {
+        await el.play();
+        const result = { ok: true, pausedAfter: el.paused };
+        el.muted = wasMuted;
+        return result;
+      } catch (e) {
+        el.muted = wasMuted;
+        return { ok: false, reason: String(e), pausedAfter: el.paused };
+      }
+    })()
+  `);
+}
+
 async function assertPlaybackRequested(cdp, log) {
-  await waitFor(async () => ((await audioPaused(cdp)) === false ? true : null), {
-    label: "the question auto-played its recording once",
-  });
+  await installAudioEventTimeline(cdp);
+  try {
+    await waitFor(async () => ((await audioPaused(cdp)) === false ? true : null), {
+      label: "the question auto-played its recording once",
+    });
+  } catch (err) {
+    const timeline = await cdp.evalExpr(`window.__audioEvents ?? []`);
+    const snapshot = await audioElementSnapshot(cdp);
+    const directProbe = await probeDirectMutedPlay(cdp);
+    await log(`diagnostic: audio event timeline = ${JSON.stringify(timeline)}`);
+    await log(`diagnostic: audio element snapshot = ${JSON.stringify(snapshot)}`);
+    await log(
+      `diagnostic: a direct, non-React, muted el.play() called from the test = ${JSON.stringify(directProbe)}`,
+    );
+    throw err;
+  }
   await installReplayCounter(cdp);
   await assertReplayed(
     cdp,
