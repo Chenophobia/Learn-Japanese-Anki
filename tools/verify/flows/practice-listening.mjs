@@ -167,6 +167,16 @@ async function assertNoJapanese(cdp, japaneseTexts) {
   }
 }
 
+async function assertAudibleCount(cdp, expectedCount) {
+  const shown = await cdp.evalExpr(`document.body.innerText`);
+  const expectedText = `${expectedCount} card${expectedCount === 1 ? "" : "s"} can be heard`;
+  if (!shown.includes(expectedText)) {
+    throw new Error(
+      `expected the count line "${expectedText}", got: ${JSON.stringify(shown.slice(0, 300))}`,
+    );
+  }
+}
+
 function audioPaused(cdp) {
   return cdp.evalExpr(`document.querySelector("audio")?.paused ?? null`);
 }
@@ -317,11 +327,14 @@ async function answerUntilBoth(cdp, log, shot, prefix) {
   }
 }
 
-async function runRound(cdp, log, shot, prefix, japaneseTexts) {
+async function runRound(cdp, log, shot, prefix, japaneseTexts, audibleCount) {
   await waitForQuestion(cdp, `${prefix}: a question is shown with four choices and no answer yet`);
   await assertNoJapanese(cdp, japaneseTexts);
+  await assertAudibleCount(cdp, audibleCount);
   await shot(`${prefix}-question`);
-  await log(`step 2: ${prefix} shows four choices and hides the Japanese until the user answers`);
+  await log(
+    `step 2: ${prefix} shows four choices, the "${audibleCount} cards can be heard" count line, and hides the Japanese until the user answers`,
+  );
   await answerUntilBoth(cdp, log, shot, prefix);
 }
 
@@ -371,8 +384,8 @@ export async function run({ cdp, log, shot, baseUrl, dataDir, repoRoot }) {
     await waitForQuestion(cdp, "the first Listening question is shown");
     await assertFirstQuestionPlaysAndReplays(cdp, log);
 
-    await runRound(cdp, log, shot, "desktop", japaneseTexts);
-    await at320(cdp, () => runRound(cdp, log, shot, "mobile", japaneseTexts));
+    await runRound(cdp, log, shot, "desktop", japaneseTexts, learned.length);
+    await at320(cdp, () => runRound(cdp, log, shot, "mobile", japaneseTexts, learned.length));
 
     const after = tableCounts(db);
     if (JSON.stringify(after) !== JSON.stringify(before)) {

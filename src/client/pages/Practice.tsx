@@ -131,6 +131,10 @@ function summaryLine(cardCount: number, topicCount: number, weakSpotsOn: boolean
   return `${cardWord} from ${topicWord}`;
 }
 
+function audibleLine(count: number): string {
+  return `${count} card${count === 1 ? "" : "s"} can be heard`;
+}
+
 function missedLine(missCount: number, lastMissedAt: string | null): string {
   const times = `${missCount} time${missCount === 1 ? "" : "s"}`;
   const lastOn = lastMissedAt ? `, last on ${lastMissedAt.slice(0, 10)}` : "";
@@ -232,15 +236,18 @@ function ListeningBody({
   if (listeningIds.length === 0) return <NothingToHear onBackToCards={onBackToCards} />;
   if (!currentItem) return <Loading />;
   return (
-    <ListeningRound
-      key={listeningIds.join(",")}
-      item={currentItem}
-      allCards={allCards}
-      manifest={manifest}
-      turnKey={turn}
-      onCorrect={onCorrect}
-      onWrong={onWrong}
-    />
+    <>
+      <p className="text-ink-muted mb-3 text-sm">{audibleLine(listeningIds.length)}</p>
+      <ListeningRound
+        key={listeningIds.join(",")}
+        item={currentItem}
+        allCards={allCards}
+        manifest={manifest}
+        turnKey={turn}
+        onCorrect={onCorrect}
+        onWrong={onWrong}
+      />
+    </>
   );
 }
 
