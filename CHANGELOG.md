@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Stats shows a Best streak next to Day streak, and a 30-day Accuracy trend with a 7-day comparison. (LJA-16)
 - The documentation follows one fixed structure, checked by `npm run docs`.
 - The app runs on Node 24 (was 22), with ts-fsrs 6 on the same FSRS-6 scheduling model, so stored cards and their memory values are unchanged.
 
