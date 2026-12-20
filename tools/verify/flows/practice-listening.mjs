@@ -13,8 +13,6 @@ const LISTEN_USER = {
   password: "verify-listening-pass-123",
 };
 const FIXTURE_FILE = "verify-listening-fixture.m4a";
-const SILENT_M4A_BASE64 =
-  "AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAA/ttb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAFYiAAECZgABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAADJXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAECZgAAAAAAAAAAAAAAAQEAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAAAQABAmYAAAQAAAEAAAAAAp1tZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAAFYiAAEIAFXEAAAAAAAtaGRscgAAAAAAAAAAc291bgAAAAAAAAAAAAAAAFNvdW5kSGFuZGxlcgAAAAJIbWluZgAAABBzbWhkAAAAAAAAAAAAAAAkZGluZgAAABxkcmVmAAAAAAAAAAEAAAAMdXJsIAAAAAEAAAIMc3RibAAAAGpzdHNkAAAAAAAAAAEAAABabXA0YQAAAAAAAAABAAAAAAAAAAAAAQAQAAAAAFYiAAAAAAA2ZXNkcwAAAAADgICAJQABAASAgIAXQBUAAAAAAB9AAAAC3QWAgIAFE4hW5QAGgICAAQIAAAAYc3R0cwAAAAAAAAABAAAAQgAABAAAAAAcc3RzYwAAAAAAAAABAAAAAQAAAEIAAAABAAABHHN0c3oAAAAAAAAAAAAAAEIAAAAVAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAUc3RjbwAAAAAAAAABAAAEJwAAABpzZ3BkAQAAAHJvbGwAAAACAAAAAf//AAAAHHNiZ3AAAAAAcm9sbAAAAAEAAABCAAAAAQAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjMuMTYuMTAwAAAACGZyZWUAAAEhbWRhdN4CAExhdmM2My4yNC4xMDAAAABADgAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAH";
 
 async function ensureListeningUser(dataDir) {
   const db = connect(join(dataDir, "app.db"));
@@ -206,16 +204,32 @@ async function assertReplayed(cdp, trigger, label) {
   );
 }
 
-async function assertFirstQuestionPlaysOnDemand(cdp, log) {
+function audioProgress(cdp) {
+  return cdp.evalExpr(`
+    (() => {
+      const el = document.querySelector("audio");
+      if (!el) return null;
+      return { currentTime: el.currentTime, ended: el.ended };
+    })()
+  `);
+}
+
+async function assertAudioAutoPlayed(cdp, label) {
+  await waitFor(
+    async () => {
+      const progress = await audioProgress(cdp);
+      return progress && (progress.currentTime > 0 || progress.ended) ? true : null;
+    },
+    { label },
+  );
+}
+
+async function assertFirstQuestionAutoPlayedAndReplays(cdp, log) {
   await installReplayCounter(cdp);
-
-  const beforeFirstPlay = await replayCount(cdp);
-  await cdp.clickOn(`document.querySelector('button[aria-label="Play sound"]')`);
-  await waitFor(async () => ((await replayCount(cdp)) > beforeFirstPlay ? true : null), {
-    label:
-      "the large Play sound button started the first question's recording (a genuine playing/seeked event, not just the paused flag)",
-  });
-
+  await assertAudioAutoPlayed(
+    cdp,
+    "the first question's recording played on its own as soon as it appeared",
+  );
   await assertReplayed(
     cdp,
     () => cdp.clickOn(`document.querySelector('button[aria-label="Play sound"]')`),
@@ -223,16 +237,13 @@ async function assertFirstQuestionPlaysOnDemand(cdp, log) {
   );
   await assertReplayed(cdp, () => cdp.pressKey("r"), "the R key");
   await log(
-    "step 3: a fresh page load needs one click before any sound can play (the browser's own autoplay rule, confirmed even for a muted play() called with no React involved) — the large Play button starts the first question, and the Play button and R key both replay it",
+    "step 3: each question plays its recording on its own, and the large Play button and the R key both replay it",
   );
 }
 
 async function assertNextQuestionAutoPlayed(cdp, log) {
-  await waitFor(async () => ((await audioPaused(cdp)) === false ? true : null), {
-    label:
-      "the next question auto-played its recording, now that the page has been interacted with",
-  });
-  await log("step 3: once the page has been interacted with, each later question plays on its own");
+  await assertAudioAutoPlayed(cdp, "the next question auto-played its recording on its own");
+  await log("step 3: later questions keep playing their recordings on their own too");
 }
 
 function readScore(cdp) {
@@ -336,13 +347,18 @@ export async function run({ cdp, log, shot, baseUrl, dataDir, repoRoot }) {
 
   const manifestPath = join(repoRoot, "build/client/audio/manifest.json");
   const originalManifest = await readFile(manifestPath, "utf8");
+  const realRecordingFile = Object.values(JSON.parse(originalManifest).recordings)[0];
+  if (!realRecordingFile) {
+    throw new Error("the audio manifest has no real recordings to copy a fixture from");
+  }
+  const realRecordingBytes = await readFile(
+    join(repoRoot, "build/client/audio", realRecordingFile),
+  );
+
   const recordings = {};
   for (const card of learned) recordings[card.text] = FIXTURE_FILE;
   await writeFile(manifestPath, JSON.stringify({ voice: "Verify Voice", recordings }));
-  await writeFile(
-    join(repoRoot, "build/client/audio", FIXTURE_FILE),
-    Buffer.from(SILENT_M4A_BASE64, "base64"),
-  );
+  await writeFile(join(repoRoot, "build/client/audio", FIXTURE_FILE), realRecordingBytes);
 
   try {
     await signInAndGoToPractice(cdp, baseUrl);
@@ -352,7 +368,7 @@ export async function run({ cdp, log, shot, baseUrl, dataDir, repoRoot }) {
     await reloadAndStayListening(cdp, log);
 
     await waitForQuestion(cdp, "the first Listening question is shown");
-    await assertFirstQuestionPlaysOnDemand(cdp, log);
+    await assertFirstQuestionAutoPlayedAndReplays(cdp, log);
 
     await runRound(cdp, log, shot, "desktop", japaneseTexts);
     await at320(cdp, () => runRound(cdp, log, shot, "mobile", japaneseTexts));
