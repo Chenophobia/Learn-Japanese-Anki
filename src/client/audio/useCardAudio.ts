@@ -1,15 +1,12 @@
 import { useEffect, useState } from "react";
-import { type AudioManifest, recordingText, recordingUrl } from "../../shared/card-audio.ts";
-import type { CardFaces } from "../../shared/cards.ts";
+import { type AudioManifest, recordingUrl } from "../../shared/card-audio.ts";
 import { pause, play, preload } from "./player.ts";
-
-export type CardAudioItem = CardFaces;
 
 export function useCardAudio(
   manifest: AudioManifest | null,
-  item: CardAudioItem | null,
+  text: string | null,
 ): { available: boolean; play: () => void } {
-  const url = manifest && item ? recordingUrl(manifest, recordingText(item)) : null;
+  const url = manifest && text ? recordingUrl(manifest, text) : null;
   const [available, setAvailable] = useState(false);
 
   useEffect(() => {

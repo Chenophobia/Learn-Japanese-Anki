@@ -1,10 +1,11 @@
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
-import type { AudioManifest } from "../../shared/card-audio.ts";
+import { type AudioManifest, recordingText } from "../../shared/card-audio.ts";
 import type { CardFaces } from "../../shared/cards.ts";
 import { buildListeningChoices, type ListeningChoice } from "../../shared/listening.ts";
 import { useCardAudio } from "../audio/useCardAudio.ts";
-import { isActivatableTarget, isEditableTarget, isModifiedOrRepeat } from "../shell/keyboard.ts";
+import { handleAdvanceKey, isEditableTarget, isModifiedOrRepeat } from "../shell/keyboard.ts";
 import { BottomActionBar } from "./BottomActionBar.tsx";
+import { NextButton } from "./NextButton.tsx";
 import { PlaySoundButton } from "./PlaySoundButton.tsx";
 import { BackFace, FrontFace } from "./StudyCard.tsx";
 
@@ -15,12 +16,6 @@ function handleBeforeAnswer(event: KeyboardEvent, pick: (index: number) => void)
   if (!Number.isInteger(index) || index < 0) return;
   event.preventDefault();
   pick(index);
-}
-
-function handleAfterAnswer(event: KeyboardEvent, advance: () => void): void {
-  if ((event.key !== " " && event.key !== "Enter") || isActivatableTarget(event.target)) return;
-  event.preventDefault();
-  advance();
 }
 
 function choiceStateClass(answered: boolean, choice: ListeningChoice, picked: boolean): string {
@@ -101,7 +96,7 @@ export function ListeningRound({
     setPickedIndex(null);
   }
 
-  const { available, play } = useCardAudio(manifest, item);
+  const { available, play } = useCardAudio(manifest, recordingText(item));
   const lastAutoPlayed = useRef<number | null>(null);
   useEffect(() => {
     if (available && lastAutoPlayed.current !== turnKey) {
@@ -139,7 +134,7 @@ export function ListeningRound({
         play();
         return;
       }
-      if (answered) handleAfterAnswer(event, advance);
+      if (answered) handleAdvanceKey(event, advance);
       else handleBeforeAnswer(event, pick);
     }
     window.addEventListener("keydown", onKeydown);
@@ -179,14 +174,7 @@ export function ListeningRound({
 
       {answered && (
         <BottomActionBar>
-          <button
-            type="button"
-            onClick={advance}
-            className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-paper w-full rounded-lg py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
-          >
-            Next
-            <span className="ml-1.5 hidden text-sm opacity-70 sm:inline">(space)</span>
-          </button>
+          <NextButton onClick={advance} />
         </BottomActionBar>
       )}
     </>
