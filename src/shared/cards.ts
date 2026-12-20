@@ -3,10 +3,6 @@ import { z } from "zod/mini";
 export const unitKindSchema = z.enum(["kana", "kanji", "vocab", "grammar"]);
 export type UnitKind = z.infer<typeof unitKindSchema>;
 
-export const practiceKindSchema = z.enum(["all", "kana", "kanji", "vocab", "grammar"]);
-export type PracticeKind = z.infer<typeof practiceKindSchema>;
-export const PRACTICE_KINDS: readonly PracticeKind[] = practiceKindSchema.options;
-
 const charFrontSchema = z.object({ char: z.string() });
 
 export const cardFacesSchema = z.discriminatedUnion("unitKind", [

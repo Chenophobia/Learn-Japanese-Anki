@@ -18,7 +18,7 @@ import {
 } from "../auth/session.ts";
 import { getUserByUsername } from "../auth/users.ts";
 import type { Db } from "../db/connect.ts";
-import { parsePracticeKind, practiceCards, practiceCounts } from "../practice.ts";
+import { practiceCards, practiceTopics } from "../practice.ts";
 import { chapterProgress } from "../progress.ts";
 import { currentUnitId, nextDueTime, nextQueueItem, queueCounts, recordReview } from "../queue.ts";
 import { previewRatings } from "../scheduler.ts";
@@ -190,23 +190,16 @@ async function handleStudy(config: AppConfig, req: IncomingMessage, res: ServerR
   } satisfies StudyData);
 }
 
-async function handlePractice(
-  config: AppConfig,
-  req: IncomingMessage,
-  res: ServerResponse,
-  url: URL,
-) {
+async function handlePractice(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   const user = await requireUser(config, req, res);
   if (!user) return;
-  const kind = parsePracticeKind(url.searchParams.get("kind"));
-  const cards = practiceCards(config.db, user.id, kind).map((row) => ({
-    cardId: row.cardId,
-    ...parseCardFaces(row.unitKind, row.frontJson, row.backJson),
-  }));
   sendJson(res, 200, {
-    kind,
-    counts: practiceCounts(config.db, user.id),
-    cards,
+    chapters: practiceTopics(config.db, user.id),
+    cards: practiceCards(config.db, user.id).map((row) => ({
+      cardId: row.cardId,
+      topicId: row.topicId,
+      ...parseCardFaces(row.unitKind, row.frontJson, row.backJson),
+    })),
   } satisfies PracticeData);
 }
 
@@ -319,7 +312,7 @@ async function handleGetApi(
     return true;
   }
   if (url.pathname === "/api/practice") {
-    await handlePractice(config, req, res, url);
+    await handlePractice(config, req, res);
     return true;
   }
   return false;
