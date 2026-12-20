@@ -6,7 +6,7 @@
 
 - Practice has a topic picker instead of a Kana/Kanji/Vocab/Grammar filter: pick any combination of already-learned topics, from any chapter, and practise them mixed in one round. An old `?kind=` address still works. (LJA-14)
 - Practice has a Weak spots switch, off by default: narrow the round to the cards you miss most, up to 20 from the chosen topics, showing how often and when each was last missed. (LJA-15)
-- Practice has a Cards/Listening mode switch, kept in the address as `?mode=listen` and surviving a reload: Listening plays a card's recording, hides its Japanese, and asks you to pick its meaning from four choices, with keys 1-4 to answer, R to replay and Space or Enter to continue. (LJA-17)
+- Practice has a Cards/Listening mode switch, kept in the address as `?mode=listen` and surviving a reload: Listening shows how many cards can be heard, plays a card's recording, hides its Japanese, and asks you to pick its meaning from four choices, with keys 1-4 to answer, R to replay and Space or Enter to continue. (LJA-17)
 - Stats shows a Best streak next to Day streak, and a 30-day Accuracy trend with a 7-day comparison. (LJA-16)
 - The documentation follows one fixed structure, checked by `npm run docs`.
 - The app runs on Node 24 (was 22), with ts-fsrs 6 on the same FSRS-6 scheduling model, so stored cards and their memory values are unchanged.
