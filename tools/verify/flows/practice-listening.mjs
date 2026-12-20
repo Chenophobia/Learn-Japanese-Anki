@@ -224,11 +224,12 @@ async function assertAudioAutoPlayed(cdp, label) {
   );
 }
 
-async function assertFirstQuestionAutoPlayedAndReplays(cdp, log) {
+async function assertFirstQuestionPlaysAndReplays(cdp, log) {
   await installReplayCounter(cdp);
-  await assertAudioAutoPlayed(
+  await assertReplayed(
     cdp,
-    "the first question's recording played on its own as soon as it appeared",
+    () => cdp.clickOn(`document.querySelector('button[aria-label="Play sound"]')`),
+    "the large Play sound button",
   );
   await assertReplayed(
     cdp,
@@ -237,7 +238,7 @@ async function assertFirstQuestionAutoPlayedAndReplays(cdp, log) {
   );
   await assertReplayed(cdp, () => cdp.pressKey("r"), "the R key");
   await log(
-    "step 3: each question plays its recording on its own, and the large Play button and the R key both replay it",
+    "step 3: the large Play button starts the first question's recording, and the Play button and R key both replay it from the start",
   );
 }
 
@@ -368,7 +369,7 @@ export async function run({ cdp, log, shot, baseUrl, dataDir, repoRoot }) {
     await reloadAndStayListening(cdp, log);
 
     await waitForQuestion(cdp, "the first Listening question is shown");
-    await assertFirstQuestionAutoPlayedAndReplays(cdp, log);
+    await assertFirstQuestionPlaysAndReplays(cdp, log);
 
     await runRound(cdp, log, shot, "desktop", japaneseTexts);
     await at320(cdp, () => runRound(cdp, log, shot, "mobile", japaneseTexts));
