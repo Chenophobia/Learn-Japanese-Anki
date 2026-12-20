@@ -208,6 +208,14 @@ async function assertReplayed(cdp, trigger, label) {
 
 async function assertFirstQuestionPlaysOnDemand(cdp, log) {
   await installReplayCounter(cdp);
+
+  const beforeFirstPlay = await replayCount(cdp);
+  await cdp.clickOn(`document.querySelector('button[aria-label="Play sound"]')`);
+  await waitFor(async () => ((await replayCount(cdp)) > beforeFirstPlay ? true : null), {
+    label:
+      "the large Play sound button started the first question's recording (a genuine playing/seeked event, not just the paused flag)",
+  });
+
   await assertReplayed(
     cdp,
     () => cdp.clickOn(`document.querySelector('button[aria-label="Play sound"]')`),
