@@ -4,6 +4,7 @@ title: Why the code is the way it is
 sources:
   - src/
   - scripts/
+  - .github/workflows/
 ---
 
 # Why the code is the way it is
@@ -78,3 +79,11 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Rolling numbers round, never truncate**, so they land exactly on the server's count.
 - **The heatmap scrolls instead of shrinking** on narrow screens and starts scrolled to today. Padding sits on the inner content because Safari ignores a scroll container's right padding.
 - **Heat and rating colours** were checked with the dataviz ordinal-ramp rules in both themes (monotone lightness, a step of at least 0.06, the lightest step at 2:1 against the surface).
+
+## CI
+
+- **GitHub checks each change once, on its pull request.** A push to `main` only builds and pushes the image, and CodeQL scans `main` alone. Ticket work the Mac mini pushes straight to `main` has passed the same gates and browser drive there. The pull request run stays for tickets the Mac mini checked too: it tests the change against `main` as it is by then, in a clean copy, and has caught a failure that passed on the Mac mini.
+- **Nothing runs on a timer.** A merge done by auto-merge that a workflow switched on, as for Dependabot, starts no workflow on `main`, so such an update reaches the image with the next push to `main`. The CI workflow can also be started by hand to rebuild it sooner.
+- **The image builds on an arm64 runner.** The Mac mini is Apple Silicon. Building natively avoids a slow emulated compile of better-sqlite3.
+- **Auto-merge stops unless `main` requires the checks.** With no required check, `gh pr merge --auto` merges at once: Dependabot's vite fix merged 11 seconds after it opened, on 2026-12-19, while the recreated repository had no ruleset.
+- **Major versions from Dependabot wait for a person.** Dependabot reports a group's largest bump, so a group holding one major update is never merged by itself.

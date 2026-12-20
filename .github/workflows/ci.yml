@@ -1,21 +1,10 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-  # Weekly rebuild of main. Safety net for a GitHub Actions quirk: a PR
-  # auto-merged by the GITHUB_TOKEN (see dependabot-auto-merge.yml) does not
-  # fire this workflow's push trigger, so without this the deployed image
-  # could silently stop tracking main.
-  #
-  # Tuesday, because the only merges that can go unnoticed are Dependabot's
-  # and those all land Monday 06:00 UTC (see dependabot.yml) — a nightly run
-  # would rebuild an unchanged main six times a week to cover a weekly event.
-  # Worst case, an auto-merged dependency update reaches the image a day late.
-  schedule:
-    - cron: '17 5 * * 2'
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -28,6 +17,7 @@ permissions:
 jobs:
   checks:
     name: Gates, build, browser drive
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,13 +26,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Gates (types, lint, no comments, dead code, duplication, tests)
+      - name: Gates
         run: npm run gates
       - name: Documentation check
         run: npm run docs
-      - name: Production build
-        run: npm run build
-      - name: Browser drive
+      - name: Build and browser drive
         run: node tools/verify/drive.mjs all
         env:
           CHROME_BIN: /usr/bin/google-chrome
@@ -56,10 +44,6 @@ jobs:
 
   docker:
     name: Docker image
-    needs: checks
-    # arm64 runner (free for public repos): the deployment host is an Apple
-    # Silicon Mac, so the image must be linux/arm64 — building it natively
-    # avoids a painfully slow QEMU-emulated node-gyp compile of better-sqlite3.
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -74,8 +58,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # metadata-action also lowercases the repo name — GHCR requires
-      # lowercase, but github.repository is "Chenophobia/…".
       - id: meta
         uses: docker/metadata-action@v6
         with:
@@ -83,7 +65,7 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
-      - name: Build (and push on main)
+      - name: Build, and push outside pull requests
         uses: docker/build-push-action@v7
         with:
           context: .
