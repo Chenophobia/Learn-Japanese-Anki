@@ -59,6 +59,16 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Eligibility and wrong choices count the whole learned set, not the chosen topics.** A kind qualifies when four distinct answers exist across every learned card of that kind. Distractors come from that same full set. A narrow topic choice still offers four plausible options.
 - **Listening sends no request and stores no score.** It reuses the read-only practice payload and the pure shuffled deck. The running score lives only in the component, so `user_cards` and `review_logs` never change.
 
+## Sentences
+
+- **Tiles split on a literal particle scan, not a segmenter.** を and 、 always end a tile; は が に で と も へ や の から まで より only end one when a kanji or katakana character follows. This is the ticket's own heuristic, so it is not checked for correctness directly; a sweep over every vocabulary and grammar example sentence in the seed instead enforces the invariants a wrong split would break: no tile cuts a kanji or katakana run, no tile is empty, and the tiles rejoin the sentence.
+- **A sentence that splits into fewer than two tiles is left out**, because there is nothing to rebuild.
+- **The mixed-in tile count tracks the number of other sentences in play**, capped at two, sampled from those sentences' own tiles and never matching an answer tile's text. Fewer other sentences in play means fewer tiles are mixed in.
+- **Checking compares the joined text of the placed tiles against the joined correct tiles.** Tiles carry a numeric id so repeated text stays distinguishable to tap, but the comparison drops the id, so repeated tiles are interchangeable with no extra matching logic.
+- **Sentences sends no request and stores no score**, the same as Listening: it reuses the read-only practice payload and the pure shuffled deck, so `user_cards` and `review_logs` never change.
+- **Romaji leaves kanji untouched in a mixed kanji/kana sentence.** The existing romaji function converts kana mora by mora and passes any character it does not recognize through unchanged, kanji included. Every sentence in play today is all-hiragana, so this has not yet reached the screen.
+- **`example-text.ts#splitExample` replaced two near-duplicate parenthetical parsers**, `card-audio.ts#japaneseOnly` and `listening.ts#parenthetical`. `useCardAudio` also takes the lookup text directly instead of a card item, so Sentences reuses both instead of adding a third copy.
+
 ## Look and feel
 
 - **The active nav indicator is its own bar.** A bottom border on a rounded box arcs up the corners, and iOS Safari antialiases those arcs into a visible bleed.
