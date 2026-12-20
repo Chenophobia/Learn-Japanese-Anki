@@ -71,3 +71,20 @@ written but could not be executed in this sandbox — no headless Chrome availab
 orchestrator, with evidence (including the requested screenshots of the picker open/closed at desktop and
 320px) saved to `.verify-evidence/orchestrator-drive.txt`. Every non-browser proof above was actually run
 and passes.
+
+## Bug fix round (orchestrator rejection)
+`node tools/verify/drive.mjs all` failed on `[romaji]`: `gotoPractice` in
+`tools/verify/flows/romaji.mjs` waited for `document.body.innerText.includes("in this selection")` after
+navigating to `/practice?kind=kanji`, timing out. Root cause: that string was the old practice count line's
+wording ("N cards in this selection" or similar); LJA-14 replaced it with "N cards from M topics", so the
+condition could never become true again. `romaji.mjs` itself was untouched by the original LJA-14 diff — it
+broke only because it depended on wording this ticket deliberately changed.
+Fix: changed the wait condition to `innerText.includes("Show answer")`, the same "card is loaded and ready"
+signal `practice.mjs` (also part of this ticket, already passing on the orchestrator's run) already uses at
+its own `waitFor` — not a new convention, the established one in this codebase, and not tied to count-line
+wording that may change again.
+Verified: `npm run gates` green (685 tests). Headless Chrome is unavailable in this sandbox, so the browser
+flow itself could not be rerun here; instead confirmed mechanically on the built client bundle
+(`npm run build`) that it contains the literal string "Show answer" and no longer contains "in this
+selection" anywhere — the exact condition that made the old wait impossible and the new one correct. The
+orchestrator's next `drive.mjs all` run is the remaining, authoritative check.
