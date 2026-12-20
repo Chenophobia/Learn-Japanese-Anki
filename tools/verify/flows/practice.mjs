@@ -1,10 +1,15 @@
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { hashPassword } from "../../../src/server/auth/password.ts";
 import { connect } from "../../../src/server/db/connect.ts";
-import { reviewLogs, userCards, users } from "../../../src/server/db/schema.ts";
-import { nextQueueItem, recordReview } from "../../../src/server/queue.ts";
-import { Rating } from "../../../src/server/scheduler.ts";
+import {
+  cards,
+  chapters,
+  reviewLogs,
+  units,
+  userCards,
+  users,
+} from "../../../src/server/db/schema.ts";
 import { waitFor } from "../lib/cdp.mjs";
 
 const PRACTICE_USER = { username: "verify-practice-user", password: "verify-practice-pass-123" };
@@ -63,17 +68,60 @@ async function assertNoPracticeYet(cdp, log, shot) {
   await shot("01-empty-state");
 }
 
-function learnThreeCards(dataDir, username) {
+function learnedTopics(dataDir, username) {
   const db = connect(join(dataDir, "app.db"));
   const [dbUser] = db.select().from(users).where(eq(users.username, username)).all();
-  const learned = [];
-  for (let i = 0; i < 3; i++) {
-    const item = nextQueueItem(db, dbUser.id);
-    if (!item) throw new Error("ran out of queue items while learning cards for the verify user");
-    recordReview(db, dbUser.id, item.cardId, Rating.Good);
-    learned.push(item.cardId);
+  const chapterRows = db.select().from(chapters).orderBy(asc(chapters.order)).all();
+  if (chapterRows.length < 2) throw new Error("seed has fewer than two chapters");
+
+  const unitsOf = (chapterId) =>
+    db.select().from(units).where(eq(units.chapterId, chapterId)).orderBy(asc(units.order)).all();
+
+  const ch1 = chapterRows[0];
+  const ch2 = chapterRows[1];
+  const ch1Units = unitsOf(ch1.id);
+  const ch2Units = unitsOf(ch2.id);
+  if (ch1Units.length < 2 || ch2Units.length < 1) {
+    throw new Error("seed chapters do not have the units this flow needs");
   }
-  return { db, learned };
+
+  const topics = [
+    { unit: ch1Units[0], chapterTitle: ch1.title },
+    { unit: ch1Units[1], chapterTitle: ch1.title },
+    { unit: ch2Units[0], chapterTitle: ch2.title },
+  ];
+
+  const now = new Date().toISOString();
+  const result = [];
+  for (const { unit, chapterTitle } of topics) {
+    const topicCards = db
+      .select()
+      .from(cards)
+      .where(eq(cards.unitId, unit.id))
+      .orderBy(asc(cards.order))
+      .all()
+      .slice(0, 2);
+    if (topicCards.length < 2) throw new Error(`unit ${unit.title} has fewer than two cards`);
+    for (const card of topicCards) {
+      db.insert(userCards)
+        .values({
+          userId: dbUser.id,
+          cardId: card.id,
+          state: 2,
+          stability: 3,
+          difficulty: 5,
+          due: now,
+          scheduledDays: 1,
+          learningSteps: 0,
+          reps: 1,
+          lapses: 0,
+          lastReview: now,
+        })
+        .run();
+    }
+    result.push({ title: unit.title, chapterTitle, learned: topicCards.length });
+  }
+  return { db, topics: result };
 }
 
 function tableCounts(db) {
@@ -83,28 +131,80 @@ function tableCounts(db) {
   };
 }
 
-async function assertFilteredToLearnedCards(cdp, log, shot, learnedCount) {
+async function reloadPractice(cdp) {
   await cdp.evalExpr(`location.reload()`);
-  await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("in this selection")`), {
-    label: "practice page reloaded with learned cards",
+  await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("chosen")`), {
+    label: "practice page reloaded with the topic picker",
   });
-  const count = await waitFor(
-    () =>
-      cdp.evalExpr(`
-        (() => {
-          const m = document.body.innerText.match(/(\\d+) cards? in this selection/);
-          return m ? Number(m[1]) : null;
-        })()
-      `),
-    { label: "selection count rendered" },
-  );
-  if (count !== learnedCount) {
-    throw new Error(`expected ${learnedCount} cards in the selection, got ${count}`);
+}
+
+async function openPicker(cdp) {
+  await cdp.evalExpr(`
+    (() => {
+      const d = document.querySelector("main details");
+      if (d && !d.open) d.querySelector("summary").click();
+    })()
+  `);
+  await waitFor(() => cdp.evalExpr(`!!document.querySelector("main details[open]")`), {
+    label: "topic picker opened",
+  });
+}
+
+async function closePicker(cdp) {
+  await cdp.evalExpr(`
+    (() => {
+      const d = document.querySelector("main details");
+      if (d && d.open) d.querySelector("summary").click();
+    })()
+  `);
+}
+
+async function setTopicChecked(cdp, title, checked) {
+  await cdp.evalExpr(`
+    (() => {
+      const label = [...document.querySelectorAll("main details label")]
+        .find((l) => l.textContent.includes(${JSON.stringify(title)}));
+      if (!label) throw new Error("no topic control for " + ${JSON.stringify(title)});
+      const input = label.querySelector('input[type=checkbox]');
+      if (input.checked !== ${checked}) input.click();
+    })()
+  `);
+}
+
+function readSelectionCount(cdp) {
+  return cdp.evalExpr(`
+    (() => {
+      const m = document.body.innerText.match(/(\\d+) cards? from (\\d+) topics?/);
+      return m ? { cards: Number(m[1]), topics: Number(m[2]) } : null;
+    })()
+  `);
+}
+
+async function assertSelectionCount(cdp, expectedCards, expectedTopics, label) {
+  const got = await waitFor(() => readSelectionCount(cdp), { label });
+  if (got.cards !== expectedCards || got.topics !== expectedTopics) {
+    throw new Error(
+      `expected "${expectedCards} cards from ${expectedTopics} topics", got ${JSON.stringify(got)}`,
+    );
+  }
+}
+
+async function assertPickerLists(cdp, log, topics) {
+  await openPicker(cdp);
+  const text = await cdp.evalExpr(`document.querySelector("main details").innerText`);
+  for (const topic of topics) {
+    if (!text.includes(topic.title)) throw new Error(`picker is missing topic "${topic.title}"`);
+    if (!text.includes(topic.chapterTitle)) {
+      throw new Error(`picker is missing chapter "${topic.chapterTitle}"`);
+    }
+  }
+  const countMarks = (text.match(/\(2\)/g) ?? []).length;
+  if (countMarks !== topics.length) {
+    throw new Error(`expected ${topics.length} topics each showing (2), saw ${countMarks}`);
   }
   await log(
-    `step 2: after rating ${learnedCount} cards in Study, Practice shows exactly ${count} of them`,
+    `step 2: the picker lists ${topics.length} learned topics under their chapters, each with 2 cards`,
   );
-  await shot("02-filtered-to-learned");
 }
 
 function frontText(cdp) {
@@ -156,15 +256,15 @@ async function turnAndAdvance(cdp) {
   return front;
 }
 
-async function assertCyclesWithoutRepeat(cdp, log, shot, learnedCount) {
+async function assertCyclesWithoutRepeat(cdp, log, cardCount, step) {
   const seenFronts = [];
-  for (let i = 0; i < learnedCount * 2 + 1; i++) {
+  for (let i = 0; i < cardCount * 2 + 1; i++) {
     seenFronts.push(await turnAndAdvance(cdp));
   }
   const distinct = new Set(seenFronts);
-  if (distinct.size !== learnedCount) {
+  if (distinct.size !== cardCount) {
     throw new Error(
-      `expected ${learnedCount} distinct cards across a full cycle, saw ${JSON.stringify(seenFronts)}`,
+      `expected ${cardCount} distinct cards across a full cycle, saw ${JSON.stringify(seenFronts)}`,
     );
   }
   for (let i = 1; i < seenFronts.length; i++) {
@@ -175,9 +275,8 @@ async function assertCyclesWithoutRepeat(cdp, log, shot, learnedCount) {
     }
   }
   await log(
-    `step 3: practice cycled through all ${distinct.size} learned cards more than once, in shuffled order, with no immediate repeat (${JSON.stringify(seenFronts)})`,
+    `${step}: practice cycled through all ${distinct.size} cards more than once, shuffled, no immediate repeat (${JSON.stringify(seenFronts)})`,
   );
-  await shot("03-cycled");
 }
 
 async function assertAgainSoonReturnsWithinSix(cdp, log) {
@@ -200,28 +299,27 @@ async function assertAgainSoonReturnsWithinSix(cdp, log) {
   await log(`step 4: "Again soon" on "${deferred}" brought it back within six turns`);
 }
 
-async function assertFilters(cdp, log, shot) {
-  const labels = await cdp.evalExpr(
-    `[...document.querySelectorAll("fieldset button")].map((b) => b.textContent.trim())`,
+async function assertChooseATopic(cdp, log, shot) {
+  await openPicker(cdp);
+  await cdp.evalExpr(
+    `[...document.querySelectorAll("main details button")].find((b) => b.textContent.trim() === "None")?.click()`,
   );
-  if (JSON.stringify(labels) !== JSON.stringify(["All", "Kana", "Kanji", "Vocab", "Grammar"])) {
-    throw new Error(`filter labels not All/Kana/Kanji/Vocab/Grammar: ${labels.join(",")}`);
-  }
-  const disabled = await cdp.evalExpr(
-    `[...document.querySelectorAll("fieldset button")].map((b) => b.disabled)`,
+  await waitFor(
+    () => cdp.evalExpr(`document.body.innerText.includes("Choose at least one topic")`),
+    { label: "choose-a-topic message shown with nothing selected" },
   );
-  if (!disabled[2] || !disabled[3]) {
-    throw new Error(
-      `Kanji and Vocab should be disabled with only kana learned: ${disabled.join(",")}`,
-    );
-  }
+  const hasCardButtons = await cdp.evalExpr(`
+    [...document.querySelectorAll("main button")]
+      .some((b) => /Show answer|Next/.test(b.textContent))
+  `);
+  if (hasCardButtons) throw new Error("Next/Show answer offered with no topic chosen");
   await log(
-    "step 5: filters show All/Kana/Kanji/Vocab/Grammar, Kanji and Vocab disabled with only kana learned",
+    'step 7: clearing every topic shows the "choose a topic" message with no card controls',
   );
-  await shot("04-filters");
+  await shot("09-none-state");
 }
 
-async function assertNarrowHeaderFits(cdp, log, shot) {
+async function assertNarrowPickerFits(cdp, log, shot) {
   await cdp.send("Emulation.setDeviceMetricsOverride", {
     width: 320,
     height: 760,
@@ -230,9 +328,10 @@ async function assertNarrowHeaderFits(cdp, log, shot) {
   });
   const href = await cdp.evalExpr("location.href");
   await cdp.navigate(href);
-  await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("in this selection")`), {
+  await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("chosen")`), {
     label: "practice page reloaded at 320px",
   });
+
   const headerOverflow = await cdp.evalExpr(`
     (() => {
       const header = document.querySelector("header nav");
@@ -244,11 +343,26 @@ async function assertNarrowHeaderFits(cdp, log, shot) {
     `document.querySelector('header a[aria-current="page"]')?.textContent.trim()`,
   );
   if (current !== "Practice") throw new Error(`expected Practice marked current, got ${current}`);
+
+  await closePicker(cdp);
+  await shot("07-picker-closed-320");
+  await openPicker(cdp);
+  const pickerOverflow = await cdp.evalExpr(`
+    (() => {
+      const el = document.querySelector("main details");
+      return el ? el.scrollWidth > el.clientWidth + 1 : null;
+    })()
+  `);
+  if (pickerOverflow) throw new Error("topic picker overflows horizontally at 320px");
+  await shot("08-picker-open-320");
   await log(
-    "step 6: at 320px the header fits on one line and Practice is marked as the current page",
+    "step 6: at 320px the header fits, Practice is current, and the picker opens without sideways scroll",
   );
-  await shot("05-320px");
   await cdp.send("Emulation.clearDeviceMetricsOverride", {});
+  await cdp.navigate(href);
+  await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("chosen")`), {
+    label: "practice page back at desktop width",
+  });
 }
 
 export async function run({ cdp, log, shot, baseUrl, dataDir }) {
@@ -256,14 +370,35 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
   await signInAndGoToPractice(cdp, baseUrl, PRACTICE_USER);
   await assertNoPracticeYet(cdp, log, shot);
 
-  const { db, learned } = learnThreeCards(dataDir, PRACTICE_USER.username);
+  const { db, topics } = learnedTopics(dataDir, PRACTICE_USER.username);
   const before = tableCounts(db);
 
-  await assertFilteredToLearnedCards(cdp, log, shot, learned.length);
-  await assertFilters(cdp, log, shot);
-  await assertCyclesWithoutRepeat(cdp, log, shot, learned.length);
+  await reloadPractice(cdp);
+  await closePicker(cdp);
+  await shot("02-picker-closed");
+  await assertPickerLists(cdp, log, topics);
+  await shot("03-picker-open");
+
+  await assertSelectionCount(cdp, 6, 3, "initial selection is all learned cards");
+  await closePicker(cdp);
+  await assertCyclesWithoutRepeat(cdp, log, 6, "step 3");
   await assertAgainSoonReturnsWithinSix(cdp, log);
-  await assertNarrowHeaderFits(cdp, log, shot);
+
+  await openPicker(cdp);
+  await setTopicChecked(cdp, topics[1].title, false);
+  await assertSelectionCount(cdp, 4, 2, "selection drops to two topics without reloading");
+  await closePicker(cdp);
+  await assertCyclesWithoutRepeat(cdp, log, 4, "step 5a");
+  await log(
+    `step 5: unchecking "${topics[1].title}" immediately left 4 cards from 2 topics, and its cards never appeared`,
+  );
+
+  await reloadPractice(cdp);
+  await assertSelectionCount(cdp, 4, 2, "the two-topic choice survives a reload");
+  await log("step 5b: the two-topic choice is carried in the address and survives a reload");
+
+  await assertNarrowPickerFits(cdp, log, shot);
+  await assertChooseATopic(cdp, log, shot);
 
   const after = tableCounts(db);
   if (JSON.stringify(after) !== JSON.stringify(before)) {
@@ -272,6 +407,6 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
     );
   }
   await log(
-    `step 7: user_cards and review_logs unchanged by practicing (${JSON.stringify(after)})`,
+    `step 8: user_cards and review_logs unchanged by practicing (${JSON.stringify(after)})`,
   );
 }
