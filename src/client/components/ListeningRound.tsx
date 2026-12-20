@@ -101,14 +101,14 @@ export function ListeningRound({
     setPickedIndex(null);
   }
 
-  const { available, play, playWithoutGesture } = useCardAudio(manifest, item);
+  const { available, play } = useCardAudio(manifest, item);
   const lastAutoPlayed = useRef<number | null>(null);
   useEffect(() => {
     if (available && lastAutoPlayed.current !== turnKey) {
-      playWithoutGesture();
+      play();
       lastAutoPlayed.current = turnKey;
     }
-  }, [turnKey, available, playWithoutGesture]);
+  }, [turnKey, available, play]);
 
   const pick = useCallback(
     (index: number) => {

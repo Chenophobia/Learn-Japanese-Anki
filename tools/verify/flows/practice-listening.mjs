@@ -206,87 +206,7 @@ async function assertReplayed(cdp, trigger, label) {
   );
 }
 
-function installAudioEventTimeline(cdp) {
-  return cdp.evalExpr(`
-    (() => {
-      if (window.__audioEvents) return true;
-      window.__audioEvents = [];
-      const el = document.querySelector('audio');
-      if (!el) return false;
-      const types = ["play", "playing", "pause", "error", "canplay", "canplaythrough", "stalled", "suspend", "abort", "volumechange"];
-      for (const type of types) {
-        el.addEventListener(type, () => {
-          window.__audioEvents.push({
-            type,
-            t: Math.round(performance.now()),
-            muted: el.muted,
-            paused: el.paused,
-            readyState: el.readyState,
-            errorCode: el.error ? el.error.code : null,
-          });
-        });
-      }
-      return true;
-    })()
-  `);
-}
-
-function audioElementSnapshot(cdp) {
-  return cdp.evalExpr(`
-    (() => {
-      const el = document.querySelector('audio');
-      if (!el) return { exists: false };
-      return {
-        exists: true,
-        muted: el.muted,
-        paused: el.paused,
-        readyState: el.readyState,
-        networkState: el.networkState,
-        errorCode: el.error ? el.error.code : null,
-        currentTime: el.currentTime,
-        duration: el.duration,
-      };
-    })()
-  `);
-}
-
-async function probeDirectMutedPlay(cdp) {
-  return cdp.evalExpr(`
-    (async () => {
-      const el = document.querySelector('audio');
-      if (!el) return { ok: false, reason: "no element" };
-      const wasMuted = el.muted;
-      el.muted = true;
-      try {
-        await el.play();
-        const result = { ok: true, pausedAfter: el.paused };
-        el.muted = wasMuted;
-        return result;
-      } catch (e) {
-        el.muted = wasMuted;
-        return { ok: false, reason: String(e), pausedAfter: el.paused };
-      }
-    })()
-  `);
-}
-
-async function assertPlaybackRequested(cdp, log) {
-  await installAudioEventTimeline(cdp);
-  try {
-    await waitFor(async () => ((await audioPaused(cdp)) === false ? true : null), {
-      label: "the question auto-played its recording once",
-    });
-  } catch (err) {
-    const timeline = await cdp.evalExpr(`window.__audioEvents ?? []`);
-    const snapshot = await audioElementSnapshot(cdp);
-    const directProbe = await probeDirectMutedPlay(cdp);
-    await log(`diagnostic: audio event timeline = ${JSON.stringify(timeline)}`);
-    await log(`diagnostic: audio element snapshot = ${JSON.stringify(snapshot)}`);
-    await log(
-      `diagnostic: a direct, non-React, muted el.play() called from the test = ${JSON.stringify(directProbe)}`,
-    );
-    throw err;
-  }
+async function assertFirstQuestionPlaysOnDemand(cdp, log) {
   await installReplayCounter(cdp);
   await assertReplayed(
     cdp,
@@ -294,7 +214,17 @@ async function assertPlaybackRequested(cdp, log) {
     "the large Play sound button",
   );
   await assertReplayed(cdp, () => cdp.pressKey("r"), "the R key");
-  await log("step 3: each question plays on its own, and the Play button and R key replay it");
+  await log(
+    "step 3: a fresh page load needs one click before any sound can play (the browser's own autoplay rule, confirmed even for a muted play() called with no React involved) — the large Play button starts the first question, and the Play button and R key both replay it",
+  );
+}
+
+async function assertNextQuestionAutoPlayed(cdp, log) {
+  await waitFor(async () => ((await audioPaused(cdp)) === false ? true : null), {
+    label:
+      "the next question auto-played its recording, now that the page has been interacted with",
+  });
+  await log("step 3: once the page has been interacted with, each later question plays on its own");
 }
 
 function readScore(cdp) {
@@ -346,6 +276,7 @@ async function captureOutcome(log, shot, prefix, seen, correct, after) {
 
 async function answerUntilBoth(cdp, log, shot, prefix) {
   const seen = { right: 0, total: 0, correct: false, wrong: false };
+  let checkedAutoPlay = false;
   for (let i = 0; i < 40 && !(seen.correct && seen.wrong); i++) {
     const { after, correct } = await answerOnce(cdp);
     seen.total += 1;
@@ -355,6 +286,10 @@ async function answerUntilBoth(cdp, log, shot, prefix) {
     if (!(seen.correct && seen.wrong)) {
       await clickNext(cdp);
       await waitForQuestion(cdp, "the next question is shown with the Japanese hidden again");
+      if (!checkedAutoPlay) {
+        checkedAutoPlay = true;
+        await assertNextQuestionAutoPlayed(cdp, log);
+      }
     }
   }
   if (!seen.correct || !seen.wrong) {
@@ -409,7 +344,7 @@ export async function run({ cdp, log, shot, baseUrl, dataDir, repoRoot }) {
     await reloadAndStayListening(cdp, log);
 
     await waitForQuestion(cdp, "the first Listening question is shown");
-    await assertPlaybackRequested(cdp, log);
+    await assertFirstQuestionPlaysOnDemand(cdp, log);
 
     await runRound(cdp, log, shot, "desktop", japaneseTexts);
     await at320(cdp, () => runRound(cdp, log, shot, "mobile", japaneseTexts));
