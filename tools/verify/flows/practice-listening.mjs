@@ -206,7 +206,67 @@ async function assertReplayed(cdp, trigger, label) {
   );
 }
 
+function installPageErrorCapture(cdp) {
+  const errors = [];
+  for (const method of ["Runtime.exceptionThrown", "Runtime.consoleAPICalled"]) {
+    if (!cdp.listeners.has(method)) cdp.listeners.set(method, new Set());
+  }
+  cdp.listeners.get("Runtime.exceptionThrown").add((params) => {
+    errors.push(
+      `exception: ${params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? JSON.stringify(params)}`,
+    );
+  });
+  cdp.listeners.get("Runtime.consoleAPICalled").add((params) => {
+    if (params.type !== "error" && params.type !== "warning") return;
+    const text = params.args
+      .map((arg) => arg.value ?? arg.description ?? JSON.stringify(arg))
+      .join(" ");
+    errors.push(`console.${params.type}: ${text}`);
+  });
+  return errors;
+}
+
+async function diagnoseAudioState(cdp, log) {
+  const manifestSeenByPage = await cdp.evalExpr(`
+    fetch('/audio/manifest.json')
+      .then((r) => r.json())
+      .then((m) => ({ ok: true, voice: m.voice, keyCount: Object.keys(m.recordings).length, keys: Object.keys(m.recordings) }))
+      .catch((e) => ({ ok: false, error: String(e) }))
+  `);
+  const audioElement = await cdp.evalExpr(`
+    (() => {
+      const el = document.querySelector('audio');
+      if (!el) return { exists: false };
+      return { exists: true, src: el.currentSrc, paused: el.paused, readyState: el.readyState, muted: el.muted };
+    })()
+  `);
+  const canary = await cdp.evalExpr(`
+    (() => {
+      try {
+        const probe = new Audio();
+        probe.setAttribute('data-verify-canary', 'true');
+        document.body.appendChild(probe);
+        const found = document.querySelector('[data-verify-canary]') !== null;
+        probe.remove();
+        return { created: true, foundAfterAppend: found };
+      } catch (e) {
+        return { created: false, error: String(e) };
+      }
+    })()
+  `);
+  const choices = await cdp.evalExpr(`
+    [...document.querySelectorAll("main button")]
+      .filter((b) => /^[1-4]/.test(b.innerText.trim()))
+      .map((b) => b.innerText.trim())
+  `);
+  await log(`diagnostic: manifest fetched by the page = ${JSON.stringify(manifestSeenByPage)}`);
+  await log(`diagnostic: audio element = ${JSON.stringify(audioElement)}`);
+  await log(`diagnostic: new Audio() canary = ${JSON.stringify(canary)}`);
+  await log(`diagnostic: shown choices = ${JSON.stringify(choices)}`);
+}
+
 async function assertPlaybackRequested(cdp, log) {
+  await diagnoseAudioState(cdp, log);
   await waitFor(async () => ((await audioPaused(cdp)) === false ? true : null), {
     label: "the question auto-played its recording once",
   });
@@ -310,6 +370,7 @@ async function at320(cdp, action) {
 }
 
 export async function run({ cdp, log, shot, baseUrl, dataDir, repoRoot }) {
+  const pageErrors = installPageErrorCapture(cdp);
   await ensureListeningUser(dataDir);
   const { db, learned } = seedListeningCards(dataDir);
   const japaneseTexts = learned.map((card) => card.text);
@@ -346,6 +407,11 @@ export async function run({ cdp, log, shot, baseUrl, dataDir, repoRoot }) {
     await log(
       `step 9: user_cards and review_logs were unchanged by Listening (${JSON.stringify(after)})`,
     );
+  } catch (err) {
+    if (pageErrors.length > 0) {
+      await log(`diagnostic: page console/exception activity = ${JSON.stringify(pageErrors)}`);
+    }
+    throw err;
   } finally {
     await writeFile(manifestPath, originalManifest);
     await rm(join(repoRoot, "build/client/audio", FIXTURE_FILE), { force: true });
