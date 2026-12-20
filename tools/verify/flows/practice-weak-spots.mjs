@@ -168,17 +168,14 @@ async function openPicker(cdp) {
   });
 }
 
-async function selectOnlyTopic(cdp, title) {
-  await cdp.evalExpr(
-    `[...document.querySelectorAll("main details button")].find((b) => b.textContent.trim() === "None")?.click()`,
-  );
+async function setTopicChecked(cdp, title, checked) {
   await cdp.evalExpr(`
     (() => {
       const label = [...document.querySelectorAll("main details label")]
         .find((l) => l.textContent.includes(${JSON.stringify(title)}));
       if (!label) throw new Error("no topic control for " + ${JSON.stringify(title)});
       const input = label.querySelector('input[type=checkbox]');
-      if (!input.checked) input.click();
+      if (input.checked !== ${checked}) input.click();
     })()
   `);
 }
@@ -210,8 +207,6 @@ async function assertExactlyTheMissedCard(cdp, log, shot) {
 }
 
 async function assertNoWeakSpotsInCleanTopic(cdp, log, shot, cleanTopicTitle) {
-  await openPicker(cdp);
-  await selectOnlyTopic(cdp, cleanTopicTitle);
   await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("No weak spots here")`), {
     label: 'the "No weak spots here" message is shown for a topic with no misses',
   });
@@ -241,8 +236,11 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
   await goToPractice(cdp, baseUrl);
   await setWeakSpotsChecked(cdp, true);
   await openPicker(cdp);
-  await selectOnlyTopic(cdp, unitTitle);
+  await setTopicChecked(cdp, cleanTopicTitle, false);
   await assertExactlyTheMissedCard(cdp, log, shot);
+
+  await setTopicChecked(cdp, unitTitle, false);
+  await setTopicChecked(cdp, cleanTopicTitle, true);
   await assertNoWeakSpotsInCleanTopic(cdp, log, shot, cleanTopicTitle);
 
   await log(
