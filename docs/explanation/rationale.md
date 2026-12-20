@@ -53,6 +53,12 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Weak spots is a second shaping of the same "cards in play" list the topic picker already produces**, not a separate fetch. `/api/practice` carries each learned card's miss count and last-missed date alongside its faces, so turning the switch on or off, or changing topics while it's on, is the same pure client-side recompute `selectedCardIds` already did for topics. The topic count in "N weak spots from M topics" is the chosen topic count, not the count of topics that actually contributed a weak card, matching the existing "N cards from M topics" wording.
 - **The weak-spot tie-break is most-recently-missed first.** Two cards with the same miss count sort by `lastMissedAt` descending, so a card missed again today outranks one not seen since last month even at an equal score.
 
+## Listening
+
+- **The English comes from the recorded text's brackets, parsed per kind.** A kanji example word splits on the em dash, so `日本 (にほん — Japan)` yields `Japan`. A grammar example keeps its whole parenthetical, so the bracketed sentence becomes the answer. The two seed shapes hold the English in different places.
+- **Eligibility and wrong choices count the whole learned set, not the chosen topics.** A kind qualifies when four distinct answers exist across every learned card of that kind. Distractors come from that same full set. A narrow topic choice still offers four plausible options.
+- **Listening sends no request and stores no score.** It reuses the read-only practice payload and the pure shuffled deck. The running score lives only in the component, so `user_cards` and `review_logs` never change.
+
 ## Look and feel
 
 - **The active nav indicator is its own bar.** A bottom border on a rounded box arcs up the corners, and iOS Safari antialiases those arcs into a visible bleed.

@@ -1,21 +1,11 @@
+import { shuffle } from "./shuffle.ts";
+
 export type PracticeDeckState = { currentId: number; queue: number[] };
 
 function headAndRest(items: readonly number[]): { head: number; rest: number[] } {
   const [head] = items;
   if (head === undefined) throw new Error("expected at least one card");
   return { head, rest: items.slice(1) };
-}
-
-function shuffle(items: readonly number[], rng: () => number): number[] {
-  const result = [...items];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const a = at(result, i);
-    const b = at(result, j);
-    result[i] = b;
-    result[j] = a;
-  }
-  return result;
 }
 
 function at(items: readonly number[], index: number): number {
