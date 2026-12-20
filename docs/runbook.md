@@ -49,7 +49,7 @@ The app answers on port 3001 and keeps its database in `./data`.
 
 ## Deploy
 
-CI runs on every push to `main`: the gates, a build and the browser drive. When they pass, it builds the `linux/arm64` image and pushes it to the registry as `latest` and as a `sha-` tag.
+CI checks every pull request into `main`: the gates, the documentation check and the browser drive, which builds the client itself, plus a build of the `linux/arm64` image. A push to `main` does not run those checks again. It builds the image and pushes it to the registry as `latest` and as a `sha-` tag. A weekly run does the same, for merges that started no run of their own.
 
 On the host, a launchd agent runs `deploy/update.sh` every five minutes. The script pulls the image and restarts the container only when the image changed. It writes each deploy and each failure to `deploy/update.log`.
 
