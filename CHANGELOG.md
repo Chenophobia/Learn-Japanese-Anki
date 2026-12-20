@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Practice has a topic picker instead of a Kana/Kanji/Vocab/Grammar filter: pick any combination of already-learned topics, from any chapter, and practise them mixed in one round. An old `?kind=` address still works. (LJA-14)
 - The documentation follows one fixed structure, checked by `npm run docs`.
 - The app runs on Node 24 (was 22), with ts-fsrs 6 on the same FSRS-6 scheduling model, so stored cards and their memory values are unchanged.
 
