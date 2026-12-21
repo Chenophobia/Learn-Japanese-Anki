@@ -1,6 +1,8 @@
 # Every control is easy to tap, and the top menu is evenly spaced
 
 Depends on: LJA-23
+Version: fix
+Preview: /practice
 
 ## Goal
 On a phone or an iPad every button, toggle and checkbox outside the Talk composer is comfortable to hit with a finger, the top menu looks evenly spaced, and the Practice controls fit a small phone neatly.
