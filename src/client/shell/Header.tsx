@@ -23,28 +23,30 @@ export function Header({ path }: { path: string }) {
         className="mx-auto flex w-full max-w-3xl items-center pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0px,env(safe-area-inset-right))] pb-2 pl-[max(0px,env(safe-area-inset-left))] sm:gap-2 sm:pt-[max(1rem,env(safe-area-inset-top))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pb-4 sm:pl-[max(1rem,env(safe-area-inset-left))]"
         aria-label="Primary"
       >
-        {LINKS.map((link) => {
-          const isActive = path === link.href;
-          return (
-            <a
-              key={link.href}
-              href={link.href}
-              onClick={(event) => navigateOnClick(event, link.href)}
-              aria-current={isActive ? "page" : undefined}
-              className={`hover:text-ink focus-visible:ring-accent relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-sm transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10 ${
-                isActive ? "text-ink font-semibold" : "text-ink-muted font-medium"
-              }`}
-            >
-              {link.label}
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="bg-accent pointer-events-none absolute inset-x-1.5 bottom-0.5 h-0.5 rounded-full"
-                />
-              )}
-            </a>
-          );
-        })}
+        <div className="flex min-w-0 flex-1 items-center justify-between sm:contents">
+          {LINKS.map((link) => {
+            const isActive = path === link.href;
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={(event) => navigateOnClick(event, link.href)}
+                aria-current={isActive ? "page" : undefined}
+                className={`hover:text-ink focus-visible:ring-accent relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-sm transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10 ${
+                  isActive ? "text-ink font-semibold" : "text-ink-muted font-medium"
+                }`}
+              >
+                {link.label}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="bg-accent pointer-events-none absolute inset-x-1.5 bottom-0.5 h-0.5 rounded-full"
+                  />
+                )}
+              </a>
+            );
+          })}
+        </div>
 
         <div className="ml-auto flex items-center sm:gap-1">
           <ThemeToggle />

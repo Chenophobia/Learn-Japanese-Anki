@@ -12,9 +12,9 @@ const KIND_SHORTCUTS: ReadonlyArray<{ kind: UnitKind; label: string }> = [
 ];
 
 const SHORTCUT_CLASS =
-  "focus-visible:ring-accent bg-surface text-ink-muted border-hairline hover:text-ink rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
+  "focus-visible:ring-accent bg-surface text-ink-muted border-hairline hover:text-ink inline-flex min-h-11 items-center justify-center rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
 
-const CHECK_LABEL_CLASS = "text-ink-muted flex items-center gap-2 text-sm";
+const CHECK_LABEL_CLASS = "text-ink-muted flex min-h-11 items-center gap-2 text-sm";
 const CHECK_INPUT_CLASS = "accent-accent rounded";
 
 function summaryLabel(chapters: PracticeChapter[], selected: readonly number[]): string {

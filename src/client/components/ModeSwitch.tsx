@@ -23,7 +23,7 @@ export function ModeSwitch<T extends string>({
             onClick={() => {
               if (!active) onChange(option.value);
             }}
-            className={`focus-visible:ring-accent rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+            className={`focus-visible:ring-accent inline-flex min-h-11 items-center justify-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
               active ? "bg-ink text-paper" : "text-ink-muted hover:text-ink"
             }`}
           >
