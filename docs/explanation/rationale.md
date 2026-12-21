@@ -77,6 +77,9 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Starting a talk and sending a reply are two endpoints, not one with a mode flag.** Starting carries no user line and does not count against the daily cap; replying does, and the two need different validation.
 - **A refusal or a reply cut off by `max_tokens` ends the stream as one `error` event with nothing committed.** The partial text already sent to the browser is dropped there too, so a cut-off reply never reaches the talk as if it were complete.
 - **The daily turn count lives in memory, per user, keyed to the UTC day boundary the streak and the new-card cap already use.** It is not persisted, so it does not survive a restart, matching a talk's own lack of persistence.
+- **The end-of-talk review is one buffered `messages.create()` call with `output_config.format` set to a JSON schema, not a streamed reply.** The ticket requires the answer checked against a fixed shape before anything reaches the browser; a stream can't do that. The JSON schema is `z.toJSONSchema()` of the same `zod/mini` schema the server parses the answer with, not a hand-duplicated shape or `zodOutputFormat()` (which needs full `zod`, not `zod/mini`).
+- **"Nothing to correct" is a fixed client message shown for an empty `corrections` array, never model-generated prose.** Trusting Claude to say "no mistakes" in its own words is exactly the kind of invented-correction risk the ticket warns about; an empty array is unambiguous and the copy for it lives in code, not in the model's answer.
+- **The review still writes nothing to the database.** It extends "a talk lives only in the browser" (above) rather than overriding it: ending a talk and reviewing it changes no row in `user_cards` or `review_logs`.
 
 ## Look and feel
 

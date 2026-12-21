@@ -1,13 +1,17 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod/mini";
 import { parseCardFaces } from "../shared/cards.ts";
 import {
   buildLearnerNote,
   buildPartnerInstructions,
+  buildReviewInstructions,
   type KnownWord,
+  type TalkReview,
   type TalkStreamEvent,
   type TalkTopic,
   type TalkTurn,
+  talkReviewSchema,
 } from "../shared/talk.ts";
 import type { Db } from "./db/connect.ts";
 import { cards, units, userCards } from "./db/schema.ts";
@@ -17,8 +21,13 @@ const KNOWN_WORD_KINDS = ["vocab", "grammar"];
 const DEFAULT_MODEL = "claude-haiku-5-5";
 const DEFAULT_DAILY_TURNS = 200;
 const MAX_REPLY_TOKENS = 1024;
+const MAX_REVIEW_TOKENS = 1024;
 const OPEN_TRIGGER =
   "(The talk is just starting. Greet the learner and begin, following your instructions.)";
+const REVIEW_OUTPUT_FORMAT = {
+  type: "json_schema",
+  schema: z.toJSONSchema(talkReviewSchema),
+} as const;
 
 function knownWordFromFaces(faces: ReturnType<typeof parseCardFaces>): KnownWord {
   switch (faces.unitKind) {
@@ -126,5 +135,37 @@ export async function* streamTalkReply(options: {
     yield { type: "done" };
   } catch {
     yield { type: "error" };
+  }
+}
+
+export type TalkReviewOutcome = { kind: "ok"; review: TalkReview } | { kind: "error" };
+
+export async function talkReview(options: {
+  topic: TalkTopic;
+  knownWords: readonly KnownWord[];
+  history: readonly TalkTurn[];
+}): Promise<TalkReviewOutcome> {
+  const client = new Anthropic();
+  const system = `${buildReviewInstructions(options.topic)} ${buildLearnerNote(options.knownWords)}`;
+
+  try {
+    const response = await client.messages.create({
+      model: talkModel(),
+      max_tokens: MAX_REVIEW_TOKENS,
+      system,
+      messages: toMessageParams(options.history, undefined),
+      output_config: { effort: "low", format: REVIEW_OUTPUT_FORMAT },
+    });
+    if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") {
+      return { kind: "error" };
+    }
+    const block = response.content.find((candidate) => candidate.type === "text");
+    if (!block) return { kind: "error" };
+    const raw: unknown = JSON.parse(block.text);
+    const parsed = talkReviewSchema.safeParse(raw);
+    if (!parsed.success) return { kind: "error" };
+    return { kind: "ok", review: parsed.data };
+  } catch {
+    return { kind: "error" };
   }
 }

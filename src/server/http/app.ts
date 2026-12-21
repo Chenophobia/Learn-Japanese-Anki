@@ -6,11 +6,13 @@ import { z } from "zod/mini";
 import type { MapData, PracticeData, StatsData, StudyData } from "../../shared/api.ts";
 import { parseCardFaces } from "../../shared/cards.ts";
 import {
-  TALK_MAX_LINE_LENGTH,
-  TALK_MAX_TURNS,
+  TALK_REVIEW_MIN_USER_LINES,
   type TalkConfigData,
   type TalkStreamEvent,
+  type TalkTopicId,
+  talkHistoryValid,
   talkReplyRequestSchema,
+  talkReviewRequestSchema,
   talkStartRequestSchema,
   talkTopicById,
 } from "../../shared/talk.ts";
@@ -37,6 +39,7 @@ import {
   recordTalkTurn,
   streamTalkReply,
   talkEnabled,
+  talkReview,
   talkTurnAllowed,
 } from "../talk.ts";
 import { utcDayStart } from "../utc-day.ts";
@@ -297,6 +300,21 @@ async function handleTalkStart(config: AppConfig, req: IncomingMessage, res: Ser
   );
 }
 
+function talkTurnBudget(
+  config: AppConfig,
+  res: ServerResponse,
+  user: { id: number },
+  topicId: TalkTopicId,
+) {
+  const now = new Date();
+  if (!talkTurnAllowed(user.id, now)) {
+    sendJson(res, 429, { error: "You've reached today's limit for Talk." });
+    return null;
+  }
+  recordTalkTurn(user.id, now);
+  return { topic: talkTopicById(topicId), words: knownWords(config.db, user.id) };
+}
+
 async function handleTalkReply(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   const user = await requireTalkUser(config, req, res);
   if (!user) return;
@@ -307,22 +325,42 @@ async function handleTalkReply(config: AppConfig, req: IncomingMessage, res: Ser
   }
   const { topic: topicId, history, message } = parsed.data;
   const lines = [...history.map((turn) => turn.text), message];
-  const tooLong = lines.some((text) => text.length > TALK_MAX_LINE_LENGTH);
-  if (lines.length > TALK_MAX_TURNS || tooLong) {
+  if (!talkHistoryValid(lines)) {
     sendJson(res, 400, { error: "That talk has gone past its limit." });
     return;
   }
-  const now = new Date();
-  if (!talkTurnAllowed(user.id, now)) {
-    sendJson(res, 429, { error: "You've reached today's limit for Talk." });
+  const budget = talkTurnBudget(config, res, user, topicId);
+  if (!budget) return;
+  await respondWithTalkStream(req, res, (signal) =>
+    streamTalkReply({ topic: budget.topic, knownWords: budget.words, history, message, signal }),
+  );
+}
+
+async function handleTalkReview(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  const user = await requireTalkUser(config, req, res);
+  if (!user) return;
+  const parsed = talkReviewRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
+  if (!parsed.success) {
+    sendJson(res, 400, { error: "Malformed request." });
     return;
   }
-  recordTalkTurn(user.id, now);
-  const topic = talkTopicById(topicId);
-  const words = knownWords(config.db, user.id);
-  await respondWithTalkStream(req, res, (signal) =>
-    streamTalkReply({ topic, knownWords: words, history, message, signal }),
-  );
+  const { topic: topicId, history } = parsed.data;
+  const userLines = history.filter((turn) => turn.role === "user").length;
+  if (
+    !talkHistoryValid(history.map((turn) => turn.text)) ||
+    userLines < TALK_REVIEW_MIN_USER_LINES
+  ) {
+    sendJson(res, 400, { error: "That talk can't be reviewed yet." });
+    return;
+  }
+  const budget = talkTurnBudget(config, res, user, topicId);
+  if (!budget) return;
+  const outcome = await talkReview({ topic: budget.topic, knownWords: budget.words, history });
+  if (outcome.kind === "error") {
+    sendJson(res, 502, { error: "Something went wrong preparing your review." });
+    return;
+  }
+  sendJson(res, 200, outcome.review);
 }
 
 async function handleLogout(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
@@ -372,6 +410,10 @@ async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerRe
   }
   if (url.pathname === "/api/talk/reply") {
     await handleTalkReply(config, req, res);
+    return;
+  }
+  if (url.pathname === "/api/talk/review") {
+    await handleTalkReview(config, req, res);
     return;
   }
   if (url.pathname === "/logout") {

@@ -50,6 +50,12 @@ export const talkReplyRequestSchema = z.object({
   message: z.string(),
 });
 
+export function talkHistoryValid(lines: readonly string[]): boolean {
+  return (
+    lines.length <= TALK_MAX_TURNS && lines.every((text) => text.length <= TALK_MAX_LINE_LENGTH)
+  );
+}
+
 export const talkStreamEventSchema = z.union([
   z.object({ type: z.literal("delta"), text: z.string() }),
   z.object({ type: z.literal("done") }),
@@ -59,6 +65,50 @@ export type TalkStreamEvent = z.infer<typeof talkStreamEventSchema>;
 
 export const talkConfigSchema = z.object({ enabled: z.boolean() });
 export type TalkConfigData = z.infer<typeof talkConfigSchema>;
+
+export const talkReviewRequestSchema = z.object({
+  topic: talkTopicIdSchema,
+  history: z.array(talkTurnSchema),
+});
+
+export const TALK_REVIEW_MIN_USER_LINES = 2;
+
+const TALK_MAX_CORRECTIONS = 3;
+const TALK_MAX_NEW_WORDS = 5;
+const TALK_MAX_ENCOURAGEMENT_LENGTH = 300;
+
+const talkCorrectionSchema = z.object({
+  written: z.string(),
+  corrected: z.string(),
+  why: z.string(),
+});
+
+const talkNewWordSchema = z.object({
+  text: z.string(),
+  reading: z.string(),
+  meaning: z.string(),
+});
+
+export const talkReviewSchema = z.object({
+  corrections: z.array(talkCorrectionSchema).check(z.maxLength(TALK_MAX_CORRECTIONS)),
+  newWords: z.array(talkNewWordSchema).check(z.maxLength(TALK_MAX_NEW_WORDS)),
+  encouragement: z.string().check(z.maxLength(TALK_MAX_ENCOURAGEMENT_LENGTH)),
+});
+export type TalkReview = z.infer<typeof talkReviewSchema>;
+
+export function buildReviewInstructions(topic: TalkTopic): string {
+  return [
+    "You are reviewing a Japanese conversation practice session for a learner studying for JLPT N4.",
+    `The topic was: ${topic.situation}.`,
+    "Look only at the learner's own lines for mistakes to correct.",
+    `List up to ${TALK_MAX_CORRECTIONS} corrections, each with exactly what the learner wrote, the corrected Japanese, and one English sentence saying why.`,
+    "If the learner made no mistakes, return an empty corrections list: never invent one.",
+    `List up to ${TALK_MAX_NEW_WORDS} words or grammar patterns you used that are not in the learner's known list below, each with its reading and English meaning.`,
+    "If you used none, return an empty list.",
+    "Write exactly one encouraging English sentence about the learner's effort.",
+    "Output only the fields asked for: no extra commentary, no markdown.",
+  ].join(" ");
+}
 
 export function buildPartnerInstructions(topic: TalkTopic): string {
   return [

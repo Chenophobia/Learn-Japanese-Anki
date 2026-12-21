@@ -1,6 +1,10 @@
 import { CdpSession, waitFor } from "../lib/cdp.mjs";
 import { findFreePort, openIsolatedTab, startServer, stopServer } from "../lib/harness.mjs";
-import { startStandInClaude } from "../lib/stand-in-claude.mjs";
+import {
+  REVIEW_WITH_CORRECTIONS,
+  REVIEW_WITH_NOTHING_TO_CORRECT,
+  startStandInClaude,
+} from "../lib/stand-in-claude.mjs";
 
 const STARTER = '[data-testid="talk-starter"]';
 const PARTNER_TURN = '[data-testid="talk-turn"][data-role="partner"]';
@@ -10,6 +14,11 @@ const STOP = '[data-testid="talk-stop"]';
 const NEW_TALK = '[data-testid="talk-new"]';
 const INPUT = '[data-testid="talk-input"]';
 const NOT_SET_UP = '[data-testid="talk-not-set-up"]';
+const END_REVIEW = '[data-testid="talk-end-review"]';
+const REVIEW = '[data-testid="talk-review"]';
+const REVIEW_CORRECTION = '[data-testid="talk-review-correction"]';
+const REVIEW_NO_CORRECTIONS = '[data-testid="talk-review-no-corrections"]';
+const REVIEW_ENCOURAGEMENT = '[data-testid="talk-review-encouragement"]';
 
 function setReactValue(selector, value) {
   return `(() => {
@@ -114,7 +123,7 @@ async function assertNotSetUp(cdp, log, shot, repoRoot, dataDir, user) {
 }
 
 async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
-  const standIn = await startStandInClaude();
+  const standIn = await startStandInClaude(REVIEW_WITH_CORRECTIONS);
   const port = await findFreePort();
   const server = await startServer(repoRoot, dataDir, port, {
     ANTHROPIC_API_KEY: "fake-verify-key",
@@ -171,6 +180,19 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
     }
     await log("step 4: Stop ends the in-flight reply where it is");
 
+    await cdp.evalExpr(click(END_REVIEW));
+    await waitForCount(cdp, REVIEW, 1, "the review appears");
+    await waitForCount(cdp, REVIEW_CORRECTION, 1, "the stand-in's correction appears");
+    const encouragement = await cdp.evalExpr(
+      `document.querySelector(${JSON.stringify(REVIEW_ENCOURAGEMENT)})?.textContent ?? ""`,
+    );
+    if (encouragement.length === 0) {
+      throw new Error("expected an encouraging sentence in the review");
+    }
+    await log("end-and-review step 2: ending a two-line talk shows the stand-in's corrections");
+    await shot("05-review-desktop");
+    await assertHeaderFitsNarrow(cdp, log, shot, "05-review");
+
     await cdp.evalExpr(click(NEW_TALK));
     await waitForCount(cdp, STARTER, 6, "New talk returns to the starters");
     await log("step 7: New talk clears the conversation and returns to the starters");
@@ -180,18 +202,64 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
   }
 }
 
-export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) {
-  await assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user);
+async function assertNothingToCorrect(cdp, log, shot, repoRoot, dataDir, user) {
+  const standIn = await startStandInClaude(REVIEW_WITH_NOTHING_TO_CORRECT);
+  const port = await findFreePort();
+  const server = await startServer(repoRoot, dataDir, port, {
+    ANTHROPIC_API_KEY: "fake-verify-key",
+    ANTHROPIC_BASE_URL: standIn.url,
+  });
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    await signIn(cdp, base, user);
+    await cdp.navigate(`${base}/talk`);
 
+    await waitForCount(cdp, STARTER, 6, "six starters shown");
+    await cdp.evalExpr(click('[data-testid="talk-starter"][data-topic="free"]'));
+    await waitForCount(cdp, PARTNER_TURN, 1, "partner speaks first");
+    await waitForStreamingDone(cdp, "the opening line finished streaming");
+
+    await cdp.evalExpr(setReactValue(INPUT, "こんにちは"));
+    await cdp.evalExpr(click(SEND));
+    await waitForCount(cdp, USER_TURN, 1, "the first user line appears");
+    await waitForStreamingDone(cdp, "the first reply finished streaming");
+
+    await cdp.evalExpr(setReactValue(INPUT, "げんきです"));
+    await cdp.evalExpr(click(SEND));
+    await waitForCount(cdp, USER_TURN, 2, "the second user line appears");
+    await waitForStreamingDone(cdp, "the second reply finished streaming");
+
+    await cdp.evalExpr(click(END_REVIEW));
+    await waitForCount(cdp, REVIEW_NO_CORRECTIONS, 1, "the nothing-to-correct message appears");
+    await log("end-and-review step 3: a talk with no mistakes says so plainly");
+    await shot("06-review-nothing-to-correct-desktop");
+    await assertHeaderFitsNarrow(cdp, log, shot, "06-review-nothing-to-correct");
+  } finally {
+    await stopServer(server);
+    await standIn.close();
+  }
+}
+
+async function onFreshTab(cdpPort, run) {
   const tab = await openIsolatedTab(cdpPort, CdpSession);
   const freshCdp = new CdpSession(tab.webSocketDebuggerUrl);
   await freshCdp.connect();
   await freshCdp.send("Page.enable");
   await freshCdp.send("Runtime.enable");
   try {
-    await assertNotSetUp(freshCdp, log, shot, repoRoot, dataDir, user);
+    await run(freshCdp);
   } finally {
     freshCdp.close();
     await tab.close();
   }
+}
+
+export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) {
+  await assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user);
+  await onFreshTab(cdpPort, (freshCdp) =>
+    assertNotSetUp(freshCdp, log, shot, repoRoot, dataDir, user),
+  );
+  await onFreshTab(cdpPort, (freshCdp) =>
+    assertNothingToCorrect(freshCdp, log, shot, repoRoot, dataDir, user),
+  );
 }
