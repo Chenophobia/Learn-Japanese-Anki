@@ -4,7 +4,7 @@ import { toRomaji } from "../../shared/romaji.ts";
 import { ReadingLine } from "./ReadingLine.tsx";
 
 const FACE =
-  "col-start-1 row-start-1 flex h-full flex-col items-center justify-center gap-6 " +
+  "col-start-1 row-start-1 flex min-h-0 flex-col items-center justify-center gap-6 " +
   "rounded-2xl border border-hairline bg-surface p-[clamp(0.5rem,2.5dvh,2.5rem)] text-center " +
   "[backface-visibility:hidden] [-webkit-backface-visibility:hidden]";
 
@@ -137,7 +137,7 @@ export function StudyCard({
   return (
     <div className="grid h-full grid-rows-1 [perspective:1200px]">
       <div
-        className={`grid h-full grid-rows-1 transition-transform duration-300 ease-out [transform-style:preserve-3d] ${
+        className={`grid min-h-0 grid-rows-1 transition-transform duration-300 ease-out [transform-style:preserve-3d] ${
           revealed ? "[transform:rotateY(180deg)]" : ""
         }`}
       >

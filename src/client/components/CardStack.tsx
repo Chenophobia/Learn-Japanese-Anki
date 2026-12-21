@@ -83,7 +83,7 @@ export function CardStack<Item extends CardStackItem>({
       {slides.map((slide) => (
         <div
           key={slide.cardId}
-          className="col-start-1 row-start-1 h-full transition-[transform,opacity] ease-out"
+          className="col-start-1 row-start-1 min-h-0 transition-[transform,opacity] ease-out"
           style={{
             transitionDuration: `${duration}ms`,
             transitionDelay: slide.phase === "enter" ? `${duration}ms` : "0ms",
