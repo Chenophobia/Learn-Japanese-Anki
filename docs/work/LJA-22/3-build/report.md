@@ -55,3 +55,36 @@
 
 ## Playbook
 Followed the **Feature** playbook from `poteto-mode`.
+
+## Addendum: merge conflict with main (Bug fix playbook)
+
+**Broken:** after this branch was built, LJA-20 (Talk's VOICEVOX speech) merged into `main`,
+touching the same files (`Talk.tsx`, `src/server/talk.ts`, `src/shared/talk.ts`, `app.ts`,
+`CHANGELOG.md`, `rationale.md`, the test and verify files), so `git merge main` on this branch
+produced 8 conflicted files. The orchestrator rejected the branch as unmergeable.
+
+**Root cause:** both tickets added a sibling endpoint/state machine to the same `Talk()`
+component and the same `talk.ts`/`app.ts` handlers, with no shared base commit between them to
+diff from — an ordinary two-feature collision, not a logic defect in either ticket.
+
+**Fix:** ran `git merge main`, resolved each conflict by keeping both features' code paths:
+- `CHANGELOG.md`/`rationale.md`: kept both tickets' lines/bullets.
+- `shared/talk.ts`/`app.ts`: kept both schemas/constants and both routes
+  (`/api/talk/review` and `/api/talk/speech`).
+- `Talk.tsx`: the two sides had each rewritten the render tail — LJA-20 replaced the plain
+  `TurnBubble` with `CommittedBubble`/`StreamingBubble`/sentence-level speech, LJA-22 wrapped the
+  footer in an `ended` ternary. Merged so `ended` still picks `ReviewPanel` vs. the speech-aware
+  footer, and `newTalk()` resets both features' state. Re-extracted `TalkLog` and
+  `ActiveTalkFooter` as components (mirroring the earlier `ReviewPanel` extraction) to bring
+  `Talk()`'s cognitive complexity back from 19 to under the gate's limit of 15.
+- `talk.test.ts`/`talk.mjs`/`stand-in-claude.{ts,mjs}`: kept both test suites and both verify
+  scenarios; folded the end-and-review steps into main's `assertTalkFlow` (it already drives
+  exactly two user lines) instead of keeping a second, duplicate `assertTalkFlow`; fixed
+  `assertNothingToCorrect`'s calls to the file's current `click(cdp, selector)` helper signature,
+  which had changed on `main` since this ticket wrote that function.
+
+**Verified:** `npx tsc --noEmit` clean; `npm test` 1120/1120 (voice and review suites both run);
+`npm run gates` green; `npm run docs` green. `node --check` on every edited `.mjs` file (no
+headless Chrome available in this sandbox).
+
+**Not verified:** the merged `talk.mjs` flow, same as above — not run through headless Chrome.
