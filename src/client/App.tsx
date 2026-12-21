@@ -4,6 +4,7 @@ import { CourseMap } from "./pages/Map.tsx";
 import { Practice } from "./pages/Practice.tsx";
 import { Stats } from "./pages/Stats.tsx";
 import { Study } from "./pages/Study.tsx";
+import { Talk } from "./pages/Talk.tsx";
 import { usePath } from "./shell/router.ts";
 import { Shell } from "./shell/Shell.tsx";
 
@@ -12,12 +13,14 @@ const TITLES: Record<string, string> = {
   "/study": "Study",
   "/practice": "Practice",
   "/stats": "Your progress",
+  "/talk": "Talk",
 };
 
 function pageFor(path: string) {
   if (path === "/study") return <Study />;
   if (path === "/practice") return <Practice />;
   if (path === "/stats") return <Stats />;
+  if (path === "/talk") return <Talk />;
   return <CourseMap />;
 }
 

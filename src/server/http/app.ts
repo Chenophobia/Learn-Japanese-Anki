@@ -5,6 +5,15 @@ import { Rating } from "ts-fsrs";
 import { z } from "zod/mini";
 import type { MapData, PracticeData, StatsData, StudyData } from "../../shared/api.ts";
 import { parseCardFaces } from "../../shared/cards.ts";
+import {
+  TALK_MAX_LINE_LENGTH,
+  TALK_MAX_TURNS,
+  type TalkConfigData,
+  type TalkStreamEvent,
+  talkReplyRequestSchema,
+  talkStartRequestSchema,
+  talkTopicById,
+} from "../../shared/talk.ts";
 import { routeForSession } from "../auth/guard.ts";
 import { originAllowed } from "../auth/origin.ts";
 import { verifyPassword } from "../auth/password.ts";
@@ -23,6 +32,13 @@ import { chapterProgress } from "../progress.ts";
 import { currentUnitId, nextDueTime, nextQueueItem, queueCounts, recordReview } from "../queue.ts";
 import { previewRatings } from "../scheduler.ts";
 import { userStats } from "../stats.ts";
+import {
+  knownWords,
+  recordTalkTurn,
+  streamTalkReply,
+  talkEnabled,
+  talkTurnAllowed,
+} from "../talk.ts";
 import { utcDayStart } from "../utc-day.ts";
 import {
   clearedSessionCookieHeader,
@@ -228,6 +244,87 @@ async function handleRate(config: AppConfig, req: IncomingMessage, res: ServerRe
   sendJson(res, 200, { ok: true });
 }
 
+async function handleTalkConfig(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  const user = await requireUser(config, req, res);
+  if (!user) return;
+  sendJson(res, 200, { enabled: talkEnabled() } satisfies TalkConfigData);
+}
+
+async function respondWithTalkStream(
+  req: IncomingMessage,
+  res: ServerResponse,
+  makeStream: (signal: AbortSignal) => AsyncGenerator<TalkStreamEvent>,
+) {
+  const controller = new AbortController();
+  req.on("close", () => controller.abort());
+  res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+  try {
+    for await (const event of makeStream(controller.signal)) {
+      res.write(`${JSON.stringify(event)}\n`);
+    }
+  } finally {
+    res.end();
+  }
+}
+
+async function requireTalkUser(
+  config: AppConfig,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<{ id: number; username: string } | null> {
+  if (rejectCrossOrigin(req, res)) return null;
+  const user = await requireUser(config, req, res);
+  if (!user) return null;
+  if (!talkEnabled()) {
+    sendJson(res, 503, { error: "Talk is not set up on this server." });
+    return null;
+  }
+  return user;
+}
+
+async function handleTalkStart(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  const user = await requireTalkUser(config, req, res);
+  if (!user) return;
+  const parsed = talkStartRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
+  if (!parsed.success) {
+    sendJson(res, 400, { error: "Malformed request." });
+    return;
+  }
+  const topic = talkTopicById(parsed.data.topic);
+  const words = knownWords(config.db, user.id);
+  await respondWithTalkStream(req, res, (signal) =>
+    streamTalkReply({ topic, knownWords: words, history: [], signal }),
+  );
+}
+
+async function handleTalkReply(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  const user = await requireTalkUser(config, req, res);
+  if (!user) return;
+  const parsed = talkReplyRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
+  if (!parsed.success) {
+    sendJson(res, 400, { error: "Malformed request." });
+    return;
+  }
+  const { topic: topicId, history, message } = parsed.data;
+  const lines = [...history.map((turn) => turn.text), message];
+  const tooLong = lines.some((text) => text.length > TALK_MAX_LINE_LENGTH);
+  if (lines.length > TALK_MAX_TURNS || tooLong) {
+    sendJson(res, 400, { error: "That talk has gone past its limit." });
+    return;
+  }
+  const now = new Date();
+  if (!talkTurnAllowed(user.id, now)) {
+    sendJson(res, 429, { error: "You've reached today's limit for Talk." });
+    return;
+  }
+  recordTalkTurn(user.id, now);
+  const topic = talkTopicById(topicId);
+  const words = knownWords(config.db, user.id);
+  await respondWithTalkStream(req, res, (signal) =>
+    streamTalkReply({ topic, knownWords: words, history, message, signal }),
+  );
+}
+
 async function handleLogout(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   if (rejectCrossOrigin(req, res)) return;
   const sessionId = parseCookies(req.headers.cookie).get(SESSION_COOKIE);
@@ -267,6 +364,14 @@ async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerRe
   }
   if (url.pathname === "/api/study/rate") {
     await handleRate(config, req, res);
+    return;
+  }
+  if (url.pathname === "/api/talk/start") {
+    await handleTalkStart(config, req, res);
+    return;
+  }
+  if (url.pathname === "/api/talk/reply") {
+    await handleTalkReply(config, req, res);
     return;
   }
   if (url.pathname === "/logout") {
@@ -315,6 +420,10 @@ async function handleGetApi(
   }
   if (url.pathname === "/api/practice") {
     await handlePractice(config, req, res);
+    return true;
+  }
+  if (url.pathname === "/api/talk/config") {
+    await handleTalkConfig(config, req, res);
     return true;
   }
   return false;

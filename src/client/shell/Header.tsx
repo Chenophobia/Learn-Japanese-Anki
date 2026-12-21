@@ -8,6 +8,7 @@ const LINKS: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/study", label: "Study" },
   { href: "/practice", label: "Practice" },
   { href: "/stats", label: "Stats" },
+  { href: "/talk", label: "Talk" },
 ];
 
 async function signOut() {
@@ -30,7 +31,7 @@ export function Header({ path }: { path: string }) {
               href={link.href}
               onClick={(event) => navigateOnClick(event, link.href)}
               aria-current={isActive ? "page" : undefined}
-              className={`hover:text-ink focus-visible:ring-accent relative rounded-md px-1.5 py-2 text-sm min-[360px]:px-2.5 transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10 ${
+              className={`hover:text-ink focus-visible:ring-accent relative rounded-md px-1 py-2 text-sm min-[360px]:px-2.5 transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10 ${
                 isActive ? "text-ink font-semibold" : "text-ink-muted font-medium"
               }`}
             >
