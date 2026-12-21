@@ -49,3 +49,15 @@ Replaced it with `waitForStreamingDone`, which waits for the Stop button to disa
 (the actual `isStreaming` signal), at all three sites. `npm run gates` still green, 1090 tests
 pass; headless Chrome still can't run here, so this fix itself is unexecuted until the next
 orchestrator pass. Playbook: Bug fix.
+
+## Bug fix 2 (orchestrator rejection)
+Second real run got through the whole talk conversation (starters, streaming, Stop, New talk) and
+then failed in `assertNotSetUp`'s `signIn`: `TypeError: Illegal invocation` inside the
+`setReactValue` IIFE, which is what `setter.call(el, ...)` throws when `el` is `null`. Root cause:
+`signIn` navigated to a freshly spawned server on a brand-new port (a different origin from the
+shared app server every other flow reuses) and immediately queried `input[name="username"]`
+without waiting for it to exist — a race against React mounting the Login page on that first,
+cross-origin navigation, which the existing shared-origin flows (e.g. `auth.mjs`, copied from)
+never hit because they never navigate to a fresh origin mid-flow. Fix: added a `waitFor` on
+`!!document.querySelector('input[name="username"]')` right after navigating, before touching the
+form. `npm run gates` still green, 1090 tests pass; unexecuted here for the same sandbox reason.

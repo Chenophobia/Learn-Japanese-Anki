@@ -40,6 +40,9 @@ async function waitForStreamingDone(cdp, label) {
 
 async function signIn(cdp, base, user) {
   await cdp.navigate(`${base}/login`);
+  await waitFor(() => cdp.evalExpr(`!!document.querySelector('input[name="username"]')`), {
+    label: "login form rendered",
+  });
   await cdp.evalExpr(setReactValue('input[name="username"]', user.username));
   await cdp.evalExpr(setReactValue('input[name="password"]', user.password));
   await cdp.evalExpr(`document.querySelector("form").requestSubmit()`);
