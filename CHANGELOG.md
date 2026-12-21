@@ -4,8 +4,8 @@
 
 ### Changed
 
+- A Talk tab conversation can be ended for a short English review once you've sent at least two lines: up to three corrections, each showing what you wrote, the corrected Japanese and why; up to five new words the partner used that you haven't learned yet; and one encouraging line. With nothing to correct, the review says so. New talk clears the review along with the conversation. (LJA-22)
 - Talk speaks each partner reply sentence by sentence, in the VOICEVOX voice of the card recordings, as the reply streams in. A sound on/off button, a speaker button on every partner line, and a voice credit appear only when the server has a VOICEVOX engine configured. Without one, Talk works as it did before. (LJA-20)
-
 - A Talk tab after Stats offers a typed conversation with an N4-level partner: pick one of six starters, and the reply streams in as it's written. Stop ends a reply early, New talk starts over, and the partner sticks to simple です/ます Japanese using words and grammar you've already learned. (LJA-19)
 
 - Practice's mode switch gains Sentences (`?mode=sentences`, kept in the address like Listening's `?mode=listen`): see the English of a sentence from your chosen topics, rebuild it from word tiles mixed with up to two tiles from your other sentences in play, tap a tile or use the keyboard, then Check reveals the right order along with the sentence's romaji, its source card and a play button when it has a recording. A running score is kept and a wrong answer comes back 4-6 sentences later. (LJA-18)

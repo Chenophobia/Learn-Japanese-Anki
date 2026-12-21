@@ -71,6 +71,42 @@ function writeError(res: ServerResponse) {
   res.end();
 }
 
+function writeMessageJson(
+  res: ServerResponse,
+  chunks: readonly string[],
+  stopReason: "end_turn" | "refusal" | "max_tokens",
+) {
+  res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+  res.end(
+    JSON.stringify({
+      id: "msg_stand_in",
+      type: "message",
+      role: "assistant",
+      model: "stand-in",
+      content: [{ type: "text", text: chunks.join("") }],
+      stop_reason: stopReason,
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: chunks.length },
+    }),
+  );
+}
+
+function writeErrorJson(res: ServerResponse) {
+  res.writeHead(529, { "content-type": "application/json; charset=utf-8" });
+  res.end(
+    JSON.stringify({
+      type: "error",
+      error: { type: "overloaded_error", message: "stand-in: overloaded" },
+    }),
+  );
+}
+
+function requestWantsStream(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null) return false;
+  if (!("stream" in raw)) return false;
+  return raw.stream === true;
+}
+
 export async function startStandInClaude(): Promise<{
   url: string;
   requests: unknown[];
@@ -86,12 +122,22 @@ export async function startStandInClaude(): Promise<{
     req.on("end", () => {
       const raw: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       requests.push(raw);
-      res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
-      if (behavior.kind === "error") {
-        writeError(res);
+
+      if (requestWantsStream(raw)) {
+        res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
+        if (behavior.kind === "error") {
+          writeError(res);
+          return;
+        }
+        void writeReply(res, behavior.chunks, behavior.stopReason ?? "end_turn");
         return;
       }
-      void writeReply(res, behavior.chunks, behavior.stopReason ?? "end_turn");
+
+      if (behavior.kind === "error") {
+        writeErrorJson(res);
+        return;
+      }
+      writeMessageJson(res, behavior.chunks, behavior.stopReason ?? "end_turn");
     });
   });
 

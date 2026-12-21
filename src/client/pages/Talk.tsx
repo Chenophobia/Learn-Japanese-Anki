@@ -5,10 +5,13 @@ import {
   splitCompleteText,
   TALK_MAX_LINE_LENGTH,
   TALK_MAX_TURNS,
+  TALK_REVIEW_MIN_USER_LINES,
   TALK_TOPICS,
+  type TalkReview,
   type TalkTopicId,
   type TalkTurn,
   talkConfigSchema,
+  talkReviewSchema,
   talkStreamEventSchema,
 } from "../../shared/talk.ts";
 import { createSpeechQueue, type SpeechQueue } from "../audio/talkSpeech.ts";
@@ -86,6 +89,45 @@ async function postTalk(req: TalkRequest, signal: AbortSignal): Promise<StreamSt
   if (res.status === 429) return { kind: "capped" };
   if (!res.ok || res.body === null) return { kind: "failed" };
   return { kind: "stream", body: res.body };
+}
+
+type ReviewStart =
+  | { kind: "ok"; review: TalkReview }
+  | { kind: "redirect" }
+  | { kind: "capped" }
+  | { kind: "failed" };
+
+async function postTalkReview(topic: TalkTopicId, history: TalkTurn[]): Promise<ReviewStart> {
+  try {
+    const res = await fetch("/api/talk/review", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ topic, history }),
+    });
+    if (res.status === 401) return { kind: "redirect" };
+    if (res.status === 429) return { kind: "capped" };
+    if (!res.ok) return { kind: "failed" };
+    const raw: unknown = await res.json();
+    return { kind: "ok", review: talkReviewSchema.parse(raw) };
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
+function applyReviewOutcome(
+  outcome: ReviewStart,
+  setters: {
+    setReview: (review: TalkReview) => void;
+    setReviewError: (message: string) => void;
+  },
+) {
+  if (outcome.kind === "redirect") {
+    window.location.href = "/login";
+    return;
+  }
+  if (outcome.kind === "capped") setters.setReviewError(CAP_MESSAGE);
+  else if (outcome.kind === "failed") setters.setReviewError(ERROR_MESSAGE);
+  else setters.setReview(outcome.review);
 }
 
 function bubbleClass(role: TalkTurn["role"]): string {
@@ -192,6 +234,243 @@ function Starters({ onStart }: { onStart: (id: TalkTopicId) => void }) {
   );
 }
 
+function TalkLog({
+  turns,
+  isStreaming,
+  speaking,
+  speechOn,
+  displaySentences,
+  partialRest,
+  streamingSpeakingIndex,
+  onReplay,
+}: {
+  turns: readonly ChatTurn[];
+  isStreaming: boolean;
+  speaking: { turnId: number; index: number } | null;
+  speechOn: boolean;
+  displaySentences: readonly string[];
+  partialRest: string;
+  streamingSpeakingIndex: number | null;
+  onReplay: (turn: ChatTurn) => void;
+}) {
+  return (
+    <div
+      data-testid="talk-log"
+      aria-live="polite"
+      className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto"
+    >
+      {turns.map((turn) =>
+        turn.role === "user" ? (
+          <div key={turn.id} className="flex max-w-[85%] self-end">
+            <CommittedBubble speaker="user" text={turn.text} speakingIndex={null} />
+          </div>
+        ) : (
+          <div key={turn.id} className="flex max-w-[85%] items-start gap-1 self-start">
+            <CommittedBubble
+              speaker="partner"
+              text={turn.text}
+              speakingIndex={speaking?.turnId === turn.id ? speaking.index : null}
+            />
+            {speechOn && <PlaySoundButton size="sm" onPlay={() => onReplay(turn)} />}
+          </div>
+        ),
+      )}
+      {isStreaming && (
+        <div key="streaming" className="flex max-w-[85%] self-start">
+          <StreamingBubble
+            sentences={displaySentences}
+            rest={partialRest}
+            speakingIndex={streamingSpeakingIndex}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ActiveTalkFooter({
+  voiceUnavailable,
+  error,
+  pending,
+  onRetry,
+  input,
+  onInputChange,
+  onSubmit,
+  isStreaming,
+  onStop,
+  atLimit,
+  speechEnabled,
+  voice,
+}: {
+  voiceUnavailable: boolean;
+  error: string | null;
+  pending: boolean;
+  onRetry: () => void;
+  input: string;
+  onInputChange: (value: string) => void;
+  onSubmit: () => void;
+  isStreaming: boolean;
+  onStop: () => void;
+  atLimit: boolean;
+  speechEnabled: boolean;
+  voice: string | null;
+}) {
+  return (
+    <>
+      {voiceUnavailable && (
+        <p data-testid="talk-voice-unavailable" className="text-ink-muted text-xs">
+          The voice is unavailable right now.
+        </p>
+      )}
+
+      {error !== null && (
+        <div className="flex items-center justify-between gap-3">
+          <p
+            data-testid="talk-error"
+            role="alert"
+            className="text-sm text-red-600 dark:text-red-400"
+          >
+            {error}
+          </p>
+          {pending && (
+            <button
+              type="button"
+              data-testid="talk-retry"
+              onClick={onRetry}
+              className="text-accent focus-visible:ring-accent shrink-0 rounded-sm text-sm font-medium underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+        className="flex items-center gap-2"
+      >
+        <input
+          data-testid="talk-input"
+          type="text"
+          value={input}
+          onChange={(event) => onInputChange(event.target.value)}
+          disabled={isStreaming}
+          maxLength={TALK_MAX_LINE_LENGTH}
+          placeholder="Type in Japanese…"
+          aria-label="Your message"
+          className="border-hairline bg-surface text-ink focus-visible:ring-accent flex-1 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+        />
+        {isStreaming ? (
+          <button
+            type="button"
+            data-testid="talk-stop"
+            onClick={onStop}
+            className="border-hairline text-ink focus-visible:ring-accent shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
+          >
+            Stop
+          </button>
+        ) : (
+          <button
+            type="submit"
+            data-testid="talk-send"
+            disabled={atLimit || input.trim().length === 0}
+            className="bg-ink text-paper focus-visible:ring-accent shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+          >
+            Send
+          </button>
+        )}
+      </form>
+
+      {speechEnabled && <VoiceCredit voice={voice ?? ""} />}
+    </>
+  );
+}
+
+function ReviewPanel({
+  pending,
+  error,
+  review,
+  onRetry,
+}: {
+  pending: boolean;
+  error: string | null;
+  review: TalkReview | null;
+  onRetry: () => void;
+}) {
+  return (
+    <div data-testid="talk-review" className="border-hairline flex flex-col gap-3 border-t pt-3">
+      {pending && <p className="text-ink-muted text-sm">Reviewing…</p>}
+
+      {error !== null && (
+        <div className="flex items-center justify-between gap-3">
+          <p
+            data-testid="talk-review-error"
+            role="alert"
+            className="text-sm text-red-600 dark:text-red-400"
+          >
+            {error}
+          </p>
+          <button
+            type="button"
+            data-testid="talk-review-retry"
+            onClick={onRetry}
+            className="text-accent focus-visible:ring-accent shrink-0 rounded-sm text-sm font-medium underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {review !== null && (
+        <>
+          <div>
+            <h2 className="text-ink text-sm font-semibold">Corrections</h2>
+            {review.corrections.length === 0 ? (
+              <p data-testid="talk-review-no-corrections" className="text-ink-muted text-sm">
+                Nothing to correct — nice work!
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {review.corrections.map((correction) => (
+                  <li
+                    key={`${correction.written}-${correction.corrected}`}
+                    data-testid="talk-review-correction"
+                    className="text-sm"
+                  >
+                    <span className="text-ink-muted line-through">{correction.written}</span>{" "}
+                    <span className="text-ink">{correction.corrected}</span>
+                    <p className="text-ink-muted text-xs">{correction.why}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {review.newWords.length > 0 && (
+            <div>
+              <h2 className="text-ink text-sm font-semibold">New words</h2>
+              <ul className="flex flex-col gap-1">
+                {review.newWords.map((word) => (
+                  <li key={word.text} data-testid="talk-review-word" className="text-sm">
+                    {word.text} ({word.reading}) — {word.meaning}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p data-testid="talk-review-encouragement" className="text-ink text-sm">
+            {review.encouragement}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Talk() {
   const config = useAuthedJson("/api/talk/config", talkConfigSchema);
   const [soundOn, toggleSound] = useAutoPlaySound();
@@ -205,6 +484,10 @@ export function Talk() {
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<TalkRequest | null>(null);
+  const [ended, setEnded] = useState(false);
+  const [review, setReview] = useState<TalkReview | null>(null);
+  const [reviewPending, setReviewPending] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const accumRef = useRef("");
   const idRef = useRef(0);
@@ -359,6 +642,22 @@ export function Talk() {
     void runStream({ kind: "reply", topic, history, message: line });
   }
 
+  async function requestReview() {
+    if (topic === null) return;
+    setReviewError(null);
+    setReviewPending(true);
+    const history = turns.map((turn) => ({ role: turn.role, text: turn.text }));
+    const outcome = await postTalkReview(topic, history);
+    setReviewPending(false);
+    applyReviewOutcome(outcome, { setReview, setReviewError });
+  }
+
+  function endAndReview() {
+    if (topic === null || isStreaming || ended) return;
+    setEnded(true);
+    void requestReview();
+  }
+
   function stop() {
     queue.stopAll();
     const text = accumRef.current;
@@ -383,6 +682,10 @@ export function Talk() {
     setInput("");
     setError(null);
     setPending(null);
+    setEnded(false);
+    setReview(null);
+    setReviewPending(false);
+    setReviewError(null);
     setVoiceUnavailable(false);
     resetStreamDisplay();
   }
@@ -407,6 +710,7 @@ export function Talk() {
   if (topic === null) return <Starters onStart={startTopic} />;
 
   const atLimit = turns.length >= TALK_MAX_TURNS;
+  const userTurnCount = turns.filter((turn) => turn.role === "user").length;
   const speechOn = config.speechEnabled && soundOn;
   const streamingSpeakingIndex =
     speaking?.turnId === streamingPartnerIdRef.current ? speaking.index : null;
@@ -416,6 +720,17 @@ export function Talk() {
       <div className="flex items-center justify-between">
         <h1 className="text-ink text-2xl font-semibold">Talk</h1>
         <div className="flex items-center gap-2">
+          {!ended && (
+            <button
+              type="button"
+              data-testid="talk-end-review"
+              onClick={endAndReview}
+              disabled={isStreaming || userTurnCount < TALK_REVIEW_MIN_USER_LINES}
+              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 dark:hover:bg-white/10"
+            >
+              End and review
+            </button>
+          )}
           {config.speechEnabled && <AutoPlayToggle on={soundOn} onToggle={toggleSound} />}
           <button
             type="button"
@@ -428,106 +743,40 @@ export function Talk() {
         </div>
       </div>
 
-      <div
-        data-testid="talk-log"
-        aria-live="polite"
-        className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto"
-      >
-        {turns.map((turn) =>
-          turn.role === "user" ? (
-            <div key={turn.id} className="flex max-w-[85%] self-end">
-              <CommittedBubble speaker="user" text={turn.text} speakingIndex={null} />
-            </div>
-          ) : (
-            <div key={turn.id} className="flex max-w-[85%] items-start gap-1 self-start">
-              <CommittedBubble
-                speaker="partner"
-                text={turn.text}
-                speakingIndex={speaking?.turnId === turn.id ? speaking.index : null}
-              />
-              {speechOn && <PlaySoundButton size="sm" onPlay={() => replayTurn(turn)} />}
-            </div>
-          ),
-        )}
-        {isStreaming && (
-          <div key="streaming" className="flex max-w-[85%] self-start">
-            <StreamingBubble
-              sentences={displaySentences}
-              rest={partialRest}
-              speakingIndex={streamingSpeakingIndex}
-            />
-          </div>
-        )}
-      </div>
+      <TalkLog
+        turns={turns}
+        isStreaming={isStreaming}
+        speaking={speaking}
+        speechOn={speechOn}
+        displaySentences={displaySentences}
+        partialRest={partialRest}
+        streamingSpeakingIndex={streamingSpeakingIndex}
+        onReplay={replayTurn}
+      />
 
-      {voiceUnavailable && (
-        <p data-testid="talk-voice-unavailable" className="text-ink-muted text-xs">
-          The voice is unavailable right now.
-        </p>
-      )}
-
-      {error !== null && (
-        <div className="flex items-center justify-between gap-3">
-          <p
-            data-testid="talk-error"
-            role="alert"
-            className="text-sm text-red-600 dark:text-red-400"
-          >
-            {error}
-          </p>
-          {pending !== null && (
-            <button
-              type="button"
-              data-testid="talk-retry"
-              onClick={() => void runStream(pending)}
-              className="text-accent focus-visible:ring-accent shrink-0 rounded-sm text-sm font-medium underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
-            >
-              Retry
-            </button>
-          )}
-        </div>
-      )}
-
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
-        }}
-        className="flex items-center gap-2"
-      >
-        <input
-          data-testid="talk-input"
-          type="text"
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          disabled={isStreaming}
-          maxLength={TALK_MAX_LINE_LENGTH}
-          placeholder="Type in Japanese…"
-          aria-label="Your message"
-          className="border-hairline bg-surface text-ink focus-visible:ring-accent flex-1 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+      {ended ? (
+        <ReviewPanel
+          pending={reviewPending}
+          error={reviewError}
+          review={review}
+          onRetry={() => void requestReview()}
         />
-        {isStreaming ? (
-          <button
-            type="button"
-            data-testid="talk-stop"
-            onClick={stop}
-            className="border-hairline text-ink focus-visible:ring-accent shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
-          >
-            Stop
-          </button>
-        ) : (
-          <button
-            type="submit"
-            data-testid="talk-send"
-            disabled={atLimit || input.trim().length === 0}
-            className="bg-ink text-paper focus-visible:ring-accent shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
-          >
-            Send
-          </button>
-        )}
-      </form>
-
-      {config.speechEnabled && <VoiceCredit voice={config.voice ?? ""} />}
+      ) : (
+        <ActiveTalkFooter
+          voiceUnavailable={voiceUnavailable}
+          error={error}
+          pending={pending !== null}
+          onRetry={() => pending !== null && void runStream(pending)}
+          input={input}
+          onInputChange={setInput}
+          onSubmit={send}
+          isStreaming={isStreaming}
+          onStop={stop}
+          atLimit={atLimit}
+          speechEnabled={config.speechEnabled}
+          voice={config.voice}
+        />
+      )}
     </div>
   );
 }

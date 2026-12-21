@@ -380,6 +380,140 @@ describe("POST /api/talk/start and /api/talk/reply", () => {
   });
 });
 
+const TWO_LINE_HISTORY = [
+  { role: "partner" as const, text: "こんにちは。" },
+  { role: "user" as const, text: "こんにちは、元気です。" },
+  { role: "partner" as const, text: "それはよかったです。" },
+  { role: "user" as const, text: "ありがとう。" },
+];
+
+function reviewBody(
+  corrections: unknown[] = [],
+  newWords: unknown[] = [],
+  encouragement = "Nice work!",
+) {
+  return { corrections, newWords, encouragement };
+}
+
+describe("POST /api/talk/review", () => {
+  it("401s when signed out", async () => {
+    const res = await fetch(`${base}/api/talk/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base },
+      body: JSON.stringify({ topic: "free", history: TWO_LINE_HISTORY }),
+    });
+    assert.strictEqual(res.status, 401);
+    assert.strictEqual(standIn.requests.length, 0);
+  });
+
+  it("refuses a cross-origin request", async () => {
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://evil.example", cookie },
+      body: JSON.stringify({ topic: "free", history: TWO_LINE_HISTORY }),
+    });
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(standIn.requests.length, 0);
+  });
+
+  it("400s with fewer than two lines from the user, and calls Claude never", async () => {
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({
+        topic: "free",
+        history: [{ role: "user", text: "こんにちは。" }],
+      }),
+    });
+    assert.strictEqual(res.status, 400);
+    assert.strictEqual(standIn.requests.length, 0);
+  });
+
+  it("answers with the review Claude sent, with no-store caching", async () => {
+    standIn.setBehavior({
+      kind: "reply",
+      chunks: [JSON.stringify(reviewBody([{ written: "a", corrected: "b", why: "c" }]))],
+    });
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "restaurant", history: TWO_LINE_HISTORY }),
+    });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("cache-control"), "no-store");
+    assert.deepStrictEqual(
+      await res.json(),
+      reviewBody([{ written: "a", corrected: "b", why: "c" }]),
+    );
+    const request = lastRequest();
+    assert.match(request.system, /restaurant/);
+  });
+
+  it("502s when the answer does not fit the fixed shape", async () => {
+    standIn.setBehavior({
+      kind: "reply",
+      chunks: [JSON.stringify({ corrections: "not an array" })],
+    });
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: TWO_LINE_HISTORY }),
+    });
+    assert.strictEqual(res.status, 502);
+  });
+
+  it("502s when Claude itself errors", async () => {
+    standIn.setBehavior({ kind: "error" });
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: TWO_LINE_HISTORY }),
+    });
+    assert.strictEqual(res.status, 502);
+  });
+
+  it("502s on a refusal", async () => {
+    standIn.setBehavior({
+      kind: "reply",
+      chunks: [JSON.stringify(reviewBody())],
+      stopReason: "refusal",
+    });
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: TWO_LINE_HISTORY }),
+    });
+    assert.strictEqual(res.status, 502);
+  });
+
+  it("counts as one line toward the daily cap", async () => {
+    process.env.TALK_DAILY_TURNS = "1";
+    standIn.setBehavior({ kind: "reply", chunks: [JSON.stringify(reviewBody())] });
+    const { cookie } = await signedInUser();
+
+    const review = await fetch(`${base}/api/talk/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: TWO_LINE_HISTORY }),
+    });
+    assert.strictEqual(review.status, 200);
+
+    const reply = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: [], message: "hi" }),
+    });
+    assert.strictEqual(reply.status, 429);
+    assert.strictEqual(standIn.requests.length, 1);
+  });
+});
+
 describe("POST /api/talk/speech", () => {
   it("401s when signed out", async () => {
     enableVoicevox();
