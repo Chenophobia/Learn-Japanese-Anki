@@ -37,6 +37,8 @@ An error report holds the error, its stack, the request method and the path. It 
 | `CLAUDE_MODEL` | `claude-haiku-5-5` | Model the Talk partner uses. |
 | `TALK_DAILY_TURNS` | `200` | Lines a user may send in Talk per UTC day, counted in memory. |
 | `ANTHROPIC_BASE_URL` | unset | Read by the SDK itself. Tests and the `talk.mjs` browser flow set it to point at a stand-in Claude server instead of the real API. |
+| `VOICEVOX_URL` | unset | Turns on speech in `/talk`. Read directly by the server, with no fallback address: unset, `/talk` shows no sound controls and makes no speech request. `npm run audio` below falls back to `http://127.0.0.1:50021` when this is unset. |
+| `VOICEVOX_SPEAKER` | `2` | Speaker id Talk's speech uses: the same variable and default `npm run audio` reads below. |
 
 ## Operator scripts
 
