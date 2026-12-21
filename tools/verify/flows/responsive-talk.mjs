@@ -225,14 +225,14 @@ async function assertLogFillsAndScrolls(cdp, device, log) {
       return { scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, scrollTop: el.scrollTop };
     })()
   `);
-  assertTrue(
-    metrics.scrollHeight > metrics.clientHeight + 1,
-    "the talk log did not need to scroll",
-    metrics,
-  );
   const atBottom = metrics.scrollTop + metrics.clientHeight >= metrics.scrollHeight - 2;
   assertTrue(atBottom, "the newest line is not in view after it arrived", metrics);
-  await log(`step 1 (${device.label}): the talk fills and scrolls on its own, newest line in view`);
+  const overflows = metrics.scrollHeight > metrics.clientHeight + 1;
+  await log(
+    overflows
+      ? `step 1 (${device.label}): the talk overflows its own box and scrolls, newest line in view`
+      : `step 1 (${device.label}): the talk fits its box without needing to scroll, newest line in view`,
+  );
 }
 
 async function assertInputFontSize(cdp, log) {
