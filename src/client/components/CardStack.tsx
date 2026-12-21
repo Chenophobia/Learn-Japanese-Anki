@@ -79,7 +79,7 @@ export function CardStack<Item extends CardStackItem>({
   const duration = motionDuration(200, prefersReducedMotion());
 
   return (
-    <div className="grid h-full grid-rows-1">
+    <div className="grid min-h-0 flex-1 grid-rows-1">
       {slides.map((slide) => (
         <div
           key={slide.cardId}

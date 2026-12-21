@@ -35,3 +35,10 @@ The ticket's "card fills/shrinks, nothing needs to scroll" requirement (point 3)
 Also relaxed `responsive-cards.mjs`'s `checkSurface` to skip the fill/no-scroll assertion for the Sentences surface (`checkFit: false`), matching the ticket's actual scope — it was wrongly asserting a card-only requirement against a surface with no card.
 
 `npm run gates` is green after the fix. Still unverified in-sandbox for the same reason as above; the orchestrator's next out-of-sandbox run is the real check.
+
+## Bug fix round 2
+The orchestrator's next run still failed the same flow, now with a different symptom: on 390×844 (a tall screen), `/study`'s action bar anchored correctly but a 244.5px empty band appeared above it — `.verify-evidence/responsive-cards.log`. The outer `card-area` wrapper was correctly absorbing the leftover space (that's why the bar itself anchored fine), but the visible card inside it was not growing to fill that space — the inner propagation, not the outer one, was the gap.
+
+Root cause: `CardStack`'s root div sized itself with `h-full` (a percentage height), three flex levels deep (`card-area` → the old extra wrapper → `CardStack`), where every other link in the chain used `flex-1`/`flex-grow` or plain CSS Grid stretch. Percentage height resolving against a flex item's flex-resolved size is a known fragile spot; everywhere else in the chain avoided it on purpose, and I missed this one link when I first wrote it.
+
+Fix: made `CardStack`'s root itself `flex-1 min-h-0` (grow like its ancestors, instead of asking for a percentage of one), which also let me delete the now-redundant wrapper `<div>` that existed only to give `CardStack` something to be `h-full` of — `CardStack` is now a direct flex child of `card-area` in both `Study.tsx` and `Practice.tsx`, net removing a div at each of the two call sites. `npm run gates` is green. Still unverified in-sandbox; this is reasoned from the orchestrator's own measurement (the 244.5px gap matched the predicted failure mode exactly), not re-rendered here.

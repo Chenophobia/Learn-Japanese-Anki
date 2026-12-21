@@ -173,9 +173,7 @@ export function Study() {
       )}
 
       <div data-testid="card-area" className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col">
-          <CardStack item={item} revealed={revealed} onReveal={reveal} audio={playButton} />
-        </div>
+        <CardStack item={item} revealed={revealed} onReveal={reveal} audio={playButton} />
         {voiceCredit}
       </div>
 

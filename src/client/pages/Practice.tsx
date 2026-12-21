@@ -208,9 +208,7 @@ function PracticeRound({
       </p>
 
       <div data-testid="card-area" className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col">
-          <CardStack item={item} revealed={revealed} onReveal={reveal} audio={audio} />
-        </div>
+        <CardStack item={item} revealed={revealed} onReveal={reveal} audio={audio} />
         {voiceCredit}
         {showMissed && (
           <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
