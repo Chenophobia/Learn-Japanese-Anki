@@ -51,7 +51,7 @@ failures internally before handing off (not re-litigated here since the final di
   start headless Chrome. `talk.mjs` and the harness changes are written and reviewed but untested
   here; the orchestrator's post-run check (`.verify-evidence/orchestrator-check.txt`) is the first
   real pass.
-- `Browser.setPermission`'s `audioCapture` denial is expected to outrank
+- `Browser.setPermission`'s microphone denial is expected to outrank
   `--use-fake-ui-for-media-stream`'s auto-accept for the one refused-tab test, but this could only
   be confirmed by actually running Chrome, which this sandbox cannot do.
 
@@ -72,3 +72,18 @@ matching the pattern `assertNotSetUp`/`assertMicRefused` already use. `npm run g
 after the change (1098 tests). The browser flow itself still cannot be driven in this sandbox, so
 the fix is confirmed by root-cause reasoning plus the plain-HTTP reproduction, not by rerunning
 `talk.mjs` — the orchestrator's next pass is the real confirmation.
+
+## Bug fix round 2 (orchestrator rejection)
+Round 1's fix worked — `assertVoiceFlow` and `assertNotSetUp` both passed on the next orchestrator
+run. The next flow, `assertMicRefused`, then failed with `Invalid PermissionDescriptor name:
+audioCapture` from the CDP call `Browser.setPermission({ permission: { name: "audioCapture" }, ... })`
+in `tools/verify/flows/talk.mjs`. Root cause: `Browser.setPermission`'s `PermissionDescriptor.name`
+is validated against the Web Permissions API's own vocabulary (the same strings
+`navigator.permissions.query({ name })` accepts — "geolocation", "camera", "microphone", etc.), not
+the older `Browser.PermissionType` enum ("audioCapture", "videoCapture") that the separate
+`Browser.grantPermissions`/`resetPermissions` commands use — the two CDP commands take differently
+shaped permission identifiers, and the design doc for this ticket had used the wrong one. Fix:
+changed the name to `"microphone"`. This sandbox cannot launch Chrome to execute the CDP call and
+confirm the exact string directly; the fix is based on the error message itself naming the
+offending value and on the Permissions API's documented vocabulary, not on a local repro. `npm run
+gates` still exits 0. The orchestrator's next pass is the real confirmation.

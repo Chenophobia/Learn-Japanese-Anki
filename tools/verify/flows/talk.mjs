@@ -299,7 +299,7 @@ async function assertMicRefused(
   try {
     const base = `http://127.0.0.1:${port}`;
     await browser.send("Browser.setPermission", {
-      permission: { name: "audioCapture" },
+      permission: { name: "microphone" },
       setting: "denied",
       origin: base,
       browserContextId,
