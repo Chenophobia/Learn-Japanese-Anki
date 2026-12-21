@@ -1,13 +1,37 @@
 import { createServer } from "node:http";
 
-const REPLY_CHUNKS = ["いらっしゃいませ", "、", "何に", "なさいますか。"];
+const REPLY_CHUNKS = ["いらっしゃいませ。", "こちらへ", "どうぞ。", "何に", "なさいますか。"];
 const CHUNK_DELAY_MS = 250;
+
+export const REVIEW_WITH_CORRECTIONS = {
+  corrections: [
+    {
+      written: "わたし は がくせい です が",
+      corrected: "わたしは がくせいです。",
+      why: "The sentence doesn't need 「が」 at the end; drop it for a natural, complete sentence.",
+    },
+  ],
+  newWords: [
+    {
+      text: "何になさいますか",
+      reading: "なにになさいますか",
+      meaning: "what would you like (polite)",
+    },
+  ],
+  encouragement: "Nice work ordering in Japanese — keep practicing these polite forms!",
+};
+
+export const REVIEW_WITH_NOTHING_TO_CORRECT = {
+  corrections: [],
+  newWords: [],
+  encouragement: "Great job — no mistakes to fix this time!",
+};
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function writeReply(res) {
+async function writeReply(res, state) {
   res.write(
     `event: message_start\ndata: ${JSON.stringify({
       type: "message_start",
@@ -51,14 +75,40 @@ async function writeReply(res) {
     })}\n\n`,
   );
   res.write(`event: message_stop\ndata: ${JSON.stringify({ type: "message_stop" })}\n\n`);
+  state.finishedAt = Date.now();
   res.end();
 }
 
-export async function startStandInClaude() {
+function writeMessageJson(res, review) {
+  res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+  res.end(
+    JSON.stringify({
+      id: "msg_stand_in",
+      type: "message",
+      role: "assistant",
+      model: "stand-in",
+      content: [{ type: "text", text: JSON.stringify(review) }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    }),
+  );
+}
+
+export async function startStandInClaude(review = REVIEW_WITH_CORRECTIONS) {
+  const state = { finishedAt: 0 };
   const server = createServer((req, res) => {
-    req.resume();
-    res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
-    void writeReply(res);
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => {
+      const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      if (raw.stream === true) {
+        res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
+        void writeReply(res, state);
+        return;
+      }
+      writeMessageJson(res, review);
+    });
   });
 
   const port = await new Promise((resolve) => {
@@ -67,6 +117,9 @@ export async function startStandInClaude() {
 
   return {
     url: `http://127.0.0.1:${port}`,
+    finishedAt() {
+      return state.finishedAt;
+    },
     close() {
       return new Promise((resolve) => server.close(() => resolve()));
     },

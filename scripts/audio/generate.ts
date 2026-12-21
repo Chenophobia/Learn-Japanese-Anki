@@ -1,6 +1,13 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  type AudioQuery,
+  fetchAudioQuery,
+  fetchSpeakerName,
+  fetchSynthesis,
+  probeEngine,
+} from "../../src/server/voicevox.ts";
 import type { AudioManifest } from "../../src/shared/card-audio.ts";
 import type { UnitKind } from "../../src/shared/cards.ts";
 import type { CardText } from "./cards.ts";
@@ -8,13 +15,6 @@ import { fileNameFor } from "./hash.ts";
 import { kanaMatches } from "./kana.ts";
 import { loadOverrides, type Override } from "./overrides.ts";
 import { type ReviewRow, writeReviewSheet } from "./review.ts";
-import {
-  type AudioQuery,
-  fetchAudioQuery,
-  fetchSpeakerName,
-  fetchSynthesis,
-  probeEngine,
-} from "./voicevox.ts";
 
 const PRE_PHONEME_LENGTH = 0.3;
 const FFMPEG_MISSING = "ffmpeg not found; install ffmpeg before recording.";
