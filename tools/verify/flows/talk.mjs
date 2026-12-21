@@ -34,14 +34,8 @@ async function waitForCount(cdp, selector, atLeast, label) {
   });
 }
 
-async function waitForSendEnabled(cdp, label) {
-  await waitFor(
-    async () =>
-      (await cdp.evalExpr(`document.querySelector(${JSON.stringify(SEND)})?.disabled`)) === false
-        ? true
-        : null,
-    { label },
-  );
+async function waitForStreamingDone(cdp, label) {
+  await waitFor(() => cdp.evalExpr(`!document.querySelector(${JSON.stringify(STOP)})`), { label });
 }
 
 async function signIn(cdp, base, user) {
@@ -135,13 +129,13 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
 
     await cdp.evalExpr(click('[data-testid="talk-starter"][data-topic="restaurant"]'));
     await waitForCount(cdp, PARTNER_TURN, 1, "partner speaks first");
-    await waitForSendEnabled(cdp, "send re-enabled once the opening line finished streaming");
+    await waitForStreamingDone(cdp, "the opening line finished streaming");
     await log("step 2: choosing a starter begins the talk and the partner speaks first");
 
     await cdp.evalExpr(setReactValue(INPUT, "こんにちは"));
     await cdp.evalExpr(click(SEND));
     await waitForCount(cdp, USER_TURN, 1, "the user's line appears at once");
-    await waitForSendEnabled(cdp, "send re-enabled after the first reply finished streaming");
+    await waitForStreamingDone(cdp, "the first reply finished streaming");
     await log("step 3: the typed line appears at once and the partner's reply streams in");
     await shot("03-in-progress-desktop");
     await assertHeaderFitsNarrow(cdp, log, shot, "03-in-progress");
@@ -163,7 +157,7 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
       { label: "at least one delta arrived before stopping" },
     );
     await cdp.evalExpr(click(STOP));
-    await waitForSendEnabled(cdp, "send re-enabled after Stop");
+    await waitForStreamingDone(cdp, "streaming stopped after clicking Stop");
     const partnerTurns = await cdp.evalExpr(`
       [...document.querySelectorAll(${JSON.stringify(PARTNER_TURN)})].map((el) => el.textContent)
     `);
@@ -172,7 +166,7 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
         `Stop should keep the partial reply "${partialBeforeStop}" (or an extension of it) as the final turn, found: ${JSON.stringify(partnerTurns)}`,
       );
     }
-    await log("step 4: Stop ends the in-flight reply where it is and re-enables sending");
+    await log("step 4: Stop ends the in-flight reply where it is");
 
     await cdp.evalExpr(click(NEW_TALK));
     await waitForCount(cdp, STARTER, 6, "New talk returns to the starters");

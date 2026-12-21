@@ -37,3 +37,15 @@ the orchestrator's post-run check is the first real browser pass; the 320px head
 judgment call for the same reason.
 
 Playbook: Feature.
+
+## Bug fix (orchestrator rejection)
+The real browser run failed `talk.mjs` at "send re-enabled once the opening line finished
+streaming": `waitForSendEnabled` waited for the Send button's `disabled` to go `false`, but
+`Talk.tsx` disables Send whenever the input is empty (`atLimit || input.trim().length === 0`),
+which it always is right after opening a talk or right after `send()` clears it — so that
+condition can never become true there, at any of its three call sites, app bug none. Root cause
+was in the verify flow, not the app: it was testing the wrong signal for "streaming finished".
+Replaced it with `waitForStreamingDone`, which waits for the Stop button to disappear instead
+(the actual `isStreaming` signal), at all three sites. `npm run gates` still green, 1090 tests
+pass; headless Chrome still can't run here, so this fix itself is unexecuted until the next
+orchestrator pass. Playbook: Bug fix.
