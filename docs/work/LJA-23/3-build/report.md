@@ -21,5 +21,8 @@ Followed `2-design/design.md`.
 ## Could not verify
 Live Chrome behaviour of the new flow and the 44px-floor fit at 320px (design flagged this as tight; tune against the real flow if it overflows). No gate failures were hit.
 
+## Follow-up bug fix (sign-in sequencing)
+The flow signed in once then looped every page including `/login`. `guard.ts` redirects an authenticated request to `/login` back to `/`, so `waitForPage(cdp, "/login")` waited for the login form on a page that was now `/` and timed out every run. Fixed `run()`: per theme, set the theme (cookie-based, survives logout), sign out and check `/login` unauthenticated across devices, then sign back in and check the five authed pages. No other file touched; still comment-free.
+
 ## For the docs writer
 A new verify flow `responsive-shell` now runs under `node tools/verify/drive.mjs all`; no new commands or settings for end users.

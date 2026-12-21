@@ -10,7 +10,7 @@ import {
   touchTargetOk,
 } from "../lib/devices.mjs";
 
-const PAGES = ["/login", "/", "/study", "/practice", "/stats", "/talk"];
+const AUTHED_PAGES = ["/", "/study", "/practice", "/stats", "/talk"];
 const NAV_LINKS = ["/", "/study", "/practice", "/stats", "/talk"];
 const THEME_SEL = 'header button[aria-label*="theme"]';
 const SIGNOUT_SEL = 'header button[aria-label="Sign out"]';
@@ -225,13 +225,25 @@ export async function run({ cdp, log, shot, baseUrl, user }) {
     await cdp.navigate(`${baseUrl}/`);
     await waitForHeader(cdp);
     await ensureTheme(cdp, theme);
+
+    await cdp.evalExpr('fetch("/logout", { method: "POST" }).then(() => true)');
     for (const device of DEVICES) {
       await setDevice(cdp, {
         width: device.width,
         height: device.height,
         insets: insetsFor(device),
       });
-      for (const page of PAGES) {
+      await checkPage(cdp, shot, baseUrl, device, theme, "/login");
+    }
+
+    await signIn(cdp, baseUrl, user);
+    for (const device of DEVICES) {
+      await setDevice(cdp, {
+        width: device.width,
+        height: device.height,
+        insets: insetsFor(device),
+      });
+      for (const page of AUTHED_PAGES) {
         await checkPage(cdp, shot, baseUrl, device, theme, page);
       }
       await log(
