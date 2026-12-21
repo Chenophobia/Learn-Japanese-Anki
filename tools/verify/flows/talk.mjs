@@ -1,5 +1,5 @@
-import { waitFor } from "../lib/cdp.mjs";
-import { findFreePort, startServer, stopServer } from "../lib/harness.mjs";
+import { CdpSession, waitFor } from "../lib/cdp.mjs";
+import { findFreePort, openIsolatedTab, startServer, stopServer } from "../lib/harness.mjs";
 import { startStandInClaude } from "../lib/stand-in-claude.mjs";
 
 const STARTER = '[data-testid="talk-starter"]';
@@ -180,7 +180,18 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
   }
 }
 
-export async function run({ cdp, log, shot, repoRoot, dataDir, user }) {
+export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) {
   await assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user);
-  await assertNotSetUp(cdp, log, shot, repoRoot, dataDir, user);
+
+  const tab = await openIsolatedTab(cdpPort, CdpSession);
+  const freshCdp = new CdpSession(tab.webSocketDebuggerUrl);
+  await freshCdp.connect();
+  await freshCdp.send("Page.enable");
+  await freshCdp.send("Runtime.enable");
+  try {
+    await assertNotSetUp(freshCdp, log, shot, repoRoot, dataDir, user);
+  } finally {
+    freshCdp.close();
+    await tab.close();
+  }
 }

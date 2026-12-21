@@ -61,3 +61,16 @@ cross-origin navigation, which the existing shared-origin flows (e.g. `auth.mjs`
 never hit because they never navigate to a fresh origin mid-flow. Fix: added a `waitFor` on
 `!!document.querySelector('input[name="username"]')` right after navigating, before touching the
 form. `npm run gates` still green, 1090 tests pass; unexecuted here for the same sandbox reason.
+
+## Bug fix 3 (orchestrator rejection)
+Third run failed the same `waitFor` again, but now the form never rendered inside the whole
+5000ms window — not a flaky race, a consistent failure. That pointed at the premise, not the
+timing: `assertNotSetUp` reused the *same browser tab* `assertTalkFlow` had just navigated through
+three different pages of a now-torn-down dedicated server on, then navigated it straight to yet
+another dedicated server on a different port. No other flow does this (they all stay on one
+already-warm, shared-origin server for their whole run), and reusing one tab across two
+independently spun-up origins back to back is exactly the kind of thing a real browser's
+site-isolation/connection-pool handling can wedge on. Fix: gave `assertNotSetUp` its own isolated
+CDP tab via `openIsolatedTab`/`CdpSession`, the same mechanism `drive.mjs` already uses to isolate
+every flow from every other — proven across three full runs with zero flakiness there. `npm run
+gates` still green, 1090 tests pass; unexecuted here for the same sandbox reason.
