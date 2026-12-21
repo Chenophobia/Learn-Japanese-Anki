@@ -30,8 +30,12 @@ function countOf(selector) {
   return `document.querySelectorAll(${JSON.stringify(selector)}).length`;
 }
 
-function click(selector) {
-  return `document.querySelector(${JSON.stringify(selector)}).click()`;
+function elementExpr(selector) {
+  return `document.querySelector(${JSON.stringify(selector)})`;
+}
+
+function click(cdp, selector) {
+  return cdp.clickOn(elementExpr(selector));
 }
 
 function present(cdp, selector) {
@@ -154,7 +158,7 @@ async function assertSpeaksInOrderWhileStreaming(cdp, log, shot, voicevox, stand
 async function assertReplayButton(cdp, log, voicevox) {
   voicevox.requests.length = 0;
   await waitForCount(cdp, PLAY_SOUND, 1, "a speaker button sits beside the partner line");
-  await cdp.evalExpr(click(PLAY_SOUND));
+  await click(cdp, PLAY_SOUND);
   await waitFor(() => (synthRequests(voicevox).length >= EXPECTED_SENTENCES.length ? true : null), {
     label: "the speaker button speaks the whole line again",
     timeoutMs: 8000,
@@ -169,7 +173,7 @@ async function assertReplayButton(cdp, log, voicevox) {
 }
 
 async function assertSoundOffMakesNoRequest(cdp, log, voicevox) {
-  await cdp.evalExpr(click(SOUND_TOGGLE));
+  await click(cdp, SOUND_TOGGLE);
   const offLabel = await cdp.evalExpr(
     `document.querySelector(${JSON.stringify(SOUND_TOGGLE)})?.getAttribute("aria-label")`,
   );
@@ -178,7 +182,7 @@ async function assertSoundOffMakesNoRequest(cdp, log, voicevox) {
   }
   voicevox.requests.length = 0;
   await cdp.evalExpr(setReactValue(INPUT, "こんにちは"));
-  await cdp.evalExpr(click(SEND));
+  await click(cdp, SEND);
   await waitForCount(cdp, USER_TURN, 1, "the typed line appears at once");
   await waitForStreamingDone(cdp, "the reply with sound off finished streaming");
   await sleep(600);
@@ -193,7 +197,7 @@ async function assertSoundOffMakesNoRequest(cdp, log, voicevox) {
 }
 
 async function assertStopEmptiesQueue(cdp, log, voicevox) {
-  await cdp.evalExpr(click(SOUND_TOGGLE));
+  await click(cdp, SOUND_TOGGLE);
   const onLabel = await cdp.evalExpr(
     `document.querySelector(${JSON.stringify(SOUND_TOGGLE)})?.getAttribute("aria-label")`,
   );
@@ -202,7 +206,7 @@ async function assertStopEmptiesQueue(cdp, log, voicevox) {
   }
   voicevox.requests.length = 0;
   await cdp.evalExpr(setReactValue(INPUT, "元気です、ありがとう"));
-  await cdp.evalExpr(click(SEND));
+  await click(cdp, SEND);
   await waitFor(() => cdp.evalExpr(`!!document.querySelector(${JSON.stringify(STOP)})`), {
     label: "Stop button shown while a reply streams",
   });
@@ -210,7 +214,7 @@ async function assertStopEmptiesQueue(cdp, log, voicevox) {
     label: "the first sentence is on its way before stopping",
     timeoutMs: 8000,
   });
-  await cdp.evalExpr(click(STOP));
+  await click(cdp, STOP);
   await waitForStreamingDone(cdp, "streaming stopped after clicking Stop");
   await sleep(150);
   const afterStop = synthRequests(voicevox).length;
@@ -252,7 +256,7 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
     await assertHeaderFitsNarrow(cdp, log, shot, "02-starters");
 
     voicevox.requests.length = 0;
-    await cdp.evalExpr(click('[data-testid="talk-starter"][data-topic="restaurant"]'));
+    await click(cdp, '[data-testid="talk-starter"][data-topic="restaurant"]');
     await waitForCount(cdp, PARTNER_TURN, 1, "partner speaks first");
     if (!(await present(cdp, SOUND_TOGGLE))) {
       throw new Error("the sound on/off toggle is missing while speech is configured");
@@ -269,7 +273,7 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
     await assertSoundOffMakesNoRequest(cdp, log, voicevox);
     await assertStopEmptiesQueue(cdp, log, voicevox);
 
-    await cdp.evalExpr(click(NEW_TALK));
+    await click(cdp, NEW_TALK);
     await waitForCount(cdp, STARTER, 6, "New talk returns to the starters");
     await log("step 5: New talk clears the conversation and returns to the starters");
   } finally {
@@ -291,7 +295,7 @@ async function assertSpeechDisabled(cdp, log, shot, repoRoot, dataDir, user) {
     await signIn(cdp, base, user);
     await cdp.navigate(`${base}/talk`);
     await waitForCount(cdp, STARTER, 6, "starters still offered with speech off");
-    await cdp.evalExpr(click('[data-testid="talk-starter"][data-topic="restaurant"]'));
+    await click(cdp, '[data-testid="talk-starter"][data-topic="restaurant"]');
     await waitForCount(cdp, PARTNER_TURN, 1, "partner still speaks with speech off");
     await waitForStreamingDone(cdp, "the opening line finished streaming with speech off");
 
