@@ -2,28 +2,30 @@
 
 ## Changed
 
-- `CHANGELOG.md`: added one line under Unreleased/Changed for the new End-and-review feature,
-  ending (LJA-22). The user-visible behaviour (corrections, new words, encouragement, the
-  nothing-to-correct case, New talk clearing it) was not in the changelog before this ticket.
-- `docs/architecture.md`, `docs/reference/configuration.md`: left unchanged. The review endpoint
-  reuses the Talk daily cap, the same-origin guard and the `src/shared/` validation pattern these
-  pages already describe in general terms; it adds no new environment variable, folder or
-  deployment edge, so no sentence they contain became false.
-- `docs/explanation/rationale.md`: already correct as the build left it (three bullets added
-  under Talk). Checked each against the code and left the wording as is.
+- No page changed in this pass. The earlier documentation pass (commit `3f14762`) already
+  added the one changelog line and left `architecture.md`, `rationale.md` and
+  `configuration.md` as is. This pass re-checked that work after LJA-20 merged into this
+  branch and after the merge-conflict bug fix, since both touched the same files.
+- `CHANGELOG.md`: still correct. The Unreleased/Changed line for End-and-review ends `(LJA-22)`
+  and matches the merged `Talk.tsx`'s corrections/new-words/encouragement/nothing-to-correct
+  behaviour.
+- `docs/explanation/rationale.md`: still correct. Its three Talk-review bullets match
+  `talkReview()` and `talkReviewSchema` in `src/server/talk.ts` / `src/shared/talk.ts` as they
+  stand after the merge; the bug-fix addendum only moved render code into `ReviewPanel`,
+  `TalkLog` and `ActiveTalkFooter`, nothing the bullets describe.
+- `docs/architecture.md`, `docs/reference/configuration.md`: still correct. The review endpoint
+  reuses `talkModel()`, `ANTHROPIC_API_KEY`/`ANTHROPIC_BASE_URL` and the existing daily-cap and
+  same-origin guards; it adds no setting, folder or deployment edge for either page to miss.
 
 ## Evidence
 
-- `git diff main...HEAD -- src/server/talk.ts src/server/http/app.ts src/shared/talk.ts`: the
-  non-streamed `output_config.format` call, the `z.toJSONSchema(talkReviewSchema)` reuse, the
-  empty-array "nothing to correct" shape, `talkTurnBudget()` reusing `talkTurnAllowed`/
-  `recordTalkTurn`, and `requireTalkUser`'s `rejectCrossOrigin` call on `/api/talk/review` back
-  the three rationale.md bullets and the changelog line.
-- `src/server/http/app.ts:89-101`: `sendJson` sets `cache-control: no-store` on every response,
-  including the review endpoint's — already covered by configuration.md's generic description.
+- `git diff main...HEAD -- src/server/talk.ts src/shared/talk.ts src/server/http/app.ts`: read
+  in full; `talkReview()`, `talkReviewSchema`, `handleTalkReview` (`cache-control: no-store`,
+  `requireTalkUser`, `talkTurnBudget`) match the rationale and changelog text.
 - `node scripts/check-docs.mjs`: `docs: ok (11 pages)`.
 
 ## Not verified
 
 - No change checked against the running app or a browser; this pass only read the diff, the
-  ticket, the design and build reports, and the doc source files.
+  ticket, the design and build reports (including the merge-conflict addendum), and the doc
+  source files.
