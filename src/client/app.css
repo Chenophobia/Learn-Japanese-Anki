@@ -5,6 +5,7 @@
 @source not "../docs";
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant tall (@media (min-height: 700px));
 
 /*
  * Design tokens. Each is a real value in @theme (the light default) and is

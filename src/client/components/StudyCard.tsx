@@ -4,24 +4,24 @@ import { toRomaji } from "../../shared/romaji.ts";
 import { ReadingLine } from "./ReadingLine.tsx";
 
 const FACE =
-  "col-start-1 row-start-1 flex min-h-64 flex-col items-center justify-center gap-6 " +
+  "col-start-1 row-start-1 flex h-full flex-col items-center justify-center gap-6 " +
   "rounded-2xl border border-hairline bg-surface p-6 text-center [backface-visibility:hidden] " +
-  "[-webkit-backface-visibility:hidden] sm:min-h-80 sm:p-10";
+  "[-webkit-backface-visibility:hidden] tall:p-10";
 
 export function FrontFace({ faces }: { faces: CardFaces }) {
   switch (faces.unitKind) {
     case "kana":
     case "kanji":
-      return <div className="text-ink text-8xl leading-none sm:text-9xl">{faces.front.char}</div>;
+      return <div className="text-ink text-8xl leading-none tall:text-9xl">{faces.front.char}</div>;
     case "vocab":
       return (
-        <div className="text-ink max-w-full text-5xl leading-tight break-words sm:text-6xl">
+        <div className="text-ink max-w-full text-5xl leading-tight break-words tall:text-6xl">
           {faces.front.word}
         </div>
       );
     case "grammar":
       return (
-        <div className="text-ink max-w-md text-3xl leading-snug break-words sm:text-4xl">
+        <div className="text-ink max-w-md text-3xl leading-snug break-words tall:text-4xl">
           {faces.front.pattern}
         </div>
       );
@@ -100,9 +100,9 @@ export function StudyCard({
   audio: ReactNode;
 }) {
   return (
-    <div className="[perspective:1200px]">
+    <div className="grid h-full grid-rows-1 [perspective:1200px]">
       <div
-        className={`grid transition-transform duration-300 ease-out [transform-style:preserve-3d] ${
+        className={`grid h-full grid-rows-1 transition-transform duration-300 ease-out [transform-style:preserve-3d] ${
           revealed ? "[transform:rotateY(180deg)]" : ""
         }`}
       >
