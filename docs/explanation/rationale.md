@@ -80,6 +80,11 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **The end-of-talk review is one buffered `messages.create()` call with `output_config.format` set to a JSON schema, not a streamed reply.** The ticket requires the answer checked against a fixed shape before anything reaches the browser; a stream can't do that. The JSON schema is `z.toJSONSchema()` of the same `zod/mini` schema the server parses the answer with, not a hand-duplicated shape or `zodOutputFormat()` (which needs full `zod`, not `zod/mini`).
 - **"Nothing to correct" is a fixed client message shown for an empty `corrections` array, never model-generated prose.** Trusting Claude to say "no mistakes" in its own words is exactly the kind of invented-correction risk the ticket warns about; an empty array is unambiguous and the copy for it lives in code, not in the model's answer.
 - **The review still writes nothing to the database.** It extends "a talk lives only in the browser" (above) rather than overriding it: ending a talk and reviewing it changes no row in `user_cards` or `review_logs`.
+- **The VOICEVOX client lives in `src/server/`, not `scripts/audio/`.** It started as a build-time tool for recording card audio; Talk's speech now calls it at runtime, so `scripts/audio/generate.ts` imports the one copy in `src/server/voicevox.ts` instead of each side keeping its own.
+- **The sentence splitter tracks quote-bracket depth (「」『』) and only treats 。！？!? or a line break as a boundary at depth zero.** This keeps `「そうですか。」と言いました` as one sentence instead of splitting inside the quotation.
+- **`synthesizeSentence` never retries and returns `null` on any engine failure**, so one bad sentence shows the "voice unavailable" line instead of stalling the reply or repeating a request to an engine that already failed.
+- **The voice name is cached once fetched, but never cached on failure.** A later call can still succeed once the engine comes back, instead of showing no credit for the rest of the process's life.
+- **A partner turn's id is allocated before its reply starts streaming, not when the reply commits.** The "speaking" mark is keyed to that id, so it keeps pointing at the right line when the streaming placeholder is replaced by the committed turn.
 
 ## Look and feel
 

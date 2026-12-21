@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
+  createSentenceSplitter,
+  type SentenceSplitter,
+  splitCompleteText,
   TALK_MAX_LINE_LENGTH,
   TALK_MAX_TURNS,
   TALK_REVIEW_MIN_USER_LINES,
@@ -11,6 +14,11 @@ import {
   talkReviewSchema,
   talkStreamEventSchema,
 } from "../../shared/talk.ts";
+import { createSpeechQueue, type SpeechQueue } from "../audio/talkSpeech.ts";
+import { useAutoPlaySound } from "../audio/useAutoPlaySound.ts";
+import { AutoPlayToggle } from "../components/AutoPlayToggle.tsx";
+import { PlaySoundButton } from "../components/PlaySoundButton.tsx";
+import { VoiceCredit } from "../components/VoiceCredit.tsx";
 import { useAuthedJson } from "../shell/useAuthedJson.ts";
 
 type ChatTurn = { id: number; role: TalkTurn["role"]; text: string };
@@ -122,19 +130,79 @@ function applyReviewOutcome(
   else setters.setReview(outcome.review);
 }
 
-function TurnBubble({ speaker, text }: { speaker: TalkTurn["role"]; text: string }) {
-  const mine = speaker === "user";
+function bubbleClass(role: TalkTurn["role"]): string {
+  const base = "rounded-lg border px-3 py-2 text-sm break-words whitespace-pre-wrap";
+  return role === "user"
+    ? `${base} border-accent/30 bg-accent/15 text-ink`
+    : `${base} border-hairline bg-surface text-ink`;
+}
+
+function SentenceSpans({
+  sentences,
+  rest,
+  speakingIndex,
+}: {
+  sentences: readonly string[];
+  rest: string;
+  speakingIndex: number | null;
+}) {
+  const parts = sentences.map((text, index) => ({
+    key: `sentence-${index}`,
+    text,
+    lead: index > 0,
+    speaking: index === speakingIndex,
+  }));
   return (
-    <div
-      data-testid="talk-turn"
-      data-role={speaker}
-      className={`max-w-[85%] rounded-lg border px-3 py-2 text-sm break-words whitespace-pre-wrap ${
-        mine
-          ? "border-accent/30 bg-accent/15 text-ink self-end"
-          : "border-hairline bg-surface text-ink self-start"
-      }`}
-    >
-      {text}
+    <>
+      {parts.map((part) => (
+        <Fragment key={part.key}>
+          {part.lead ? " " : null}
+          <span
+            data-testid="talk-sentence"
+            data-speaking={part.speaking ? "true" : undefined}
+            className={part.speaking ? "bg-accent/20 rounded px-0.5" : undefined}
+          >
+            {part.text}
+          </span>
+        </Fragment>
+      ))}
+      {rest.length > 0 ? `${parts.length > 0 ? " " : ""}${rest}` : null}
+    </>
+  );
+}
+
+function CommittedBubble({
+  speaker,
+  text,
+  speakingIndex,
+}: {
+  speaker: TalkTurn["role"];
+  text: string;
+  speakingIndex: number | null;
+}) {
+  return (
+    <div data-testid="talk-turn" data-role={speaker} className={bubbleClass(speaker)}>
+      {speaker === "user" ? (
+        text
+      ) : (
+        <SentenceSpans sentences={splitCompleteText(text)} rest="" speakingIndex={speakingIndex} />
+      )}
+    </div>
+  );
+}
+
+function StreamingBubble({
+  sentences,
+  rest,
+  speakingIndex,
+}: {
+  sentences: readonly string[];
+  rest: string;
+  speakingIndex: number | null;
+}) {
+  return (
+    <div data-testid="talk-turn" data-role="partner" className={bubbleClass("partner")}>
+      <SentenceSpans sentences={sentences} rest={rest} speakingIndex={speakingIndex} />
     </div>
   );
 }
@@ -162,6 +230,161 @@ function Starters({ onStart }: { onStart: (id: TalkTopicId) => void }) {
           </button>
         ))}
       </div>
+    </>
+  );
+}
+
+function TalkLog({
+  turns,
+  isStreaming,
+  speaking,
+  speechOn,
+  displaySentences,
+  partialRest,
+  streamingSpeakingIndex,
+  onReplay,
+}: {
+  turns: readonly ChatTurn[];
+  isStreaming: boolean;
+  speaking: { turnId: number; index: number } | null;
+  speechOn: boolean;
+  displaySentences: readonly string[];
+  partialRest: string;
+  streamingSpeakingIndex: number | null;
+  onReplay: (turn: ChatTurn) => void;
+}) {
+  return (
+    <div
+      data-testid="talk-log"
+      aria-live="polite"
+      className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto"
+    >
+      {turns.map((turn) =>
+        turn.role === "user" ? (
+          <div key={turn.id} className="flex max-w-[85%] self-end">
+            <CommittedBubble speaker="user" text={turn.text} speakingIndex={null} />
+          </div>
+        ) : (
+          <div key={turn.id} className="flex max-w-[85%] items-start gap-1 self-start">
+            <CommittedBubble
+              speaker="partner"
+              text={turn.text}
+              speakingIndex={speaking?.turnId === turn.id ? speaking.index : null}
+            />
+            {speechOn && <PlaySoundButton size="sm" onPlay={() => onReplay(turn)} />}
+          </div>
+        ),
+      )}
+      {isStreaming && (
+        <div key="streaming" className="flex max-w-[85%] self-start">
+          <StreamingBubble
+            sentences={displaySentences}
+            rest={partialRest}
+            speakingIndex={streamingSpeakingIndex}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ActiveTalkFooter({
+  voiceUnavailable,
+  error,
+  pending,
+  onRetry,
+  input,
+  onInputChange,
+  onSubmit,
+  isStreaming,
+  onStop,
+  atLimit,
+  speechEnabled,
+  voice,
+}: {
+  voiceUnavailable: boolean;
+  error: string | null;
+  pending: boolean;
+  onRetry: () => void;
+  input: string;
+  onInputChange: (value: string) => void;
+  onSubmit: () => void;
+  isStreaming: boolean;
+  onStop: () => void;
+  atLimit: boolean;
+  speechEnabled: boolean;
+  voice: string | null;
+}) {
+  return (
+    <>
+      {voiceUnavailable && (
+        <p data-testid="talk-voice-unavailable" className="text-ink-muted text-xs">
+          The voice is unavailable right now.
+        </p>
+      )}
+
+      {error !== null && (
+        <div className="flex items-center justify-between gap-3">
+          <p
+            data-testid="talk-error"
+            role="alert"
+            className="text-sm text-red-600 dark:text-red-400"
+          >
+            {error}
+          </p>
+          {pending && (
+            <button
+              type="button"
+              data-testid="talk-retry"
+              onClick={onRetry}
+              className="text-accent focus-visible:ring-accent shrink-0 rounded-sm text-sm font-medium underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+        className="flex items-center gap-2"
+      >
+        <input
+          data-testid="talk-input"
+          type="text"
+          value={input}
+          onChange={(event) => onInputChange(event.target.value)}
+          disabled={isStreaming}
+          maxLength={TALK_MAX_LINE_LENGTH}
+          placeholder="Type in Japanese…"
+          aria-label="Your message"
+          className="border-hairline bg-surface text-ink focus-visible:ring-accent flex-1 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+        />
+        {isStreaming ? (
+          <button
+            type="button"
+            data-testid="talk-stop"
+            onClick={onStop}
+            className="border-hairline text-ink focus-visible:ring-accent shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
+          >
+            Stop
+          </button>
+        ) : (
+          <button
+            type="submit"
+            data-testid="talk-send"
+            disabled={atLimit || input.trim().length === 0}
+            className="bg-ink text-paper focus-visible:ring-accent shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+          >
+            Send
+          </button>
+        )}
+      </form>
+
+      {speechEnabled && <VoiceCredit voice={voice ?? ""} />}
     </>
   );
 }
@@ -250,11 +473,15 @@ function ReviewPanel({
 
 export function Talk() {
   const config = useAuthedJson("/api/talk/config", talkConfigSchema);
+  const [soundOn, toggleSound] = useAutoPlaySound();
   const [topic, setTopic] = useState<TalkTopicId | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
-  const [partial, setPartial] = useState("");
+  const [displaySentences, setDisplaySentences] = useState<string[]>([]);
+  const [partialRest, setPartialRest] = useState("");
+  const [speaking, setSpeaking] = useState<{ turnId: number; index: number } | null>(null);
+  const [voiceUnavailable, setVoiceUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<TalkRequest | null>(null);
   const [ended, setEnded] = useState(false);
@@ -264,30 +491,93 @@ export function Talk() {
   const abortRef = useRef<AbortController | null>(null);
   const accumRef = useRef("");
   const idRef = useRef(0);
+  const streamingPartnerIdRef = useRef(0);
+  const splitterRef = useRef<SentenceSplitter | null>(null);
+  const sentenceIndexRef = useRef(0);
+  const displayRef = useRef<string[]>([]);
+  const soundOnRef = useRef(soundOn);
+  const speechEnabledRef = useRef(false);
+  const queueRef = useRef<SpeechQueue | null>(null);
+  if (queueRef.current === null) {
+    queueRef.current = createSpeechQueue({
+      onSpeaking: (item) =>
+        setSpeaking(item === null ? null : { turnId: item.turnId, index: item.index }),
+      onUnavailable: () => setVoiceUnavailable(true),
+    });
+  }
+  const queue = queueRef.current;
+  soundOnRef.current = soundOn;
+  speechEnabledRef.current = config?.speechEnabled === true;
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      queue.stopAll();
+    },
+    [queue],
+  );
+
+  useEffect(() => {
+    if (!soundOn) queue.stopAll();
+  }, [soundOn, queue]);
 
   function makeTurn(role: TalkTurn["role"], text: string): ChatTurn {
     idRef.current += 1;
     return { id: idRef.current, role, text };
   }
 
+  function resetStreamDisplay() {
+    accumRef.current = "";
+    displayRef.current = [];
+    setDisplaySentences([]);
+    setPartialRest("");
+  }
+
   function pushDelta(text: string) {
     accumRef.current += text;
-    setPartial(accumRef.current);
+    const splitter = splitterRef.current;
+    if (splitter === null) return;
+    const sentences = splitter.push(text);
+    for (const sentence of sentences) {
+      displayRef.current.push(sentence);
+      if (speechEnabledRef.current && soundOnRef.current) {
+        queue.enqueue({
+          turnId: streamingPartnerIdRef.current,
+          index: sentenceIndexRef.current,
+          text: sentence,
+        });
+      }
+      sentenceIndexRef.current += 1;
+    }
+    if (sentences.length > 0) setDisplaySentences([...displayRef.current]);
+    setPartialRest(splitter.peek());
+  }
+
+  function enqueueFlush() {
+    const flushed = splitterRef.current?.flush() ?? null;
+    if (flushed === null) return;
+    if (!(speechEnabledRef.current && soundOnRef.current)) return;
+    queue.enqueue({
+      turnId: streamingPartnerIdRef.current,
+      index: sentenceIndexRef.current,
+      text: flushed,
+    });
+    sentenceIndexRef.current += 1;
   }
 
   function finish(opts: { commit?: string; error?: string; keepPending?: boolean }) {
     setIsStreaming(false);
-    setPartial("");
-    accumRef.current = "";
     abortRef.current = null;
     if (opts.commit !== undefined) {
       const text = opts.commit;
-      setTurns((prev) => [...prev, makeTurn("partner", text)]);
+      enqueueFlush();
+      const id = streamingPartnerIdRef.current;
+      setTurns((prev) => [...prev, { id, role: "partner", text }]);
       setPending(null);
+      resetStreamDisplay();
       return;
     }
+    resetStreamDisplay();
     if (opts.error !== undefined) setError(opts.error);
     if (opts.keepPending !== true) setPending(null);
   }
@@ -295,11 +585,18 @@ export function Talk() {
   async function runStream(req: TalkRequest) {
     const controller = new AbortController();
     abortRef.current = controller;
+    idRef.current += 1;
+    streamingPartnerIdRef.current = idRef.current;
+    splitterRef.current = createSentenceSplitter();
+    sentenceIndexRef.current = 0;
+    displayRef.current = [];
+    setDisplaySentences([]);
+    setPartialRest("");
+    setVoiceUnavailable(false);
     accumRef.current = "";
     setError(null);
     setPending(req);
     setIsStreaming(true);
-    setPartial("");
     try {
       const started = await postTalk(req, controller.signal);
       if (started.kind === "redirect") {
@@ -336,6 +633,7 @@ export function Talk() {
     const line = input.trim();
     if (line.length === 0 || line.length > TALK_MAX_LINE_LENGTH) return;
     if (turns.length >= TALK_MAX_TURNS) return;
+    queue.stopAll();
     const history = turns.map((turn) => ({ role: turn.role, text: turn.text }));
     setTurns((prev) => [...prev, makeTurn("user", line)]);
     setInput("");
@@ -361,22 +659,24 @@ export function Talk() {
   }
 
   function stop() {
+    queue.stopAll();
     const text = accumRef.current;
     abortRef.current?.abort();
     abortRef.current = null;
     setIsStreaming(false);
-    setPartial("");
-    accumRef.current = "";
     setPending(null);
-    if (text.length > 0) setTurns((prev) => [...prev, makeTurn("partner", text)]);
+    if (text.length > 0) {
+      const id = streamingPartnerIdRef.current;
+      setTurns((prev) => [...prev, { id, role: "partner", text }]);
+    }
+    resetStreamDisplay();
   }
 
   function newTalk() {
+    queue.stopAll();
     abortRef.current?.abort();
     abortRef.current = null;
-    accumRef.current = "";
     setIsStreaming(false);
-    setPartial("");
     setTopic(null);
     setTurns([]);
     setInput("");
@@ -386,6 +686,15 @@ export function Talk() {
     setReview(null);
     setReviewPending(false);
     setReviewError(null);
+    setVoiceUnavailable(false);
+    resetStreamDisplay();
+  }
+
+  function replayTurn(turn: ChatTurn) {
+    queue.stopAll();
+    splitCompleteText(turn.text).forEach((text, index) => {
+      queue.enqueue({ turnId: turn.id, index, text });
+    });
   }
 
   if (config === null) return <p className="text-ink-muted text-sm">Loading…</p>;
@@ -402,6 +711,9 @@ export function Talk() {
 
   const atLimit = turns.length >= TALK_MAX_TURNS;
   const userTurnCount = turns.filter((turn) => turn.role === "user").length;
+  const speechOn = config.speechEnabled && soundOn;
+  const streamingSpeakingIndex =
+    speaking?.turnId === streamingPartnerIdRef.current ? speaking.index : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -419,6 +731,7 @@ export function Talk() {
               End and review
             </button>
           )}
+          {config.speechEnabled && <AutoPlayToggle on={soundOn} onToggle={toggleSound} />}
           <button
             type="button"
             data-testid="talk-new"
@@ -430,16 +743,16 @@ export function Talk() {
         </div>
       </div>
 
-      <div
-        data-testid="talk-log"
-        aria-live="polite"
-        className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto"
-      >
-        {turns.map((turn) => (
-          <TurnBubble key={turn.id} speaker={turn.role} text={turn.text} />
-        ))}
-        {isStreaming && <TurnBubble key="streaming" speaker="partner" text={partial} />}
-      </div>
+      <TalkLog
+        turns={turns}
+        isStreaming={isStreaming}
+        speaking={speaking}
+        speechOn={speechOn}
+        displaySentences={displaySentences}
+        partialRest={partialRest}
+        streamingSpeakingIndex={streamingSpeakingIndex}
+        onReplay={replayTurn}
+      />
 
       {ended ? (
         <ReviewPanel
@@ -449,68 +762,20 @@ export function Talk() {
           onRetry={() => void requestReview()}
         />
       ) : (
-        <>
-          {error !== null && (
-            <div className="flex items-center justify-between gap-3">
-              <p
-                data-testid="talk-error"
-                role="alert"
-                className="text-sm text-red-600 dark:text-red-400"
-              >
-                {error}
-              </p>
-              {pending !== null && (
-                <button
-                  type="button"
-                  data-testid="talk-retry"
-                  onClick={() => void runStream(pending)}
-                  className="text-accent focus-visible:ring-accent shrink-0 rounded-sm text-sm font-medium underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  Retry
-                </button>
-              )}
-            </div>
-          )}
-
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              send();
-            }}
-            className="flex items-center gap-2"
-          >
-            <input
-              data-testid="talk-input"
-              type="text"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              disabled={isStreaming}
-              maxLength={TALK_MAX_LINE_LENGTH}
-              placeholder="Type in Japanese…"
-              aria-label="Your message"
-              className="border-hairline bg-surface text-ink focus-visible:ring-accent flex-1 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
-            />
-            {isStreaming ? (
-              <button
-                type="button"
-                data-testid="talk-stop"
-                onClick={stop}
-                className="border-hairline text-ink focus-visible:ring-accent shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
-              >
-                Stop
-              </button>
-            ) : (
-              <button
-                type="submit"
-                data-testid="talk-send"
-                disabled={atLimit || input.trim().length === 0}
-                className="bg-ink text-paper focus-visible:ring-accent shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
-              >
-                Send
-              </button>
-            )}
-          </form>
-        </>
+        <ActiveTalkFooter
+          voiceUnavailable={voiceUnavailable}
+          error={error}
+          pending={pending !== null}
+          onRetry={() => pending !== null && void runStream(pending)}
+          input={input}
+          onInputChange={setInput}
+          onSubmit={send}
+          isStreaming={isStreaming}
+          onStop={stop}
+          atLimit={atLimit}
+          speechEnabled={config.speechEnabled}
+          voice={config.voice}
+        />
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 
-const REPLY_CHUNKS = ["いらっしゃいませ", "、", "何に", "なさいますか。"];
+const REPLY_CHUNKS = ["いらっしゃいませ。", "こちらへ", "どうぞ。", "何に", "なさいますか。"];
 const CHUNK_DELAY_MS = 250;
 
 export const REVIEW_WITH_CORRECTIONS = {
@@ -31,7 +31,7 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function writeReply(res) {
+async function writeReply(res, state) {
   res.write(
     `event: message_start\ndata: ${JSON.stringify({
       type: "message_start",
@@ -75,6 +75,7 @@ async function writeReply(res) {
     })}\n\n`,
   );
   res.write(`event: message_stop\ndata: ${JSON.stringify({ type: "message_stop" })}\n\n`);
+  state.finishedAt = Date.now();
   res.end();
 }
 
@@ -95,6 +96,7 @@ function writeMessageJson(res, review) {
 }
 
 export async function startStandInClaude(review = REVIEW_WITH_CORRECTIONS) {
+  const state = { finishedAt: 0 };
   const server = createServer((req, res) => {
     const chunks = [];
     req.on("data", (chunk) => chunks.push(chunk));
@@ -102,7 +104,7 @@ export async function startStandInClaude(review = REVIEW_WITH_CORRECTIONS) {
       const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       if (raw.stream === true) {
         res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
-        void writeReply(res);
+        void writeReply(res, state);
         return;
       }
       writeMessageJson(res, review);
@@ -115,6 +117,9 @@ export async function startStandInClaude(review = REVIEW_WITH_CORRECTIONS) {
 
   return {
     url: `http://127.0.0.1:${port}`,
+    finishedAt() {
+      return state.finishedAt;
+    },
     close() {
       return new Promise((resolve) => server.close(() => resolve()));
     },

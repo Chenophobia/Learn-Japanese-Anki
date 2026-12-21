@@ -7,8 +7,10 @@ import { createSession, SESSION_COOKIE } from "../../../src/server/auth/session.
 import type { Db } from "../../../src/server/db/connect.ts";
 import { first } from "../../../src/server/db/rows.ts";
 import { cards, chapters, units, userCards, users } from "../../../src/server/db/schema.ts";
+import { resetVoiceNameCacheForTests } from "../../../src/server/talk.ts";
 import { talkStreamEventSchema } from "../../../src/shared/talk.ts";
 import { startStandInClaude } from "../../support/stand-in-claude.ts";
+import { startStandInVoicevox } from "../../support/stand-in-voicevox.ts";
 import { clientFixture, serve } from "./serve.ts";
 
 const standInRequestSchema = z.object({
@@ -21,16 +23,19 @@ let base = "";
 let server: Server;
 let db: Db;
 let standIn: Awaited<ReturnType<typeof startStandInClaude>>;
+let voicevox: Awaited<ReturnType<typeof startStandInVoicevox>>;
 let nextUsername = 0;
 
 before(async () => {
   ({ base, server, db } = await serve(clientFixture()));
   standIn = await startStandInClaude();
+  voicevox = await startStandInVoicevox({ name: "Stand-in Voice", speakerId: 16 });
 });
 
 after(async () => {
   server.close();
   await standIn.close();
+  await voicevox.close();
 });
 
 beforeEach(() => {
@@ -38,8 +43,13 @@ beforeEach(() => {
   process.env.ANTHROPIC_BASE_URL = standIn.url;
   delete process.env.CLAUDE_MODEL;
   delete process.env.TALK_DAILY_TURNS;
+  delete process.env.VOICEVOX_URL;
+  delete process.env.VOICEVOX_SPEAKER;
+  resetVoiceNameCacheForTests();
   standIn.requests.length = 0;
   standIn.setBehavior({ kind: "reply", chunks: ["こんにちは", "、元気ですか。"] });
+  voicevox.requests.length = 0;
+  voicevox.setBehavior({ kind: "ok" });
 });
 
 afterEach(() => {
@@ -47,7 +57,14 @@ afterEach(() => {
   delete process.env.ANTHROPIC_BASE_URL;
   delete process.env.CLAUDE_MODEL;
   delete process.env.TALK_DAILY_TURNS;
+  delete process.env.VOICEVOX_URL;
+  delete process.env.VOICEVOX_SPEAKER;
 });
+
+function enableVoicevox() {
+  process.env.VOICEVOX_URL = voicevox.url;
+  process.env.VOICEVOX_SPEAKER = String(voicevox.speakerId);
+}
 
 function sessionCookie(value: string): string {
   return `${SESSION_COOKIE}=${value}`;
@@ -149,14 +166,34 @@ describe("GET /api/talk/config", () => {
     const res = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.headers.get("cache-control"), "no-store");
-    assert.deepStrictEqual(await res.json(), { enabled: true });
+    assert.deepStrictEqual(await res.json(), {
+      enabled: true,
+      speechEnabled: false,
+      voice: null,
+    });
+  });
+
+  it("reports the engine's voice name when VOICEVOX_URL is set", async () => {
+    enableVoicevox();
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(await res.json(), {
+      enabled: true,
+      speechEnabled: true,
+      voice: "Stand-in Voice",
+    });
   });
 
   it("reports disabled with no key, and the start endpoint then calls Claude never", async () => {
     delete process.env.ANTHROPIC_API_KEY;
     const { cookie } = await signedInUser();
     const configRes = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
-    assert.deepStrictEqual(await configRes.json(), { enabled: false });
+    assert.deepStrictEqual(await configRes.json(), {
+      enabled: false,
+      speechEnabled: false,
+      voice: null,
+    });
 
     const startRes = await fetch(`${base}/api/talk/start`, {
       method: "POST",
@@ -474,5 +511,78 @@ describe("POST /api/talk/review", () => {
     });
     assert.strictEqual(reply.status, 429);
     assert.strictEqual(standIn.requests.length, 1);
+  });
+});
+
+describe("POST /api/talk/speech", () => {
+  it("401s when signed out", async () => {
+    enableVoicevox();
+    const res = await fetch(`${base}/api/talk/speech`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base },
+      body: JSON.stringify({ text: "こんにちは。" }),
+    });
+    assert.strictEqual(res.status, 401);
+  });
+
+  it("refuses a cross-origin request", async () => {
+    enableVoicevox();
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/speech`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://evil.example", cookie },
+      body: JSON.stringify({ text: "こんにちは。" }),
+    });
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(voicevox.requests.length, 0);
+  });
+
+  it("400s a line over 200 characters", async () => {
+    enableVoicevox();
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/speech`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ text: "あ".repeat(201) }),
+    });
+    assert.strictEqual(res.status, 400);
+    assert.strictEqual(voicevox.requests.length, 0);
+  });
+
+  it("503s when VOICEVOX_URL is unset", async () => {
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/speech`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ text: "こんにちは。" }),
+    });
+    assert.strictEqual(res.status, 503);
+  });
+
+  it("returns audio/wav bytes when the engine is up", async () => {
+    enableVoicevox();
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/speech`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ text: "こんにちは。" }),
+    });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("content-type"), "audio/wav");
+    assert.strictEqual(res.headers.get("cache-control"), "no-store");
+    const bytes = Buffer.from(await res.arrayBuffer());
+    assert.ok(bytes.length > 0);
+  });
+
+  it("502s when the engine answers with an error", async () => {
+    enableVoicevox();
+    voicevox.setBehavior({ kind: "error" });
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/speech`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ text: "こんにちは。" }),
+    });
+    assert.strictEqual(res.status, 502);
   });
 });
