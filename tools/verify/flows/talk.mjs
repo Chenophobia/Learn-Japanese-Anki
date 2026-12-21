@@ -213,7 +213,7 @@ async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
   }
 }
 
-async function assertVoiceFlow(cdp, log, shot, repoRoot, dataDir, user) {
+async function assertVoiceFlow(cdp, log, shot, repoRoot, dataDir, user, browser, browserContextId) {
   const claude = await startStandInClaude();
   const whisper = await startStandInWhisper();
   const port = await findFreePort();
@@ -224,6 +224,12 @@ async function assertVoiceFlow(cdp, log, shot, repoRoot, dataDir, user) {
   });
   try {
     const base = `http://127.0.0.1:${port}`;
+    await browser.send("Browser.setPermission", {
+      permission: { name: "microphone" },
+      setting: "granted",
+      origin: base,
+      browserContextId,
+    });
     await startTalk(cdp, base, user, "restaurant");
 
     const point = await centerOf(cdp, MIC);
@@ -278,7 +284,16 @@ async function assertVoiceFlow(cdp, log, shot, repoRoot, dataDir, user) {
   }
 }
 
-async function assertMicRefused(cdp, log, shot, repoRoot, dataDir, user) {
+async function assertMicRefused(
+  cdp,
+  log,
+  shot,
+  repoRoot,
+  dataDir,
+  user,
+  browser,
+  browserContextId,
+) {
   const claude = await startStandInClaude();
   const whisper = await startStandInWhisper();
   const port = await findFreePort();
@@ -289,13 +304,11 @@ async function assertMicRefused(cdp, log, shot, repoRoot, dataDir, user) {
   });
   try {
     const base = `http://127.0.0.1:${port}`;
-    await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `
-        if (navigator.mediaDevices) {
-          navigator.mediaDevices.getUserMedia = () =>
-            Promise.reject(new DOMException("denied by the verify flow", "NotAllowedError"));
-        }
-      `,
+    await browser.send("Browser.setPermission", {
+      permission: { name: "microphone" },
+      setting: "denied",
+      origin: base,
+      browserContextId,
     });
     await startTalk(cdp, base, user, "free");
 
@@ -329,7 +342,16 @@ export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) 
   await voiceCdp.send("Page.enable");
   await voiceCdp.send("Runtime.enable");
   try {
-    await assertVoiceFlow(voiceCdp, log, shot, repoRoot, dataDir, user);
+    await assertVoiceFlow(
+      voiceCdp,
+      log,
+      shot,
+      repoRoot,
+      dataDir,
+      user,
+      voiceTab.browser,
+      voiceTab.browserContextId,
+    );
   } finally {
     voiceCdp.close();
     await voiceTab.close();
@@ -353,7 +375,16 @@ export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) 
   await refusedCdp.send("Page.enable");
   await refusedCdp.send("Runtime.enable");
   try {
-    await assertMicRefused(refusedCdp, log, shot, repoRoot, dataDir, user);
+    await assertMicRefused(
+      refusedCdp,
+      log,
+      shot,
+      repoRoot,
+      dataDir,
+      user,
+      refusedTab.browser,
+      refusedTab.browserContextId,
+    );
   } finally {
     refusedCdp.close();
     await refusedTab.close();

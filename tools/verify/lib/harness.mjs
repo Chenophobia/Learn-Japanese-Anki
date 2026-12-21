@@ -130,7 +130,6 @@ async function launchChrome(cdpPort) {
       "--no-default-browser-check",
       "--disable-extensions",
       "--hide-scrollbars",
-      "--use-fake-ui-for-media-stream",
       "--use-fake-device-for-media-stream",
       `--use-file-for-fake-audio-capture=${fakeAudioPath}`,
       `--remote-debugging-port=${cdpPort}`,
@@ -195,5 +194,5 @@ export async function openIsolatedTab(cdpPort, CdpSession) {
     await browser.send("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
     browser.close();
   };
-  return { webSocketDebuggerUrl: page.webSocketDebuggerUrl, close };
+  return { webSocketDebuggerUrl: page.webSocketDebuggerUrl, browser, browserContextId, close };
 }

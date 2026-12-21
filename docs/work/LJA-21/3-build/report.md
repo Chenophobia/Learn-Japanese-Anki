@@ -111,3 +111,28 @@ and `assertMicRefused`'s signature dropped the two parameters — net negative d
 run gates` still exits 0 (1098 tests). Still can't launch Chrome here to drive `talk.mjs` itself; the
 orchestrator's next pass is the real confirmation, but this approach no longer depends on an
 uncertain Chromium-internal interaction, which the previous two rounds' failures both did.
+
+## Round 3 correction: a hand-verified answer superseded the stub
+Before the round-3 commit above was ever checked by the orchestrator, a note appeared on
+`tickets/ready/LJA-21.md` (committed as `e58b9a9`, from an unattended session that was interrupted
+mid-run and requeued — its background shell commands have no completion record, but it had already
+reached and recorded this finding): someone tested the exact same question *by hand, outside the
+sandbox*, on the real installed Chrome, and confirmed the root cause precisely — "with
+`--use-fake-ui-for-media-stream` Chrome grants the microphone even after `Browser.setPermission` has
+set it to denied for the page" — but gave a different, verified fix: drop
+`--use-fake-ui-for-media-stream` from the verify browser entirely (keep
+`--use-fake-device-for-media-stream` and the fake audio file); without that flag,
+`Browser.setPermission` works correctly both ways (granted → the fake device records with no
+prompt; denied → `getUserMedia` rejects with `NotAllowedError`).
+
+That is strictly better evidence than my own stub — it is an actual browser run, not reasoning from
+a rejected catch-all's symptom — so I replaced the round-3 approach with it rather than keep the
+stub: removed `--use-fake-ui-for-media-stream` from `launchChrome` in `harness.mjs`; restored the
+`browser`/`browserContextId` fields on `openIsolatedTab` (needed again now); `assertVoiceFlow` gains
+an explicit `Browser.setPermission(microphone, granted)` before it touches the mic (it used to rely
+on the now-removed flag to auto-accept); `assertMicRefused` is back to a real
+`Browser.setPermission(microphone, denied)` call (round 2's shape, which was actually correct — it
+was only ever undermined by the flag staying on) instead of the `getUserMedia` stub. `npm run gates`
+still exits 0 (1098 tests). This sandbox still cannot launch Chrome, so this specific combination is
+unverified here by me directly — but it is the one combination someone already ran for real and
+confirmed, which is stronger than anything achievable inside this sandbox.
