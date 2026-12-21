@@ -1,0 +1,344 @@
+import assert from "node:assert/strict";
+import type { Server } from "node:http";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { z } from "zod/mini";
+import { hashPassword } from "../../../src/server/auth/password.ts";
+import { createSession, SESSION_COOKIE } from "../../../src/server/auth/session.ts";
+import type { Db } from "../../../src/server/db/connect.ts";
+import { first } from "../../../src/server/db/rows.ts";
+import { cards, chapters, units, userCards, users } from "../../../src/server/db/schema.ts";
+import { talkStreamEventSchema } from "../../../src/shared/talk.ts";
+import { startStandInClaude } from "../../support/stand-in-claude.ts";
+import { clientFixture, serve } from "./serve.ts";
+
+const standInRequestSchema = z.object({
+  model: z.string(),
+  system: z.string(),
+  messages: z.array(z.object({ role: z.string() })),
+});
+
+let base = "";
+let server: Server;
+let db: Db;
+let standIn: Awaited<ReturnType<typeof startStandInClaude>>;
+let nextUsername = 0;
+
+before(async () => {
+  ({ base, server, db } = await serve(clientFixture()));
+  standIn = await startStandInClaude();
+});
+
+after(async () => {
+  server.close();
+  await standIn.close();
+});
+
+beforeEach(() => {
+  process.env.ANTHROPIC_API_KEY = "fake-test-key";
+  process.env.ANTHROPIC_BASE_URL = standIn.url;
+  delete process.env.CLAUDE_MODEL;
+  delete process.env.TALK_DAILY_TURNS;
+  standIn.requests.length = 0;
+  standIn.setBehavior({ kind: "reply", chunks: ["こんにちは", "、元気ですか。"] });
+});
+
+afterEach(() => {
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_BASE_URL;
+  delete process.env.CLAUDE_MODEL;
+  delete process.env.TALK_DAILY_TURNS;
+});
+
+function sessionCookie(value: string): string {
+  return `${SESSION_COOKIE}=${value}`;
+}
+
+async function signedInUser(knownVocab?: string) {
+  nextUsername += 1;
+  const username = `talk-user-${nextUsername}`;
+  const user = first(
+    db
+      .insert(users)
+      .values({ username, passwordHash: await hashPassword("pw"), createdAt: "2026-01-01" })
+      .returning()
+      .all(),
+  );
+  if (knownVocab) {
+    const chapter = first(
+      db.insert(chapters).values({ order: 1, title: "c", kind: "vocab" }).returning().all(),
+    );
+    const unit = first(
+      db
+        .insert(units)
+        .values({ chapterId: chapter.id, order: 1, title: "u", kind: "vocab", dailyCap: 99 })
+        .returning()
+        .all(),
+    );
+    const card = first(
+      db
+        .insert(cards)
+        .values({
+          unitId: unit.id,
+          order: 1,
+          frontJson: JSON.stringify({ word: knownVocab }),
+          backJson: JSON.stringify({
+            reading: knownVocab,
+            meaning: "m",
+            example_sentence: knownVocab,
+          }),
+        })
+        .returning()
+        .all(),
+    );
+    db.insert(userCards)
+      .values({
+        userId: user.id,
+        cardId: card.id,
+        state: 2,
+        stability: 3,
+        difficulty: 5,
+        due: "2026-01-01",
+        scheduledDays: 1,
+        learningSteps: 0,
+        reps: 1,
+        lapses: 0,
+        lastReview: "2026-01-01",
+      })
+      .run();
+  }
+  const session = await createSession(db, user.id, false);
+  return { user, cookie: sessionCookie(session.id) };
+}
+
+async function readNdjson(res: Response) {
+  const reader = res.body?.getReader();
+  if (!reader) throw new Error("no body");
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const events: ReturnType<typeof talkStreamEventSchema.parse>[] = [];
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let newlineAt = buffer.indexOf("\n");
+    while (newlineAt !== -1) {
+      const line = buffer.slice(0, newlineAt);
+      buffer = buffer.slice(newlineAt + 1);
+      if (line) {
+        const parsed: unknown = JSON.parse(line);
+        events.push(talkStreamEventSchema.parse(parsed));
+      }
+      newlineAt = buffer.indexOf("\n");
+    }
+  }
+  return events;
+}
+
+function lastRequest() {
+  return standInRequestSchema.parse(standIn.requests.at(-1));
+}
+
+describe("GET /api/talk/config", () => {
+  it("401s when signed out", async () => {
+    const res = await fetch(`${base}/api/talk/config`);
+    assert.strictEqual(res.status, 401);
+  });
+
+  it("reports enabled with no-store caching when a key is set", async () => {
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("cache-control"), "no-store");
+    assert.deepStrictEqual(await res.json(), { enabled: true });
+  });
+
+  it("reports disabled with no key, and the start endpoint then calls Claude never", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    const { cookie } = await signedInUser();
+    const configRes = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
+    assert.deepStrictEqual(await configRes.json(), { enabled: false });
+
+    const startRes = await fetch(`${base}/api/talk/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free" }),
+    });
+    assert.notStrictEqual(startRes.status, 200);
+    assert.strictEqual(standIn.requests.length, 0);
+  });
+});
+
+describe("POST /api/talk/start and /api/talk/reply", () => {
+  it("401s when signed out", async () => {
+    const res = await fetch(`${base}/api/talk/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base },
+      body: JSON.stringify({ topic: "free" }),
+    });
+    assert.strictEqual(res.status, 401);
+  });
+
+  it("refuses a cross-origin request", async () => {
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://evil.example", cookie },
+      body: JSON.stringify({ topic: "free" }),
+    });
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(standIn.requests.length, 0);
+  });
+
+  it("streams the partner's opening line piece by piece, with no-store caching", async () => {
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "restaurant" }),
+    });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("cache-control"), "no-store");
+    const events = await readNdjson(res);
+    const deltas = events.filter((e) => e.type === "delta");
+    assert.ok(deltas.length >= 2, "expected more than one delta chunk");
+    assert.strictEqual(deltas.map((e) => e.text).join(""), "こんにちは、元気ですか。");
+    assert.deepStrictEqual(events.at(-1), { type: "done" });
+  });
+
+  it("sends the fixed instructions, the topic, known vocab/grammar and the talk so far", async () => {
+    const { cookie } = await signedInUser("水");
+    const res = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({
+        topic: "shopping",
+        history: [{ role: "partner", text: "こんにちは。" }],
+        message: "こんにちは、元気です。",
+      }),
+    });
+    assert.strictEqual(res.status, 200);
+    await readNdjson(res);
+
+    const request = lastRequest();
+    assert.strictEqual(request.model, "claude-haiku-5-5");
+    assert.match(request.system, /N4/);
+    assert.match(request.system, /shopping for something in a store/);
+    assert.match(request.system, /水/);
+    assert.deepStrictEqual(
+      request.messages.map((m) => m.role),
+      ["assistant", "user"],
+    );
+  });
+
+  it("uses CLAUDE_MODEL when set", async () => {
+    process.env.CLAUDE_MODEL = "claude-opus-5-5";
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free" }),
+    });
+    await readNdjson(res);
+    assert.strictEqual(lastRequest().model, "claude-opus-5-5");
+  });
+
+  it("never lists another user's words, and never a card they have not learned", async () => {
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free" }),
+    });
+    await readNdjson(res);
+    assert.match(lastRequest().system, /has not yet learned/);
+  });
+
+  it("400s a talk over 60 lines or a line over 500 characters, and calls Claude never", async () => {
+    const { cookie } = await signedInUser();
+
+    const longHistory = Array.from({ length: 60 }, (_, i) => ({
+      role: i % 2 === 0 ? ("partner" as const) : ("user" as const),
+      text: "line",
+    }));
+    const tooManyLines = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: longHistory, message: "one more" }),
+    });
+    assert.strictEqual(tooManyLines.status, 400);
+
+    const tooLongLine = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: [], message: "a".repeat(501) }),
+    });
+    assert.strictEqual(tooLongLine.status, 400);
+    assert.strictEqual(standIn.requests.length, 0);
+  });
+
+  it("429s past the daily cap, per user, and calls Claude never past that point", async () => {
+    process.env.TALK_DAILY_TURNS = "1";
+    const { cookie } = await signedInUser();
+    const other = await signedInUser();
+
+    const first = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: [], message: "hi" }),
+    });
+    assert.strictEqual(first.status, 200);
+    await readNdjson(first);
+
+    const second = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: [], message: "hi again" }),
+    });
+    assert.strictEqual(second.status, 429);
+    assert.strictEqual(standIn.requests.length, 1);
+
+    const othersTurn = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie: other.cookie },
+      body: JSON.stringify({ topic: "free", history: [], message: "hi" }),
+    });
+    assert.strictEqual(othersTurn.status, 200);
+  });
+
+  it("ends the stream with an error event, never done, on a refusal", async () => {
+    standIn.setBehavior({ kind: "reply", chunks: ["なぜ"], stopReason: "refusal" });
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: [], message: "hi" }),
+    });
+    const events = await readNdjson(res);
+    assert.deepStrictEqual(events.at(-1), { type: "error" });
+    assert.ok(!events.some((e) => e.type === "done"));
+  });
+
+  it("ends the stream with an error event on a cut-off reply", async () => {
+    standIn.setBehavior({ kind: "reply", chunks: ["とても"], stopReason: "max_tokens" });
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: [], message: "hi" }),
+    });
+    const events = await readNdjson(res);
+    assert.deepStrictEqual(events.at(-1), { type: "error" });
+  });
+
+  it("ends the stream with an error event when Claude itself errors", async () => {
+    standIn.setBehavior({ kind: "error" });
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/reply`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base, cookie },
+      body: JSON.stringify({ topic: "free", history: [], message: "hi" }),
+    });
+    const events = await readNdjson(res);
+    assert.deepStrictEqual(events, [{ type: "error" }]);
+  });
+});

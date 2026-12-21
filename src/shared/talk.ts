@@ -1,0 +1,86 @@
+import { z } from "zod/mini";
+import type { unitKindSchema } from "./cards.ts";
+
+const talkTopicIdSchema = z.enum([
+  "free",
+  "introductions",
+  "restaurant",
+  "shopping",
+  "directions",
+  "weekend",
+]);
+export type TalkTopicId = z.infer<typeof talkTopicIdSchema>;
+
+export type TalkTopic = { id: TalkTopicId; label: string; situation: string };
+
+export const TALK_TOPICS: readonly TalkTopic[] = [
+  { id: "free", label: "Free talk", situation: "a free-flowing conversation about anything" },
+  {
+    id: "introductions",
+    label: "Introducing yourself",
+    situation: "introducing yourself to someone new",
+  },
+  {
+    id: "restaurant",
+    label: "At a restaurant",
+    situation: "ordering food and drink at a restaurant",
+  },
+  { id: "shopping", label: "Shopping", situation: "shopping for something in a store" },
+  { id: "directions", label: "Asking the way", situation: "asking someone for directions" },
+  { id: "weekend", label: "Weekend plans", situation: "talking about weekend plans" },
+];
+
+export function talkTopicById(id: TalkTopicId): TalkTopic {
+  const topic = TALK_TOPICS.find((candidate) => candidate.id === id);
+  if (!topic) throw new Error(`unknown talk topic "${id}"`);
+  return topic;
+}
+
+const talkRoleSchema = z.enum(["user", "partner"]);
+const talkTurnSchema = z.object({ role: talkRoleSchema, text: z.string() });
+export type TalkTurn = z.infer<typeof talkTurnSchema>;
+
+export const TALK_MAX_TURNS = 60;
+export const TALK_MAX_LINE_LENGTH = 500;
+
+export const talkStartRequestSchema = z.object({ topic: talkTopicIdSchema });
+export const talkReplyRequestSchema = z.object({
+  topic: talkTopicIdSchema,
+  history: z.array(talkTurnSchema),
+  message: z.string(),
+});
+
+export const talkStreamEventSchema = z.union([
+  z.object({ type: z.literal("delta"), text: z.string() }),
+  z.object({ type: z.literal("done") }),
+  z.object({ type: z.literal("error") }),
+]);
+export type TalkStreamEvent = z.infer<typeof talkStreamEventSchema>;
+
+export const talkConfigSchema = z.object({ enabled: z.boolean() });
+export type TalkConfigData = z.infer<typeof talkConfigSchema>;
+
+export function buildPartnerInstructions(topic: TalkTopic): string {
+  return [
+    "You are a friendly Japanese conversation partner for a learner studying for JLPT N4.",
+    "Speak polite です／ます Japanese.",
+    "Use only N4 grammar and vocabulary or simpler.",
+    "Reply with one or two short sentences.",
+    "Usually end your reply with a question.",
+    `The topic is: ${topic.situation}.`,
+    "Prefer the words and grammar the learner already knows, listed below, and bring in at most one new word or pattern this turn.",
+    "Do not lecture the learner about mistakes: if their line has an error, repeat it back correctly as a natural part of your reply.",
+    "If the learner's line does not make sense, ask them to say it again.",
+    "Output plain Japanese only: no romaji, no English, no lists, no markup, no emoji.",
+  ].join(" ");
+}
+
+export type KnownWord = { kind: z.infer<typeof unitKindSchema>; text: string };
+
+export function buildLearnerNote(words: readonly KnownWord[]): string {
+  if (words.length === 0) {
+    return "The learner has not yet learned any words or grammar patterns.";
+  }
+  const lines = words.map((word) => `${word.text} (${word.kind})`);
+  return `The learner already knows these words and patterns: ${lines.join(", ")}.`;
+}

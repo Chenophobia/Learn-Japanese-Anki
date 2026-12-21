@@ -1,0 +1,4 @@
+$ node scripts/check-docs.mjs
+docs: ok (11 pages)
+
+exit 0
