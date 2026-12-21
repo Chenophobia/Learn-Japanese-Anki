@@ -70,8 +70,12 @@ export const talkConfigSchema = z.object({
   enabled: z.boolean(),
   speechEnabled: z.boolean(),
   voice: z.union([z.string(), z.null()]),
+  transcribeEnabled: z.boolean(),
 });
 export type TalkConfigData = z.infer<typeof talkConfigSchema>;
+
+export const talkTranscribeResponseSchema = z.object({ text: z.string() });
+export type TalkTranscribeResponse = z.infer<typeof talkTranscribeResponseSchema>;
 
 export const talkReviewRequestSchema = z.object({
   topic: talkTopicIdSchema,

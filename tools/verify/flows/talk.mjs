@@ -6,6 +6,7 @@ import {
   startStandInClaude,
 } from "../lib/stand-in-claude.mjs";
 import { startStandInVoicevox } from "../lib/stand-in-voicevox.mjs";
+import { startStandInWhisper } from "../lib/stand-in-whisper.mjs";
 
 const STARTER = '[data-testid="talk-starter"]';
 const PARTNER_TURN = '[data-testid="talk-turn"][data-role="partner"]';
@@ -14,6 +15,8 @@ const SEND = '[data-testid="talk-send"]';
 const STOP = '[data-testid="talk-stop"]';
 const NEW_TALK = '[data-testid="talk-new"]';
 const INPUT = '[data-testid="talk-input"]';
+const MIC = '[data-testid="talk-mic"]';
+const ERROR = '[data-testid="talk-error"]';
 const NOT_SET_UP = '[data-testid="talk-not-set-up"]';
 const END_REVIEW = '[data-testid="talk-end-review"]';
 const REVIEW = '[data-testid="talk-review"]';
@@ -73,6 +76,36 @@ async function waitForCount(cdp, selector, atLeast, label) {
 
 async function waitForStreamingDone(cdp, label) {
   await waitFor(() => cdp.evalExpr(`!document.querySelector(${JSON.stringify(STOP)})`), { label });
+}
+
+function centerOf(cdp, selector) {
+  return cdp.evalExpr(`
+    (() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) throw new Error("element not found for hold");
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()
+  `);
+}
+
+function attrOf(cdp, selector, attr) {
+  return cdp.evalExpr(
+    `document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(attr)})`,
+  );
+}
+
+function textOf(cdp, selector) {
+  return cdp.evalExpr(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ""`);
+}
+
+async function startTalk(cdp, base, user, topic) {
+  await signIn(cdp, base, user);
+  await cdp.navigate(`${base}/talk`);
+  await waitForCount(cdp, STARTER, 6, "six starters shown");
+  await click(cdp, `[data-testid="talk-starter"][data-topic="${topic}"]`);
+  await waitForCount(cdp, PARTNER_TURN, 1, "partner speaks first");
+  await waitForStreamingDone(cdp, "the opening line finished streaming");
 }
 
 async function signIn(cdp, base, user) {
@@ -411,6 +444,148 @@ async function assertNothingToCorrect(cdp, log, shot, repoRoot, dataDir, user) {
   }
 }
 
+async function assertVoiceFlow(cdp, log, shot, repoRoot, dataDir, user, browser, browserContextId) {
+  const claude = await startStandInClaude();
+  const voicevox = await startStandInVoicevox();
+  const whisper = await startStandInWhisper();
+  const port = await findFreePort();
+  const server = await startServer(repoRoot, dataDir, port, {
+    ANTHROPIC_API_KEY: "fake-verify-key",
+    ANTHROPIC_BASE_URL: claude.url,
+    VOICEVOX_URL: voicevox.url,
+    VOICEVOX_SPEAKER: String(voicevox.speakerId),
+    WHISPER_URL: whisper.url,
+  });
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    await browser.send("Browser.setPermission", {
+      permission: { name: "microphone" },
+      setting: "granted",
+      origin: base,
+      browserContextId,
+    });
+    await startTalk(cdp, base, user, "restaurant");
+
+    await waitFor(() => (synthRequests(voicevox).length >= 1 ? true : null), {
+      label: "the opening line is sent for speech",
+      timeoutMs: 8000,
+    });
+    const beforeMicPress = synthRequests(voicevox).length;
+
+    const point = await centerOf(cdp, MIC);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: point.x,
+      y: point.y,
+      button: "left",
+      clickCount: 1,
+    });
+    await waitFor(
+      async () => ((await attrOf(cdp, MIC, "data-recording")) === "true" ? true : null),
+      {
+        label: "the mic shows it is recording while held",
+      },
+    );
+    await waitFor(async () => ((await present(cdp, SPEAKING)) ? null : true), {
+      label: "pressing the mic stops the partner's speech",
+    });
+    await sleep(300);
+    const afterMicPress = synthRequests(voicevox).length;
+    if (afterMicPress !== beforeMicPress) {
+      throw new Error(
+        `pressing the mic should stop speech, not request more of it: ${beforeMicPress} -> ${afterMicPress}`,
+      );
+    }
+    await log("step 6: pressing the mic stops the partner's speech that was playing (LJA-20)");
+
+    const liveLabel = await textOf(cdp, MIC);
+    if (!/\d/.test(liveLabel)) {
+      throw new Error(`expected the live mic button to show elapsed seconds, found "${liveLabel}"`);
+    }
+    await log("step 1: holding the mic records and shows a live indicator with elapsed seconds");
+    await shot("04-mic-recording");
+    await sleep(1000);
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: point.x,
+      y: point.y,
+      button: "left",
+      clickCount: 1,
+    });
+
+    await waitFor(async () => ((await textOf(cdp, MIC)).includes("Listening") ? true : null), {
+      label: "the page shows a listening state while transcribing",
+    });
+    await log("step 3: releasing shows a short listening state while the clip is transcribed");
+    await shot("05-mic-listening");
+
+    await waitForCount(cdp, USER_TURN, 1, "the spoken line is added as the user's line");
+    const spoken = await textOf(cdp, USER_TURN);
+    if (!spoken.includes(whisper.text)) {
+      throw new Error(`expected the spoken line "${whisper.text}", found "${spoken}"`);
+    }
+    await waitForCount(cdp, PARTNER_TURN, 2, "the partner replies to the spoken line");
+    await waitForStreamingDone(cdp, "the reply to the spoken line finished streaming");
+    await log("step 2: the transcribed line is sent to the partner and the partner replies");
+    await shot("06-mic-sent");
+  } finally {
+    await stopServer(server);
+    await whisper.close();
+    await voicevox.close();
+    await claude.close();
+  }
+}
+
+async function assertMicRefused(
+  cdp,
+  log,
+  shot,
+  repoRoot,
+  dataDir,
+  user,
+  browser,
+  browserContextId,
+) {
+  const claude = await startStandInClaude();
+  const whisper = await startStandInWhisper();
+  const port = await findFreePort();
+  const server = await startServer(repoRoot, dataDir, port, {
+    ANTHROPIC_API_KEY: "fake-verify-key",
+    ANTHROPIC_BASE_URL: claude.url,
+    WHISPER_URL: whisper.url,
+  });
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    await browser.send("Browser.setPermission", {
+      permission: { name: "microphone" },
+      setting: "denied",
+      origin: base,
+      browserContextId,
+    });
+    await startTalk(cdp, base, user, "free");
+
+    await cdp.clickOn(`document.querySelector(${JSON.stringify(MIC)})`);
+    await waitFor(
+      async () => ((await textOf(cdp, ERROR)).toLowerCase().includes("microphone") ? true : null),
+      { label: "a one-line microphone error is shown when permission is refused" },
+    );
+    await log("step 7: a refused microphone shows a one-line message");
+    await shot("07-mic-refused");
+
+    await cdp.evalExpr(setReactValue(INPUT, "こんにちは"));
+    const sendDisabled = await cdp.evalExpr(
+      `document.querySelector(${JSON.stringify(SEND)})?.disabled ?? true`,
+    );
+    if (sendDisabled) throw new Error("Send should be usable after a refused microphone");
+    await log("step 7: typing still works after the microphone is refused");
+  } finally {
+    await stopServer(server);
+    await whisper.close();
+    await claude.close();
+  }
+}
+
 async function runIsolated(cdpPort, body) {
   const tab = await openIsolatedTab(cdpPort, CdpSession);
   const freshCdp = new CdpSession(tab.webSocketDebuggerUrl);
@@ -418,7 +593,7 @@ async function runIsolated(cdpPort, body) {
   await freshCdp.send("Page.enable");
   await freshCdp.send("Runtime.enable");
   try {
-    await body(freshCdp);
+    await body(freshCdp, tab.browser, tab.browserContextId);
   } finally {
     freshCdp.close();
     await tab.close();
@@ -427,6 +602,9 @@ async function runIsolated(cdpPort, body) {
 
 export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) {
   await assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user);
+  await runIsolated(cdpPort, (freshCdp, browser, browserContextId) =>
+    assertVoiceFlow(freshCdp, log, shot, repoRoot, dataDir, user, browser, browserContextId),
+  );
   await runIsolated(cdpPort, (freshCdp) =>
     assertSpeechDisabled(freshCdp, log, shot, repoRoot, dataDir, user),
   );
@@ -435,5 +613,8 @@ export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) 
   );
   await runIsolated(cdpPort, (freshCdp) =>
     assertNothingToCorrect(freshCdp, log, shot, repoRoot, dataDir, user),
+  );
+  await runIsolated(cdpPort, (freshCdp, browser, browserContextId) =>
+    assertMicRefused(freshCdp, log, shot, repoRoot, dataDir, user, browser, browserContextId),
   );
 }

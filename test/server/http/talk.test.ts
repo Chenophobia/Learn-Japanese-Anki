@@ -11,6 +11,7 @@ import { resetVoiceNameCacheForTests } from "../../../src/server/talk.ts";
 import { talkStreamEventSchema } from "../../../src/shared/talk.ts";
 import { startStandInClaude } from "../../support/stand-in-claude.ts";
 import { startStandInVoicevox } from "../../support/stand-in-voicevox.ts";
+import { startStandInWhisper } from "../../support/stand-in-whisper.ts";
 import { clientFixture, serve } from "./serve.ts";
 
 const standInRequestSchema = z.object({
@@ -24,18 +25,21 @@ let server: Server;
 let db: Db;
 let standIn: Awaited<ReturnType<typeof startStandInClaude>>;
 let voicevox: Awaited<ReturnType<typeof startStandInVoicevox>>;
+let whisper: Awaited<ReturnType<typeof startStandInWhisper>>;
 let nextUsername = 0;
 
 before(async () => {
   ({ base, server, db } = await serve(clientFixture()));
   standIn = await startStandInClaude();
   voicevox = await startStandInVoicevox({ name: "Stand-in Voice", speakerId: 16 });
+  whisper = await startStandInWhisper();
 });
 
 after(async () => {
   server.close();
   await standIn.close();
   await voicevox.close();
+  await whisper.close();
 });
 
 beforeEach(() => {
@@ -45,11 +49,14 @@ beforeEach(() => {
   delete process.env.TALK_DAILY_TURNS;
   delete process.env.VOICEVOX_URL;
   delete process.env.VOICEVOX_SPEAKER;
+  delete process.env.WHISPER_URL;
   resetVoiceNameCacheForTests();
   standIn.requests.length = 0;
   standIn.setBehavior({ kind: "reply", chunks: ["こんにちは", "、元気ですか。"] });
   voicevox.requests.length = 0;
   voicevox.setBehavior({ kind: "ok" });
+  whisper.requests.length = 0;
+  whisper.setBehavior({ kind: "reply", text: "こんにちは" });
 });
 
 afterEach(() => {
@@ -59,6 +66,7 @@ afterEach(() => {
   delete process.env.TALK_DAILY_TURNS;
   delete process.env.VOICEVOX_URL;
   delete process.env.VOICEVOX_SPEAKER;
+  delete process.env.WHISPER_URL;
 });
 
 function enableVoicevox() {
@@ -170,6 +178,7 @@ describe("GET /api/talk/config", () => {
       enabled: true,
       speechEnabled: false,
       voice: null,
+      transcribeEnabled: false,
     });
   });
 
@@ -182,6 +191,19 @@ describe("GET /api/talk/config", () => {
       enabled: true,
       speechEnabled: true,
       voice: "Stand-in Voice",
+      transcribeEnabled: false,
+    });
+  });
+
+  it("reports transcription enabled when WHISPER_URL is set", async () => {
+    process.env.WHISPER_URL = whisper.url;
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
+    assert.deepStrictEqual(await res.json(), {
+      enabled: true,
+      speechEnabled: false,
+      voice: null,
+      transcribeEnabled: true,
     });
   });
 
@@ -193,6 +215,7 @@ describe("GET /api/talk/config", () => {
       enabled: false,
       speechEnabled: false,
       voice: null,
+      transcribeEnabled: false,
     });
 
     const startRes = await fetch(`${base}/api/talk/start`, {
@@ -377,6 +400,81 @@ describe("POST /api/talk/start and /api/talk/reply", () => {
     });
     const events = await readNdjson(res);
     assert.deepStrictEqual(events, [{ type: "error" }]);
+  });
+});
+
+describe("POST /api/talk/transcribe", () => {
+  function postClip(body: BodyInit, cookie: string, origin = base) {
+    return fetch(`${base}/api/talk/transcribe`, {
+      method: "POST",
+      headers: { "content-type": "audio/webm", origin, cookie },
+      body,
+    });
+  }
+
+  it("asks Whisper for Japanese JSON and returns the trimmed text", async () => {
+    process.env.WHISPER_URL = whisper.url;
+    whisper.setBehavior({ kind: "reply", text: " こんにちは \n" });
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie);
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(await res.json(), { text: "こんにちは" });
+    assert.strictEqual(whisper.requests.length, 1);
+    const request = first(whisper.requests);
+    assert.strictEqual(request.language, "ja");
+    assert.strictEqual(request.responseFormat, "json");
+    assert.strictEqual(request.hasFile, true);
+  });
+
+  it("refuses a clip over 2 MB with 413 and forwards nothing", async () => {
+    process.env.WHISPER_URL = whisper.url;
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array(2 * 1024 * 1024 + 1), cookie);
+    assert.strictEqual(res.status, 413);
+    assert.strictEqual(whisper.requests.length, 0);
+  });
+
+  it("404s with WHISPER_URL unset", async () => {
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie);
+    assert.strictEqual(res.status, 404);
+    assert.strictEqual(whisper.requests.length, 0);
+  });
+
+  it("502s when Whisper answers with an error, adding no text", async () => {
+    process.env.WHISPER_URL = whisper.url;
+    whisper.setBehavior({ kind: "status", status: 500 });
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie);
+    assert.strictEqual(res.status, 502);
+    const body: unknown = await res.json();
+    assert.deepStrictEqual(body, { error: "Could not reach the voice service." });
+  });
+
+  it("502s when Whisper is unreachable", async () => {
+    process.env.WHISPER_URL = "http://127.0.0.1:1";
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie);
+    assert.strictEqual(res.status, 502);
+  });
+
+  it("401s when signed out", async () => {
+    process.env.WHISPER_URL = whisper.url;
+    const res = await fetch(`${base}/api/talk/transcribe`, {
+      method: "POST",
+      headers: { "content-type": "audio/webm", origin: base },
+      body: new Uint8Array([1, 2, 3, 4]),
+    });
+    assert.strictEqual(res.status, 401);
+    assert.strictEqual(whisper.requests.length, 0);
+  });
+
+  it("refuses a cross-origin request", async () => {
+    process.env.WHISPER_URL = whisper.url;
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie, "https://evil.example");
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(whisper.requests.length, 0);
   });
 });
 

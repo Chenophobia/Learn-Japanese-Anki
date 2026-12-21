@@ -11,6 +11,7 @@ import {
   type TalkConfigData,
   type TalkStreamEvent,
   type TalkTopicId,
+  type TalkTranscribeResponse,
   talkHistoryValid,
   talkReplyRequestSchema,
   talkReviewRequestSchema,
@@ -48,6 +49,7 @@ import {
   talkVoiceName,
 } from "../talk.ts";
 import { utcDayStart } from "../utc-day.ts";
+import { MAX_CLIP_BYTES, transcribe, whisperUrl } from "../whisper.ts";
 import {
   clearedSessionCookieHeader,
   parseCookies,
@@ -76,16 +78,20 @@ const rateBodySchema = z.object({
   rating: z.literal([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy]),
 });
 
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+async function readBodyBytes(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     if (!Buffer.isBuffer(chunk)) throw new Error("request body is not bytes");
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new Error("body too large");
+    if (size > maxBytes) throw new Error("body too large");
     chunks.push(chunk);
   }
-  const text = Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  const text = (await readBodyBytes(req, MAX_BODY_BYTES)).toString("utf8");
   if (!text) return {};
   const body: unknown = JSON.parse(text);
   return body;
@@ -259,6 +265,7 @@ async function handleTalkConfig(config: AppConfig, req: IncomingMessage, res: Se
     enabled: talkEnabled(),
     speechEnabled: speechEnabled(),
     voice: await talkVoiceName(),
+    transcribeEnabled: Boolean(whisperUrl()),
   } satisfies TalkConfigData);
 }
 
@@ -398,6 +405,37 @@ async function handleTalkReview(config: AppConfig, req: IncomingMessage, res: Se
   sendJson(res, 200, outcome.review);
 }
 
+async function handleTalkTranscribe(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  if (rejectCrossOrigin(req, res)) return;
+  const user = await requireUser(config, req, res);
+  if (!user) return;
+  const url = whisperUrl();
+  if (url === undefined) {
+    sendJson(res, 404, { error: "Talk transcription is not set up on this server." });
+    return;
+  }
+  let bytes: Buffer;
+  try {
+    bytes = await readBodyBytes(req, MAX_CLIP_BYTES);
+  } catch (error) {
+    if (error instanceof Error && error.message === "body too large") {
+      sendJson(res, 413, { error: "That clip is too large." });
+      return;
+    }
+    throw error;
+  }
+  const result = await transcribe({
+    url,
+    bytes,
+    contentType: req.headers["content-type"] ?? "application/octet-stream",
+  });
+  if (!result.ok) {
+    sendJson(res, 502, { error: "Could not reach the voice service." });
+    return;
+  }
+  sendJson(res, 200, { text: result.text } satisfies TalkTranscribeResponse);
+}
+
 async function handleLogout(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   if (rejectCrossOrigin(req, res)) return;
   const sessionId = parseCookies(req.headers.cookie).get(SESSION_COOKIE);
@@ -445,6 +483,10 @@ async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerRe
   }
   if (url.pathname === "/api/talk/reply") {
     await handleTalkReply(config, req, res);
+    return;
+  }
+  if (url.pathname === "/api/talk/transcribe") {
+    await handleTalkTranscribe(config, req, res);
     return;
   }
   if (url.pathname === "/api/talk/review") {

@@ -13,6 +13,7 @@ import {
   talkConfigSchema,
   talkReviewSchema,
   talkStreamEventSchema,
+  talkTranscribeResponseSchema,
 } from "../../shared/talk.ts";
 import { createSpeechQueue, type SpeechQueue } from "../audio/talkSpeech.ts";
 import { useAutoPlaySound } from "../audio/useAutoPlaySound.ts";
@@ -22,6 +23,27 @@ import { VoiceCredit } from "../components/VoiceCredit.tsx";
 import { useAuthedJson } from "../shell/useAuthedJson.ts";
 
 type ChatTurn = { id: number; role: TalkTurn["role"]; text: string };
+
+type MicState =
+  | { kind: "idle" }
+  | { kind: "recording"; startedAt: number }
+  | { kind: "transcribing" };
+
+const MIN_CLIP_MS = 400;
+const MAX_CLIP_MS = 30000;
+const MIC_ERROR_MESSAGE = "Couldn't use the microphone. Type instead.";
+const NO_SPEECH_MESSAGE = "I didn't catch that.";
+const VOICE_ERROR_MESSAGE = "Could not reach the voice service.";
+
+function micLabel(micState: MicState, elapsed: number): string {
+  if (micState.kind === "recording") return `Recording ${elapsed}s`;
+  if (micState.kind === "transcribing") return "Listening…";
+  return "Hold to talk";
+}
+
+function activeElementIsTalkInput(): boolean {
+  return document.activeElement?.getAttribute("data-testid") === "talk-input";
+}
 
 type TalkRequest =
   | { kind: "start"; topic: TalkTopicId }
@@ -301,6 +323,11 @@ function ActiveTalkFooter({
   atLimit,
   speechEnabled,
   voice,
+  transcribeEnabled,
+  micState,
+  micText,
+  onMicDown,
+  onMicUp,
 }: {
   voiceUnavailable: boolean;
   error: string | null;
@@ -314,7 +341,13 @@ function ActiveTalkFooter({
   atLimit: boolean;
   speechEnabled: boolean;
   voice: string | null;
+  transcribeEnabled: boolean;
+  micState: MicState;
+  micText: string;
+  onMicDown: () => void;
+  onMicUp: () => void;
 }) {
+  const micBusy = micState.kind !== "idle";
   return (
     <>
       {voiceUnavailable && (
@@ -357,12 +390,28 @@ function ActiveTalkFooter({
           type="text"
           value={input}
           onChange={(event) => onInputChange(event.target.value)}
-          disabled={isStreaming}
+          disabled={isStreaming || micBusy}
           maxLength={TALK_MAX_LINE_LENGTH}
           placeholder="Type in Japanese…"
           aria-label="Your message"
           className="border-hairline bg-surface text-ink focus-visible:ring-accent flex-1 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
         />
+        {transcribeEnabled && (
+          <button
+            type="button"
+            data-testid="talk-mic"
+            data-recording={micState.kind === "recording" ? "true" : "false"}
+            disabled={isStreaming || micState.kind === "transcribing"}
+            aria-label="Hold to talk"
+            onPointerDown={onMicDown}
+            onPointerUp={onMicUp}
+            onPointerLeave={onMicUp}
+            onPointerCancel={onMicUp}
+            className="border-hairline text-ink focus-visible:ring-accent shrink-0 rounded-lg border px-3 py-2 text-sm font-medium transition-colors select-none hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 data-[recording=true]:border-red-500 data-[recording=true]:text-red-600 dark:hover:bg-white/10 dark:data-[recording=true]:text-red-400"
+          >
+            {micText}
+          </button>
+        )}
         {isStreaming ? (
           <button
             type="button"
@@ -376,7 +425,7 @@ function ActiveTalkFooter({
           <button
             type="submit"
             data-testid="talk-send"
-            disabled={atLimit || input.trim().length === 0}
+            disabled={atLimit || micBusy || input.trim().length === 0}
             className="bg-ink text-paper focus-visible:ring-accent shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
           >
             Send
@@ -488,6 +537,8 @@ export function Talk() {
   const [review, setReview] = useState<TalkReview | null>(null);
   const [reviewPending, setReviewPending] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [micState, setMicState] = useState<MicState>({ kind: "idle" });
+  const [elapsed, setElapsed] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const accumRef = useRef("");
   const idRef = useRef(0);
@@ -498,6 +549,15 @@ export function Talk() {
   const soundOnRef = useRef(soundOn);
   const speechEnabledRef = useRef(false);
   const queueRef = useRef<SpeechQueue | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startedAtRef = useRef(0);
+  const heldRef = useRef(false);
+  const startRef = useRef<() => void>(() => {});
+  const stopRef = useRef<() => void>(() => {});
   if (queueRef.current === null) {
     queueRef.current = createSpeechQueue({
       onSpeaking: (item) =>
@@ -513,6 +573,9 @@ export function Talk() {
     () => () => {
       abortRef.current?.abort();
       queue.stopAll();
+      if (autoStopRef.current !== null) clearTimeout(autoStopRef.current);
+      if (tickRef.current !== null) clearInterval(tickRef.current);
+      for (const track of streamRef.current?.getTracks() ?? []) track.stop();
     },
     [queue],
   );
@@ -628,18 +691,25 @@ export function Talk() {
     void runStream({ kind: "start", topic: id });
   }
 
-  function send() {
-    if (isStreaming || topic === null) return;
-    const line = input.trim();
+  function appendUserLine(line: string) {
+    if (topic === null) return;
     if (line.length === 0 || line.length > TALK_MAX_LINE_LENGTH) return;
     if (turns.length >= TALK_MAX_TURNS) return;
     queue.stopAll();
     const history = turns.map((turn) => ({ role: turn.role, text: turn.text }));
     setTurns((prev) => [...prev, makeTurn("user", line)]);
-    setInput("");
     setError(null);
     setPending(null);
     void runStream({ kind: "reply", topic, history, message: line });
+  }
+
+  function send() {
+    if (isStreaming || topic === null) return;
+    const line = input.trim();
+    if (line.length === 0 || line.length > TALK_MAX_LINE_LENGTH) return;
+    if (turns.length >= TALK_MAX_TURNS) return;
+    setInput("");
+    appendUserLine(line);
   }
 
   async function requestReview() {
@@ -657,6 +727,139 @@ export function Talk() {
     setEnded(true);
     void requestReview();
   }
+
+  function clearMicTimers() {
+    if (autoStopRef.current !== null) {
+      clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
+    if (tickRef.current !== null) {
+      clearInterval(tickRef.current);
+      tickRef.current = null;
+    }
+  }
+
+  function stopTracks() {
+    for (const track of streamRef.current?.getTracks() ?? []) track.stop();
+    streamRef.current = null;
+  }
+
+  async function transcribeClip(blob: Blob, mimeType: string) {
+    try {
+      const res = await fetch("/api/talk/transcribe", {
+        method: "POST",
+        headers: { "content-type": mimeType },
+        body: blob,
+      });
+      if (res.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+      const raw: unknown = res.ok ? await res.json() : null;
+      const parsed = talkTranscribeResponseSchema.safeParse(raw);
+      if (!parsed.success) {
+        setError(VOICE_ERROR_MESSAGE);
+        setMicState({ kind: "idle" });
+        return;
+      }
+      const text = parsed.data.text.trim();
+      setMicState({ kind: "idle" });
+      if (text.length === 0) {
+        setError(NO_SPEECH_MESSAGE);
+        return;
+      }
+      appendUserLine(text);
+    } catch {
+      setError(VOICE_ERROR_MESSAGE);
+      setMicState({ kind: "idle" });
+    }
+  }
+
+  async function finishRecording(recorder: MediaRecorder) {
+    recorderRef.current = null;
+    const chunks = chunksRef.current;
+    chunksRef.current = [];
+    if (Date.now() - startedAtRef.current < MIN_CLIP_MS) {
+      setMicState({ kind: "idle" });
+      return;
+    }
+    setMicState({ kind: "transcribing" });
+    await transcribeClip(new Blob(chunks, { type: recorder.mimeType }), recorder.mimeType);
+  }
+
+  async function startRecording() {
+    if (!config?.transcribeEnabled) return;
+    if (topic === null || micState.kind !== "idle" || isStreaming) return;
+    if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
+      setError(MIC_ERROR_MESSAGE);
+      return;
+    }
+    queue.stopAll();
+    heldRef.current = true;
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      heldRef.current = false;
+      setError(MIC_ERROR_MESSAGE);
+      return;
+    }
+    if (!heldRef.current) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+    streamRef.current = stream;
+    chunksRef.current = [];
+    const recorder = new MediaRecorder(stream);
+    recorderRef.current = recorder;
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunksRef.current.push(event.data);
+    };
+    recorder.onstop = () => void finishRecording(recorder);
+    recorder.start();
+    const startedAt = Date.now();
+    startedAtRef.current = startedAt;
+    setElapsed(0);
+    setError(null);
+    setMicState({ kind: "recording", startedAt });
+    tickRef.current = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 250);
+    autoStopRef.current = setTimeout(() => stopRecording(), MAX_CLIP_MS);
+  }
+
+  function stopRecording() {
+    if (recorderRef.current === null && !heldRef.current) return;
+    heldRef.current = false;
+    clearMicTimers();
+    stopTracks();
+    const recorder = recorderRef.current;
+    if (recorder !== null && recorder.state !== "inactive") recorder.stop();
+    else setMicState({ kind: "idle" });
+  }
+
+  startRef.current = () => void startRecording();
+  stopRef.current = stopRecording;
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.code !== "Space" || event.repeat) return;
+      if (activeElementIsTalkInput()) return;
+      event.preventDefault();
+      startRef.current();
+    }
+    function onKeyUp(event: KeyboardEvent) {
+      if (event.code !== "Space") return;
+      if (activeElementIsTalkInput()) return;
+      stopRef.current();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, []);
 
   function stop() {
     queue.stopAll();
@@ -714,6 +917,7 @@ export function Talk() {
   const speechOn = config.speechEnabled && soundOn;
   const streamingSpeakingIndex =
     speaking?.turnId === streamingPartnerIdRef.current ? speaking.index : null;
+  const micText = micLabel(micState, elapsed);
 
   return (
     <div className="flex flex-col gap-3">
@@ -775,6 +979,11 @@ export function Talk() {
           atLimit={atLimit}
           speechEnabled={config.speechEnabled}
           voice={config.voice}
+          transcribeEnabled={config.transcribeEnabled}
+          micState={micState}
+          micText={micText}
+          onMicDown={() => void startRecording()}
+          onMicUp={stopRecording}
         />
       )}
     </div>
