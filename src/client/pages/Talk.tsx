@@ -955,9 +955,22 @@ export function Talk() {
               data-testid="talk-end-review"
               onClick={endAndReview}
               disabled={isStreaming || userTurnCount < TALK_REVIEW_MIN_USER_LINES}
-              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent inline-flex min-h-11 items-center justify-center rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 sm:px-3 dark:hover:bg-white/10"
+              aria-label="End and review"
+              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 sm:px-3 dark:hover:bg-white/10"
             >
-              End and review
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="h-5 w-5 sm:hidden"
+              >
+                <path d="M4 12.5l5 5L20 6" />
+              </svg>
+              <span className="hidden sm:inline">End and review</span>
             </button>
           )}
           {config.speechEnabled && <AutoPlayToggle on={soundOn} onToggle={toggleSound} />}
@@ -965,9 +978,22 @@ export function Talk() {
             type="button"
             data-testid="talk-new"
             onClick={newTalk}
-            className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent inline-flex min-h-11 items-center justify-center rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10"
+            aria-label="New talk"
+            className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10"
           >
-            New talk
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="h-5 w-5 sm:hidden"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span className="hidden sm:inline">New talk</span>
           </button>
         </div>
       </div>
