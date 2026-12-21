@@ -57,8 +57,14 @@ export const talkStreamEventSchema = z.union([
 ]);
 export type TalkStreamEvent = z.infer<typeof talkStreamEventSchema>;
 
-export const talkConfigSchema = z.object({ enabled: z.boolean() });
+export const talkConfigSchema = z.object({
+  enabled: z.boolean(),
+  transcribeEnabled: z.boolean(),
+});
 export type TalkConfigData = z.infer<typeof talkConfigSchema>;
+
+export const talkTranscribeResponseSchema = z.object({ text: z.string() });
+export type TalkTranscribeResponse = z.infer<typeof talkTranscribeResponseSchema>;
 
 export function buildPartnerInstructions(topic: TalkTopic): string {
   return [

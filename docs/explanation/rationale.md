@@ -77,6 +77,8 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Starting a talk and sending a reply are two endpoints, not one with a mode flag.** Starting carries no user line and does not count against the daily cap; replying does, and the two need different validation.
 - **A refusal or a reply cut off by `max_tokens` ends the stream as one `error` event with nothing committed.** The partial text already sent to the browser is dropped there too, so a cut-off reply never reaches the talk as if it were complete.
 - **The daily turn count lives in memory, per user, keyed to the UTC day boundary the streak and the new-card cap already use.** It is not persisted, so it does not survive a restart, matching a talk's own lack of persistence.
+- **The browser posts the raw clip bytes with the recorder's own content type; the server builds the one multipart request whisper-server needs.** No inbound multipart parser is added, and the clip is still passed on untouched with its content type, so there is nothing extra to get wrong on the way in.
+- **Pressing the mic adds no "stop any playing speech" hook.** Speech playback (LJA-20) is not merged, so there is nothing to stop today; a speculative interface for an unmerged feature would be unused code.
 
 ## Look and feel
 

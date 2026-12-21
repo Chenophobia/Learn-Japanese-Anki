@@ -9,6 +9,7 @@ import { first } from "../../../src/server/db/rows.ts";
 import { cards, chapters, units, userCards, users } from "../../../src/server/db/schema.ts";
 import { talkStreamEventSchema } from "../../../src/shared/talk.ts";
 import { startStandInClaude } from "../../support/stand-in-claude.ts";
+import { startStandInWhisper } from "../../support/stand-in-whisper.ts";
 import { clientFixture, serve } from "./serve.ts";
 
 const standInRequestSchema = z.object({
@@ -149,14 +150,22 @@ describe("GET /api/talk/config", () => {
     const res = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.headers.get("cache-control"), "no-store");
-    assert.deepStrictEqual(await res.json(), { enabled: true });
+    assert.deepStrictEqual(await res.json(), { enabled: true, transcribeEnabled: false });
+  });
+
+  it("reports transcription enabled when WHISPER_URL is set", async () => {
+    process.env.WHISPER_URL = "http://127.0.0.1:9";
+    const { cookie } = await signedInUser();
+    const res = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
+    assert.deepStrictEqual(await res.json(), { enabled: true, transcribeEnabled: true });
+    delete process.env.WHISPER_URL;
   });
 
   it("reports disabled with no key, and the start endpoint then calls Claude never", async () => {
     delete process.env.ANTHROPIC_API_KEY;
     const { cookie } = await signedInUser();
     const configRes = await fetch(`${base}/api/talk/config`, { headers: { cookie } });
-    assert.deepStrictEqual(await configRes.json(), { enabled: false });
+    assert.deepStrictEqual(await configRes.json(), { enabled: false, transcribeEnabled: false });
 
     const startRes = await fetch(`${base}/api/talk/start`, {
       method: "POST",
@@ -340,5 +349,96 @@ describe("POST /api/talk/start and /api/talk/reply", () => {
     });
     const events = await readNdjson(res);
     assert.deepStrictEqual(events, [{ type: "error" }]);
+  });
+});
+
+describe("POST /api/talk/transcribe", () => {
+  let whisper: Awaited<ReturnType<typeof startStandInWhisper>>;
+
+  before(async () => {
+    whisper = await startStandInWhisper();
+  });
+
+  after(async () => {
+    await whisper.close();
+  });
+
+  beforeEach(() => {
+    process.env.WHISPER_URL = whisper.url;
+    whisper.requests.length = 0;
+    whisper.setBehavior({ kind: "reply", text: "こんにちは" });
+  });
+
+  afterEach(() => {
+    delete process.env.WHISPER_URL;
+  });
+
+  function postClip(body: BodyInit, cookie: string, origin = base) {
+    return fetch(`${base}/api/talk/transcribe`, {
+      method: "POST",
+      headers: { "content-type": "audio/webm", origin, cookie },
+      body,
+    });
+  }
+
+  it("asks Whisper for Japanese JSON and returns the trimmed text", async () => {
+    whisper.setBehavior({ kind: "reply", text: " こんにちは \n" });
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie);
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(await res.json(), { text: "こんにちは" });
+    assert.strictEqual(whisper.requests.length, 1);
+    const request = first(whisper.requests);
+    assert.strictEqual(request.language, "ja");
+    assert.strictEqual(request.responseFormat, "json");
+    assert.strictEqual(request.hasFile, true);
+  });
+
+  it("refuses a clip over 2 MB with 413 and forwards nothing", async () => {
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array(2 * 1024 * 1024 + 1), cookie);
+    assert.strictEqual(res.status, 413);
+    assert.strictEqual(whisper.requests.length, 0);
+  });
+
+  it("404s with WHISPER_URL unset", async () => {
+    delete process.env.WHISPER_URL;
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie);
+    assert.strictEqual(res.status, 404);
+    assert.strictEqual(whisper.requests.length, 0);
+  });
+
+  it("502s when Whisper answers with an error, adding no text", async () => {
+    whisper.setBehavior({ kind: "status", status: 500 });
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie);
+    assert.strictEqual(res.status, 502);
+    const body: unknown = await res.json();
+    assert.deepStrictEqual(body, { error: "Could not reach the voice service." });
+  });
+
+  it("502s when Whisper is unreachable", async () => {
+    process.env.WHISPER_URL = "http://127.0.0.1:1";
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie);
+    assert.strictEqual(res.status, 502);
+  });
+
+  it("401s when signed out", async () => {
+    const res = await fetch(`${base}/api/talk/transcribe`, {
+      method: "POST",
+      headers: { "content-type": "audio/webm", origin: base },
+      body: new Uint8Array([1, 2, 3, 4]),
+    });
+    assert.strictEqual(res.status, 401);
+    assert.strictEqual(whisper.requests.length, 0);
+  });
+
+  it("refuses a cross-origin request", async () => {
+    const { cookie } = await signedInUser();
+    const res = await postClip(new Uint8Array([1, 2, 3, 4]), cookie, "https://evil.example");
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(whisper.requests.length, 0);
   });
 });
