@@ -278,16 +278,7 @@ async function assertVoiceFlow(cdp, log, shot, repoRoot, dataDir, user) {
   }
 }
 
-async function assertMicRefused(
-  cdp,
-  log,
-  shot,
-  repoRoot,
-  dataDir,
-  user,
-  browser,
-  browserContextId,
-) {
+async function assertMicRefused(cdp, log, shot, repoRoot, dataDir, user) {
   const claude = await startStandInClaude();
   const whisper = await startStandInWhisper();
   const port = await findFreePort();
@@ -298,11 +289,13 @@ async function assertMicRefused(
   });
   try {
     const base = `http://127.0.0.1:${port}`;
-    await browser.send("Browser.setPermission", {
-      permission: { name: "microphone" },
-      setting: "denied",
-      origin: base,
-      browserContextId,
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `
+        if (navigator.mediaDevices) {
+          navigator.mediaDevices.getUserMedia = () =>
+            Promise.reject(new DOMException("denied by the verify flow", "NotAllowedError"));
+        }
+      `,
     });
     await startTalk(cdp, base, user, "free");
 
@@ -360,16 +353,7 @@ export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) 
   await refusedCdp.send("Page.enable");
   await refusedCdp.send("Runtime.enable");
   try {
-    await assertMicRefused(
-      refusedCdp,
-      log,
-      shot,
-      repoRoot,
-      dataDir,
-      user,
-      refusedTab.browser,
-      refusedTab.browserContextId,
-    );
+    await assertMicRefused(refusedCdp, log, shot, repoRoot, dataDir, user);
   } finally {
     refusedCdp.close();
     await refusedTab.close();

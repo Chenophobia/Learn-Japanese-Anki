@@ -87,3 +87,27 @@ changed the name to `"microphone"`. This sandbox cannot launch Chrome to execute
 confirm the exact string directly; the fix is based on the error message itself naming the
 offending value and on the Permissions API's documented vocabulary, not on a local repro. `npm run
 gates` still exits 0. The orchestrator's next pass is the real confirmation.
+
+## Bug fix round 3 (orchestrator rejection)
+Round 2's permission-name fix worked — the CDP call itself stopped erroring — but `assertMicRefused`
+then failed at the assertion stage: "a one-line microphone error is shown when permission is
+refused not met within 5000ms (last value: null)". No crash this time, meaning `Browser.setPermission`
+was accepted but the mic button's click produced no error at all. Walking the app's own
+`startRecording()` logic: its `catch` on a rejected `getUserMedia()` call unconditionally calls
+`setError(...)`, with no dependency on timing — so if the error text never appeared, `getUserMedia()`
+must have *resolved*, not rejected. That points at `--use-fake-ui-for-media-stream` /
+`--use-fake-device-for-media-stream` (set globally for every flow, per the ticket's own "Known"
+section) overriding `getUserMedia` to always succeed for the fake capture device, regardless of a
+per-origin `Browser.setPermission` denial set moments earlier — a real, documented interaction
+between those automation flags and the permission system, not something fixable by trying yet
+another `PermissionDescriptor` value. Fix: stopped depending on Chromium's real permission/fake-flag
+interaction entirely. `assertMicRefused` now uses `Page.addScriptToEvaluateOnNewDocument` to replace
+`navigator.mediaDevices.getUserMedia` with a function that always rejects, before `/login`/`/talk`
+load — a stand-in for the browser's permission system, the same philosophy already used for Claude
+and Whisper elsewhere in this test suite, and deterministic regardless of the global fake-media
+flags. This let the now-unused `browser`/`browserContextId` plumbing come back out:
+`openIsolatedTab` in `harness.mjs` no longer exposes them (only this one call site ever used them),
+and `assertMicRefused`'s signature dropped the two parameters — net negative diff (-16 lines). `npm
+run gates` still exits 0 (1098 tests). Still can't launch Chrome here to drive `talk.mjs` itself; the
+orchestrator's next pass is the real confirmation, but this approach no longer depends on an
+uncertain Chromium-internal interaction, which the previous two rounds' failures both did.

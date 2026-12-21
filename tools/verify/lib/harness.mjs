@@ -195,5 +195,5 @@ export async function openIsolatedTab(cdpPort, CdpSession) {
     await browser.send("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
     browser.close();
   };
-  return { webSocketDebuggerUrl: page.webSocketDebuggerUrl, browser, browserContextId, close };
+  return { webSocketDebuggerUrl: page.webSocketDebuggerUrl, close };
 }
