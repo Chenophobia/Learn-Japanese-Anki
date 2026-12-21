@@ -28,6 +28,7 @@ Enforced by gates, listed here so the first attempt passes. The TypeScript rules
 - No comments in TypeScript or JavaScript, with no exceptions: no links, no doc comments, no `biome-ignore`, no `@ts-expect-error`. If code needs one, rename or restructure. Reasons that cannot live in code go in `docs/explanation/rationale.md`.
 - No unused files, exports or dependencies. No copy-pasted blocks.
 - Imports use the `.ts` extension.
+- As simple as it can be. Take something away before adding something.
 
 ## Notes every ticket leaves
 
@@ -52,6 +53,19 @@ How big a ticket is (the owner's rule of 2026-12-21, after three days had produc
 - `Depends on:` only when a ticket really needs the other one's result. Two tickets nobody has started that have the same result and depend on each other are one ticket.
 - Split one goal only when it is too big to build and check in one go, and say so in the ticket.
 - Before filing, read what is waiting, apply the test, and tell the owner the number the work went into.
+
+## The owner's standing rules
+
+Set by the owner between 2026-12-16 and 2026-12-21, and the same in every project that is run with Achentic. A builder inside a ticket still follows "Limits" below: it commits on its branch, and the orchestrator opens the pull request.
+
+- All work on this app goes through tickets, so it shows in mission control. File the ticket first and tell the owner its number, then build. Only the files tickets may not touch (this file, `.github/`, `.claude/`, the gate files) are changed directly, by a pull request, when the owner asked for the change.
+- Tickets that do not need each other's result build side by side, two at a time unless the owner names another number.
+- Every ticket ships through its own pull request, which GitHub squash-merges by itself when its checks pass. A verdict of PASS with minor notes merges too, with the notes in the pull request. Nothing is pushed straight to `main` and nobody merges by hand.
+- Judge routine steps yourself instead of asking. A step that follows from what the owner asked for and can be undone is done first and reported afterwards. Merged, checked work is put live, and an issue that a merged pull request fixed is checked and closed, without asking. Ask only before something that cannot be undone or goes beyond the request, once, with everything in one question.
+- A run nobody watches must not stop on a question. When a command is refused or a prompt appears, say so in one line and take the route that needs no approval: add what you found to the ticket and send it back, and keep the run going. Do not work around the refusal and do not change permission settings.
+- GitHub workflows: none runs on a schedule, except Dependabot's monthly update. Each check runs once per change.
+- Screens: clarity before decoration. Every screen works on a phone, a tablet and a computer, with a finger as well as a mouse. Show the owner a before and an after picture of a changed screen.
+- Never play sound out loud on the machine. Mute test browsers, and inspect a sound file with a tool instead of playing it.
 
 ## Limits
 
