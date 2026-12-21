@@ -77,6 +77,11 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Starting a talk and sending a reply are two endpoints, not one with a mode flag.** Starting carries no user line and does not count against the daily cap; replying does, and the two need different validation.
 - **A refusal or a reply cut off by `max_tokens` ends the stream as one `error` event with nothing committed.** The partial text already sent to the browser is dropped there too, so a cut-off reply never reaches the talk as if it were complete.
 - **The daily turn count lives in memory, per user, keyed to the UTC day boundary the streak and the new-card cap already use.** It is not persisted, so it does not survive a restart, matching a talk's own lack of persistence.
+- **The VOICEVOX client lives in `src/server/`, not `scripts/audio/`.** It started as a build-time tool for recording card audio; Talk's speech now calls it at runtime, so `scripts/audio/generate.ts` imports the one copy in `src/server/voicevox.ts` instead of each side keeping its own.
+- **The sentence splitter tracks quote-bracket depth (「」『』) and only treats 。！？!? or a line break as a boundary at depth zero.** This keeps `「そうですか。」と言いました` as one sentence instead of splitting inside the quotation.
+- **`synthesizeSentence` never retries and returns `null` on any engine failure**, so one bad sentence shows the "voice unavailable" line instead of stalling the reply or repeating a request to an engine that already failed.
+- **The voice name is cached once fetched, but never cached on failure.** A later call can still succeed once the engine comes back, instead of showing no credit for the rest of the process's life.
+- **A partner turn's id is allocated before its reply starts streaming, not when the reply commits.** The "speaking" mark is keyed to that id, so it keeps pointing at the right line when the streaming placeholder is replaced by the committed turn.
 
 ## Look and feel
 

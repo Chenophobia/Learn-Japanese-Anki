@@ -12,6 +12,7 @@ import {
 import type { Db } from "./db/connect.ts";
 import { cards, units, userCards } from "./db/schema.ts";
 import { utcDayStart } from "./utc-day.ts";
+import { fetchAudioQuery, fetchSpeakerName, fetchSynthesis } from "./voicevox.ts";
 
 const KNOWN_WORD_KINDS = ["vocab", "grammar"];
 const DEFAULT_MODEL = "claude-haiku-5-5";
@@ -48,6 +49,50 @@ export function knownWords(db: Db, userId: number): KnownWord[] {
 
 export function talkEnabled(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
+const DEFAULT_SPEAKER = 2;
+const SPEECH_SPEED = 0.9;
+const SPEECH_PRE_PHONEME_LENGTH = 0.3;
+
+export function speechEnabled(): boolean {
+  return Boolean(process.env.VOICEVOX_URL);
+}
+
+function voicevoxSpeaker(): number {
+  return Number(process.env.VOICEVOX_SPEAKER ?? String(DEFAULT_SPEAKER));
+}
+
+let cachedVoiceName: string | null = null;
+
+export function resetVoiceNameCacheForTests(): void {
+  cachedVoiceName = null;
+}
+
+export async function talkVoiceName(): Promise<string | null> {
+  if (!speechEnabled()) return null;
+  if (cachedVoiceName !== null) return cachedVoiceName;
+  try {
+    const name = await fetchSpeakerName(process.env.VOICEVOX_URL ?? "", voicevoxSpeaker());
+    cachedVoiceName = name;
+    return name;
+  } catch {
+    return null;
+  }
+}
+
+export async function synthesizeSentence(text: string): Promise<Buffer | null> {
+  if (!speechEnabled()) return null;
+  const url = process.env.VOICEVOX_URL ?? "";
+  const speaker = voicevoxSpeaker();
+  try {
+    const query = await fetchAudioQuery(url, text, speaker);
+    query.speedScale = SPEECH_SPEED;
+    query.prePhonemeLength = SPEECH_PRE_PHONEME_LENGTH;
+    return await fetchSynthesis(url, query, speaker);
+  } catch {
+    return null;
+  }
 }
 
 function talkModel(): string {

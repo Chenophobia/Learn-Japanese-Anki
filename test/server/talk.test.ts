@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { z } from "zod/mini";
 import { first } from "../../src/server/db/rows.ts";
 import { cards, chapters, units, userCards, users } from "../../src/server/db/schema.ts";
-import { knownWords, recordTalkTurn, talkTurnAllowed } from "../../src/server/talk.ts";
+import {
+  knownWords,
+  recordTalkTurn,
+  resetVoiceNameCacheForTests,
+  speechEnabled,
+  synthesizeSentence,
+  talkTurnAllowed,
+  talkVoiceName,
+} from "../../src/server/talk.ts";
+import { startStandInVoicevox } from "../support/stand-in-voicevox.ts";
 import { createTestDb } from "../support/test-db.ts";
 
 const NOW = new Date("2026-03-10T09:00:00.000Z");
@@ -136,5 +146,83 @@ describe("the daily turn cap", () => {
     assert.equal(talkTurnAllowed(userId, today), false);
     assert.equal(talkTurnAllowed(otherUserId, today), true);
     assert.equal(talkTurnAllowed(userId, tomorrow), true);
+  });
+});
+
+const synthesisBodySchema = z.looseObject({
+  speedScale: z.number(),
+  prePhonemeLength: z.number(),
+});
+
+describe("speech synthesis", () => {
+  let engine: Awaited<ReturnType<typeof startStandInVoicevox>>;
+
+  beforeEach(async () => {
+    resetVoiceNameCacheForTests();
+    engine = await startStandInVoicevox({ name: "Stand-in Voice", speakerId: 7 });
+    process.env.VOICEVOX_URL = engine.url;
+    process.env.VOICEVOX_SPEAKER = String(engine.speakerId);
+  });
+
+  afterEach(async () => {
+    delete process.env.VOICEVOX_URL;
+    delete process.env.VOICEVOX_SPEAKER;
+    await engine.close();
+  });
+
+  describe("speechEnabled", () => {
+    it("is true when VOICEVOX_URL is set and false when it is not", () => {
+      assert.equal(speechEnabled(), true);
+      delete process.env.VOICEVOX_URL;
+      assert.equal(speechEnabled(), false);
+    });
+  });
+
+  describe("talkVoiceName", () => {
+    it("returns null when VOICEVOX_URL is unset", async () => {
+      delete process.env.VOICEVOX_URL;
+      assert.equal(await talkVoiceName(), null);
+    });
+
+    it("returns the engine's speaker name and caches it", async () => {
+      assert.equal(await talkVoiceName(), "Stand-in Voice");
+      await engine.close();
+      assert.equal(await talkVoiceName(), "Stand-in Voice");
+    });
+
+    it("returns null when the engine errors and does not cache that failure", async () => {
+      engine.setBehavior({ kind: "error" });
+      assert.equal(await talkVoiceName(), null);
+      engine.setBehavior({ kind: "ok" });
+      assert.equal(await talkVoiceName(), "Stand-in Voice");
+    });
+  });
+
+  describe("synthesizeSentence", () => {
+    it("returns WAV bytes at speed 0.9 and pre-phoneme length 0.3", async () => {
+      const audio = await synthesizeSentence("こんにちは。");
+      assert.ok(Buffer.isBuffer(audio));
+      assert.ok(audio.length > 0);
+      const synthesis = engine.requests.find((entry) => entry.path === "/synthesis");
+      assert.ok(synthesis);
+      const query = synthesisBodySchema.parse(synthesis.body);
+      assert.equal(query.speedScale, 0.9);
+      assert.equal(query.prePhonemeLength, 0.3);
+    });
+
+    it("returns null when the engine answers with an error", async () => {
+      engine.setBehavior({ kind: "error" });
+      assert.equal(await synthesizeSentence("こんにちは。"), null);
+    });
+
+    it("returns null when the engine is unreachable", async () => {
+      await engine.close();
+      assert.equal(await synthesizeSentence("こんにちは。"), null);
+    });
+
+    it("returns null when VOICEVOX_URL is unset", async () => {
+      delete process.env.VOICEVOX_URL;
+      assert.equal(await synthesizeSentence("こんにちは。"), null);
+    });
   });
 });
