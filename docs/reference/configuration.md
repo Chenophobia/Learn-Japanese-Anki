@@ -4,6 +4,7 @@ title: Configuration
 sources:
   - src/server/main.ts
   - src/server/db/connect.ts
+  - src/server/talk.ts
   - scripts/
   - tools/verify/lib/harness.mjs
   - .env.example
@@ -27,6 +28,15 @@ Every setting is an environment variable. Docker reads them from `.env` beside `
 | `SESSION_SECRET` | `changeme` in `.env.example` | Not read by the app. Sessions are random ids looked up on the server. |
 
 An error report holds the error, its stack, the request method and the path. It holds no query string, headers, cookies or body.
+
+## Talk
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | unset | Turns Talk on. Read by the `@anthropic-ai/sdk` client itself, not by this app's own config. Unset, `/talk` offers no starters and the server makes no outbound request. |
+| `CLAUDE_MODEL` | `claude-haiku-5-5` | Model the Talk partner uses. |
+| `TALK_DAILY_TURNS` | `200` | Lines a user may send in Talk per UTC day, counted in memory. |
+| `ANTHROPIC_BASE_URL` | unset | Read by the SDK itself. Tests and the `talk.mjs` browser flow set it to point at a stand-in Claude server instead of the real API. |
 
 ## Operator scripts
 

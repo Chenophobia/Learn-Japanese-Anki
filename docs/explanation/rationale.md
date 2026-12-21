@@ -70,6 +70,14 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Romaji leaves kanji untouched in a mixed kanji/kana sentence.** The existing romaji function converts kana mora by mora and passes any character it does not recognize through unchanged, kanji included. Every sentence in play today is all-hiragana, so this has not yet reached the screen.
 - **`example-text.ts#splitExample` replaced two near-duplicate parenthetical parsers**, `card-audio.ts#japaneseOnly` and `listening.ts#parenthetical`. `useCardAudio` also takes the lookup text directly instead of a card item, so Sentences reuses both instead of adding a third copy.
 
+## Talk
+
+- **A talk lives only in the browser.** The server writes nothing to `user_cards`, `review_logs` or any other table for it, because the schema stays frozen and the client resends the talk so far on every turn.
+- **The stream to the browser is NDJSON of `{type: "delta"|"done"|"error"}`, not the raw Anthropic SSE events forwarded as they arrive.** It lets the client tell a clean end from a refusal, a `max_tokens` cutoff or an upstream failure without parsing Anthropic's wire format twice. It also keeps the client decoupled from the SDK.
+- **Starting a talk and sending a reply are two endpoints, not one with a mode flag.** Starting carries no user line and does not count against the daily cap; replying does, and the two need different validation.
+- **A refusal or a reply cut off by `max_tokens` ends the stream as one `error` event with nothing committed.** The partial text already sent to the browser is dropped there too, so a cut-off reply never reaches the talk as if it were complete.
+- **The daily turn count lives in memory, per user, keyed to the UTC day boundary the streak and the new-card cap already use.** It is not persisted, so it does not survive a restart, matching a talk's own lack of persistence.
+
 ## Look and feel
 
 - **The active nav indicator is its own bar.** A bottom border on a rounded box arcs up the corners, and iOS Safari antialiases those arcs into a visible bleed.
