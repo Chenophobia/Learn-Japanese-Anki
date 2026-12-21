@@ -136,3 +136,40 @@ was only ever undermined by the flag staying on) instead of the `getUserMedia` s
 still exits 0 (1098 tests). This sandbox still cannot launch Chrome, so this specific combination is
 unverified here by me directly — but it is the one combination someone already ran for real and
 confirmed, which is stronger than anything achievable inside this sandbox.
+
+## Bug fix round 4 (independent verifier, FAIL): branch was stale against main
+A non-author review found the code itself clean but the branch unmergeable: `agent/LJA-21` was 14
+commits behind `main`, which had since merged LJA-20 (speech playback) and LJA-22 (end-of-talk
+review) — both touching `Talk.tsx`, `app.ts`, `shared/talk.ts`, the test file and the verify flow.
+Done-check 6 ("pressing the mic stops any speech that is playing (LJA-20, when present)") was
+unmet against the real shipping target: LJA-20 is now present on main, but this branch neither
+contained it nor hooked into it, and design.md's premise "LJA-20 is not merged" had gone stale.
+
+Fix: merged `main` into `agent/LJA-21` (`git merge main`) and resolved all 9 conflicts by combining
+both sides rather than picking one — `talkConfigSchema`/`handleTalkConfig` carry all four fields
+together; `/api/talk/transcribe` sits alongside `/review` and `/speech`; `Talk.tsx`'s mic button and
+`MicState` were grafted into main's decomposed `ActiveTalkFooter`/`TalkLog` structure (the old
+monolithic component main replaced); `CHANGELOG.md`/`docs/architecture.md`/
+`docs/reference/configuration.md` combine both features' entries; `docs/explanation/rationale.md`'s
+"no hook" bullet was rewritten to describe the real `SpeechQueue.stopAll()` call, since LJA-20 now
+exists. Pressing the mic now calls `queue.stopAll()` (the same call `Stop`/`New talk`/sending a
+typed line already make), satisfying done-check 6 for real. `tools/verify/flows/talk.mjs` adopted
+main's `runIsolated()` helper for every isolated-tab flow and gained a new assertion in
+`assertVoiceFlow`: start a VOICEVOX stand-in, let the opening line's speech begin, press the mic,
+and confirm no further `/synthesis` requests and the speaking marker clears — direct coverage of
+done-check 6, not just code-reading.
+
+While tracing the merge I found and fixed a bug the auto-merge produced silently (no conflict
+marker, because neither side touched the same lines): main redefined the verify flow's
+`click(selector)` helper as `click(cdp, selector)` — a real CDP click instead of a string for
+`evalExpr` — but this branch's `startTalk()` still called the old one-argument form. Calling the
+new two-argument function with one argument is valid JS (no type error, `.mjs` has no type
+checking) but wrong at runtime: `cdp` inside `click` would have been bound to the selector string,
+and `cdp.clickOn` is not a function on a string. Caught by reading the merged file line by line
+rather than trusting "zero conflict markers" as proof of correctness.
+
+Verified: `npx tsc --noEmit` clean, `npm run gates` green (1128 tests — up from both sides' totals,
+confirming nothing was dropped), `npm run build` and `npm run docs` clean, `git merge-base
+--is-ancestor main HEAD` true, `git merge-tree main HEAD` produces a clean tree with no conflict
+output. The browser verify flow itself still cannot run in this sandbox; the orchestrator's next
+pass is the first real check of the new stop-speech assertion and the merged `Talk.tsx`.
