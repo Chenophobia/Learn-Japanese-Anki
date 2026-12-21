@@ -20,7 +20,7 @@ export function Header({ path }: { path: string }) {
   return (
     <header className="border-hairline bg-surface sticky top-0 z-10 border-b">
       <nav
-        className="mx-auto flex w-full max-w-3xl items-center gap-0.5 px-1.5 py-2 min-[360px]:gap-1 min-[360px]:px-2 sm:gap-2 sm:p-4"
+        className="mx-auto flex w-full max-w-3xl items-center pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0px,env(safe-area-inset-right))] pb-2 pl-[max(0px,env(safe-area-inset-left))] sm:gap-2 sm:pt-[max(1rem,env(safe-area-inset-top))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pb-4 sm:pl-[max(1rem,env(safe-area-inset-left))]"
         aria-label="Primary"
       >
         {LINKS.map((link) => {
@@ -31,7 +31,7 @@ export function Header({ path }: { path: string }) {
               href={link.href}
               onClick={(event) => navigateOnClick(event, link.href)}
               aria-current={isActive ? "page" : undefined}
-              className={`hover:text-ink focus-visible:ring-accent relative rounded-md px-1 py-2 text-sm min-[360px]:px-2.5 transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10 ${
+              className={`hover:text-ink focus-visible:ring-accent relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-sm transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10 ${
                 isActive ? "text-ink font-semibold" : "text-ink-muted font-medium"
               }`}
             >
@@ -46,13 +46,13 @@ export function Header({ path }: { path: string }) {
           );
         })}
 
-        <div className="ml-auto flex items-center gap-0.5 min-[360px]:gap-1">
+        <div className="ml-auto flex items-center sm:gap-1">
           <ThemeToggle />
           <button
             type="button"
             onClick={signOut}
             aria-label="Sign out"
-            className="text-ink-muted hover:text-ink focus-visible:ring-accent grid h-9 min-w-9 shrink-0 place-items-center rounded-md text-sm whitespace-nowrap transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none min-[360px]:px-2.5 sm:px-3 dark:hover:bg-white/10"
+            className="text-ink-muted hover:text-ink focus-visible:ring-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-sm whitespace-nowrap transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10"
           >
             <svg
               viewBox="0 0 24 24"
@@ -62,11 +62,11 @@ export function Header({ path }: { path: string }) {
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
-              className="h-5 w-5 min-[360px]:hidden"
+              className="h-5 w-5 sm:hidden"
             >
               <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H10" />
             </svg>
-            <span className="hidden min-[360px]:inline">Sign out</span>
+            <span className="hidden sm:inline">Sign out</span>
           </button>
         </div>
       </nav>

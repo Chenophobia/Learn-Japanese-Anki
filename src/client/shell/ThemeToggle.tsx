@@ -32,7 +32,7 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label={label}
       title={label}
-      className="text-ink-muted hover:text-ink focus-visible:ring-accent relative grid h-9 w-9 shrink-0 place-items-center rounded-md transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
+      className="text-ink-muted hover:text-ink focus-visible:ring-accent relative grid h-11 w-11 shrink-0 place-items-center rounded-md transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
     >
       <svg
         viewBox="0 0 24 24"

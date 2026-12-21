@@ -7,6 +7,7 @@ import { cards, reviewLogs, units, userCards, users } from "../../../src/server/
 import { recordingText } from "../../../src/shared/card-audio.ts";
 import { parseCardFaces } from "../../../src/shared/cards.ts";
 import { waitFor } from "../lib/cdp.mjs";
+import { clearDevice, setDevice } from "../lib/devices.mjs";
 
 const LISTEN_USER = {
   username: "verify-listening-user",
@@ -339,19 +340,14 @@ async function runRound(cdp, log, shot, prefix, japaneseTexts, audibleCount) {
 }
 
 async function at320(cdp, action) {
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 320,
-    height: 760,
-    deviceScaleFactor: 1,
-    mobile: true,
-  });
+  await setDevice(cdp, { width: 320, height: 760 });
   const href = await cdp.evalExpr("location.href");
   await cdp.navigate(href);
   await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("chosen")`), {
     label: "practice page reloaded at 320px",
   });
   await action();
-  await cdp.send("Emulation.clearDeviceMetricsOverride", {});
+  await clearDevice(cdp);
 }
 
 export async function run({ cdp, log, shot, baseUrl, dataDir, repoRoot }) {

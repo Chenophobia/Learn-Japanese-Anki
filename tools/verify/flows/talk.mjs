@@ -1,4 +1,5 @@
 import { CdpSession, sleep, waitFor } from "../lib/cdp.mjs";
+import { clearDevice, setDevice } from "../lib/devices.mjs";
 import { findFreePort, openIsolatedTab, startServer, stopServer } from "../lib/harness.mjs";
 import {
   REVIEW_WITH_CORRECTIONS,
@@ -122,12 +123,7 @@ async function signIn(cdp, base, user) {
 }
 
 async function assertHeaderFitsNarrow(cdp, log, shot, label) {
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 320,
-    height: 800,
-    deviceScaleFactor: 1,
-    mobile: true,
-  });
+  await setDevice(cdp, { width: 320, height: 800 });
   const fit = await waitFor(
     () =>
       cdp.evalExpr(`
@@ -156,7 +152,7 @@ async function assertHeaderFitsNarrow(cdp, log, shot, label) {
   }
   await log(`step 1 (320px, ${label}): header fits on one line with Talk, theme toggle, Sign out`);
   await shot(`${label}-320px`);
-  await cdp.send("Emulation.clearDeviceMetricsOverride", {});
+  await clearDevice(cdp);
 }
 
 async function assertSpeaksInOrderWhileStreaming(cdp, log, shot, voicevox, standIn) {

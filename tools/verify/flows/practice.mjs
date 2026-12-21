@@ -11,6 +11,7 @@ import {
   users,
 } from "../../../src/server/db/schema.ts";
 import { waitFor } from "../lib/cdp.mjs";
+import { clearDevice, setDevice } from "../lib/devices.mjs";
 
 const PRACTICE_USER = { username: "verify-practice-user", password: "verify-practice-pass-123" };
 
@@ -320,12 +321,7 @@ async function assertChooseATopic(cdp, log, shot) {
 }
 
 async function assertNarrowPickerFits(cdp, log, shot) {
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 320,
-    height: 760,
-    deviceScaleFactor: 1,
-    mobile: true,
-  });
+  await setDevice(cdp, { width: 320, height: 760 });
   const href = await cdp.evalExpr("location.href");
   await cdp.navigate(href);
   await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("chosen")`), {
@@ -358,7 +354,7 @@ async function assertNarrowPickerFits(cdp, log, shot) {
   await log(
     "step 6: at 320px the header fits, Practice is current, and the picker opens without sideways scroll",
   );
-  await cdp.send("Emulation.clearDeviceMetricsOverride", {});
+  await clearDevice(cdp);
   await cdp.navigate(href);
   await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("chosen")`), {
     label: "practice page back at desktop width",
