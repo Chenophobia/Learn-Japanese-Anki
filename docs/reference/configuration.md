@@ -5,6 +5,7 @@ sources:
   - src/server/main.ts
   - src/server/db/connect.ts
   - src/server/talk.ts
+  - src/server/whisper.ts
   - scripts/
   - tools/verify/lib/harness.mjs
   - .env.example
@@ -37,6 +38,7 @@ An error report holds the error, its stack, the request method and the path. It 
 | `CLAUDE_MODEL` | `claude-haiku-5-5` | Model the Talk partner uses. |
 | `TALK_DAILY_TURNS` | `200` | Lines a user may send in Talk per UTC day, counted in memory. |
 | `ANTHROPIC_BASE_URL` | unset | Read by the SDK itself. Tests and the `talk.mjs` browser flow set it to point at a stand-in Claude server instead of the real API. |
+| `WHISPER_URL` | unset | Address of a whisper.cpp `whisper-server`, without a trailing path. Turns on the microphone button. Unset, `/talk` shows no microphone and `/api/talk/transcribe` answers 404. |
 
 ## Operator scripts
 

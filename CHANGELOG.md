@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Talk's text box has a microphone button beside it when voice is set up: hold it with a mouse, a touch or the Space key to record a line in Japanese, and let go to send it, exactly like typing. The button shows it is live and counts the seconds. A clip under 0.4 seconds is dropped, recording stops by itself at 30 seconds, and a clip that comes back as empty text shows "I didn't catch that". Refusing microphone permission, or having no microphone, shows a one-line note and leaves typing untouched. (LJA-21)
 - A Talk tab after Stats offers a typed conversation with an N4-level partner: pick one of six starters, and the reply streams in as it's written. Stop ends a reply early, New talk starts over, and the partner sticks to simple です/ます Japanese using words and grammar you've already learned. (LJA-19)
 
 - Practice's mode switch gains Sentences (`?mode=sentences`, kept in the address like Listening's `?mode=listen`): see the English of a sentence from your chosen topics, rebuild it from word tiles mixed with up to two tiles from your other sentences in play, tap a tile or use the keyboard, then Check reveals the right order along with the sentence's romaji, its source card and a play button when it has a recording. A running score is kept and a wrong answer comes back 4-6 sentences later. (LJA-18)

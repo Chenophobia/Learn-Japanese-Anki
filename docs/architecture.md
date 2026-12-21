@@ -23,6 +23,7 @@ flowchart LR
   app --> db
   app -.->|unexpected errors, optional| tracker[Error tracker]
   app -.->|Talk replies, optional| claude[Anthropic API]
+  app -.->|Talk voice clips, optional| whisper[Whisper server]
 ```
 
 ## Parts
@@ -45,7 +46,7 @@ flowchart LR
 | `src/server/auth/` | Passwords, sessions, the sign-in guard, the same-origin check. |
 | `src/server/db/` | The connection, the Drizzle schema and row helpers. |
 | `src/server/seed/` | The curriculum: chapters, units and cards. |
-| `src/server/queue.ts`, `scheduler.ts`, `stats.ts`, `practice.ts`, `progress.ts`, `talk.ts` | What to study next, FSRS scheduling, statistics, practice decks, map progress, the Talk partner. |
+| `src/server/queue.ts`, `scheduler.ts`, `stats.ts`, `practice.ts`, `progress.ts`, `talk.ts`, `whisper.ts` | What to study next, FSRS scheduling, statistics, practice decks, map progress, the Talk partner, voice clip transcription. |
 | `src/shared/` | Pure logic and the `zod/mini` schemas both sides use. |
 | `src/client/` | The React app: `pages/`, `components/`, `shell/` and `audio/`. Vite builds it into `build/client`. |
 | `scripts/` | Operator scripts, the gates and the documentation check. |
