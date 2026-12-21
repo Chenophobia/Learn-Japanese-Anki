@@ -8,9 +8,11 @@ import { parseCardFaces } from "../../shared/cards.ts";
 import {
   TALK_MAX_LINE_LENGTH,
   TALK_MAX_TURNS,
+  TALK_SPEECH_MAX_CHARS,
   type TalkConfigData,
   type TalkStreamEvent,
   talkReplyRequestSchema,
+  talkSpeechRequestSchema,
   talkStartRequestSchema,
   talkTopicById,
 } from "../../shared/talk.ts";
@@ -35,9 +37,12 @@ import { userStats } from "../stats.ts";
 import {
   knownWords,
   recordTalkTurn,
+  speechEnabled,
   streamTalkReply,
+  synthesizeSentence,
   talkEnabled,
   talkTurnAllowed,
+  talkVoiceName,
 } from "../talk.ts";
 import { utcDayStart } from "../utc-day.ts";
 import {
@@ -247,7 +252,37 @@ async function handleRate(config: AppConfig, req: IncomingMessage, res: ServerRe
 async function handleTalkConfig(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   const user = await requireUser(config, req, res);
   if (!user) return;
-  sendJson(res, 200, { enabled: talkEnabled() } satisfies TalkConfigData);
+  sendJson(res, 200, {
+    enabled: talkEnabled(),
+    speechEnabled: speechEnabled(),
+    voice: await talkVoiceName(),
+  } satisfies TalkConfigData);
+}
+
+async function handleTalkSpeech(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  if (rejectCrossOrigin(req, res)) return;
+  const user = await requireUser(config, req, res);
+  if (!user) return;
+  const parsed = talkSpeechRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
+  if (!parsed.success) {
+    sendJson(res, 400, { error: "Malformed request." });
+    return;
+  }
+  if (parsed.data.text.length > TALK_SPEECH_MAX_CHARS) {
+    sendJson(res, 400, { error: "That line is too long to speak." });
+    return;
+  }
+  if (!speechEnabled()) {
+    sendJson(res, 503, { error: "Speech is not set up on this server." });
+    return;
+  }
+  const audio = await synthesizeSentence(parsed.data.text);
+  if (audio === null) {
+    sendJson(res, 502, { error: "The voice is unavailable right now." });
+    return;
+  }
+  res.writeHead(200, { "content-type": "audio/wav", "cache-control": "no-store" });
+  res.end(audio);
 }
 
 async function respondWithTalkStream(
@@ -372,6 +407,10 @@ async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerRe
   }
   if (url.pathname === "/api/talk/reply") {
     await handleTalkReply(config, req, res);
+    return;
+  }
+  if (url.pathname === "/api/talk/speech") {
+    await handleTalkSpeech(config, req, res);
     return;
   }
   if (url.pathname === "/logout") {
