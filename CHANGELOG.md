@@ -4,6 +4,7 @@
 
 ### Changed
 
+- On an iPhone or iPad, in either orientation, every page now fits the screen. Sign out no longer runs off a narrow phone, every menu item has a 44px touch target, and the menu stays clear of the notch and home indicator. (LJA-23)
 - A Talk tab conversation can be ended for a short English review once you've sent at least two lines: up to three corrections, each showing what you wrote, the corrected Japanese and why; up to five new words the partner used that you haven't learned yet; and one encouraging line. With nothing to correct, the review says so. New talk clears the review along with the conversation. (LJA-22)
 - Talk's text box has a microphone button beside it when voice is set up: hold it with a mouse, a touch or the Space key to record a line in Japanese, and let go to send it, exactly like typing. The button shows it is live and counts the seconds. A clip under 0.4 seconds is dropped, recording stops by itself at 30 seconds, and a clip that comes back as empty text shows "I didn't catch that". Refusing microphone permission, or having no microphone, shows a one-line note and leaves typing untouched. Pressing it stops any speech that is playing. (LJA-21)
 - Talk speaks each partner reply sentence by sentence, in the VOICEVOX voice of the card recordings, as the reply streams in. A sound on/off button, a speaker button on every partner line, and a voice credit appear only when the server has a VOICEVOX engine configured. Without one, Talk works as it did before. (LJA-20)
