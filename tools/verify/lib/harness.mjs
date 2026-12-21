@@ -1,9 +1,33 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sleep, waitForHttp } from "./cdp.mjs";
+
+function encodeWav(sampleRate, seconds) {
+  const sampleCount = sampleRate * seconds;
+  const dataSize = sampleCount * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write("RIFF", 0, "ascii");
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write("WAVE", 8, "ascii");
+  buffer.write("fmt ", 12, "ascii");
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36, "ascii");
+  buffer.writeUInt32LE(dataSize, 40);
+  for (let i = 0; i < sampleCount; i++) {
+    const sample = Math.round(Math.sin((2 * Math.PI * 220 * i) / sampleRate) * 1200);
+    buffer.writeInt16LE(sample, 44 + i * 2);
+  }
+  return buffer;
+}
 
 const CHROME_BIN =
   process.env.CHROME_BIN ??
@@ -93,6 +117,8 @@ export async function stopServer(handle) {
 
 async function launchChrome(cdpPort) {
   const userDataDir = await mkdtemp(join(tmpdir(), "learn-japanese-chrome-"));
+  const fakeAudioPath = join(userDataDir, "fake-audio.wav");
+  await writeFile(fakeAudioPath, encodeWav(16000, 3));
   const proc = spawn(
     CHROME_BIN,
     [
@@ -104,6 +130,8 @@ async function launchChrome(cdpPort) {
       "--no-default-browser-check",
       "--disable-extensions",
       "--hide-scrollbars",
+      "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-audio-capture=${fakeAudioPath}`,
       `--remote-debugging-port=${cdpPort}`,
       "--remote-debugging-address=127.0.0.1",
       `--user-data-dir=${userDataDir}`,
@@ -166,5 +194,5 @@ export async function openIsolatedTab(cdpPort, CdpSession) {
     await browser.send("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
     browser.close();
   };
-  return { webSocketDebuggerUrl: page.webSocketDebuggerUrl, close };
+  return { webSocketDebuggerUrl: page.webSocketDebuggerUrl, browser, browserContextId, close };
 }

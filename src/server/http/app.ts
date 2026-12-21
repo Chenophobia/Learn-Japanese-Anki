@@ -6,11 +6,16 @@ import { z } from "zod/mini";
 import type { MapData, PracticeData, StatsData, StudyData } from "../../shared/api.ts";
 import { parseCardFaces } from "../../shared/cards.ts";
 import {
-  TALK_MAX_LINE_LENGTH,
-  TALK_MAX_TURNS,
+  TALK_REVIEW_MIN_USER_LINES,
+  TALK_SPEECH_MAX_CHARS,
   type TalkConfigData,
   type TalkStreamEvent,
+  type TalkTopicId,
+  type TalkTranscribeResponse,
+  talkHistoryValid,
   talkReplyRequestSchema,
+  talkReviewRequestSchema,
+  talkSpeechRequestSchema,
   talkStartRequestSchema,
   talkTopicById,
 } from "../../shared/talk.ts";
@@ -35,11 +40,16 @@ import { userStats } from "../stats.ts";
 import {
   knownWords,
   recordTalkTurn,
+  speechEnabled,
   streamTalkReply,
+  synthesizeSentence,
   talkEnabled,
+  talkReview,
   talkTurnAllowed,
+  talkVoiceName,
 } from "../talk.ts";
 import { utcDayStart } from "../utc-day.ts";
+import { MAX_CLIP_BYTES, transcribe, whisperUrl } from "../whisper.ts";
 import {
   clearedSessionCookieHeader,
   parseCookies,
@@ -68,16 +78,20 @@ const rateBodySchema = z.object({
   rating: z.literal([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy]),
 });
 
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+async function readBodyBytes(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     if (!Buffer.isBuffer(chunk)) throw new Error("request body is not bytes");
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new Error("body too large");
+    if (size > maxBytes) throw new Error("body too large");
     chunks.push(chunk);
   }
-  const text = Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  const text = (await readBodyBytes(req, MAX_BODY_BYTES)).toString("utf8");
   if (!text) return {};
   const body: unknown = JSON.parse(text);
   return body;
@@ -247,7 +261,38 @@ async function handleRate(config: AppConfig, req: IncomingMessage, res: ServerRe
 async function handleTalkConfig(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   const user = await requireUser(config, req, res);
   if (!user) return;
-  sendJson(res, 200, { enabled: talkEnabled() } satisfies TalkConfigData);
+  sendJson(res, 200, {
+    enabled: talkEnabled(),
+    speechEnabled: speechEnabled(),
+    voice: await talkVoiceName(),
+    transcribeEnabled: Boolean(whisperUrl()),
+  } satisfies TalkConfigData);
+}
+
+async function handleTalkSpeech(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  if (rejectCrossOrigin(req, res)) return;
+  const user = await requireUser(config, req, res);
+  if (!user) return;
+  const parsed = talkSpeechRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
+  if (!parsed.success) {
+    sendJson(res, 400, { error: "Malformed request." });
+    return;
+  }
+  if (parsed.data.text.length > TALK_SPEECH_MAX_CHARS) {
+    sendJson(res, 400, { error: "That line is too long to speak." });
+    return;
+  }
+  if (!speechEnabled()) {
+    sendJson(res, 503, { error: "Speech is not set up on this server." });
+    return;
+  }
+  const audio = await synthesizeSentence(parsed.data.text);
+  if (audio === null) {
+    sendJson(res, 502, { error: "The voice is unavailable right now." });
+    return;
+  }
+  res.writeHead(200, { "content-type": "audio/wav", "cache-control": "no-store" });
+  res.end(audio);
 }
 
 async function respondWithTalkStream(
@@ -297,6 +342,21 @@ async function handleTalkStart(config: AppConfig, req: IncomingMessage, res: Ser
   );
 }
 
+function talkTurnBudget(
+  config: AppConfig,
+  res: ServerResponse,
+  user: { id: number },
+  topicId: TalkTopicId,
+) {
+  const now = new Date();
+  if (!talkTurnAllowed(user.id, now)) {
+    sendJson(res, 429, { error: "You've reached today's limit for Talk." });
+    return null;
+  }
+  recordTalkTurn(user.id, now);
+  return { topic: talkTopicById(topicId), words: knownWords(config.db, user.id) };
+}
+
 async function handleTalkReply(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   const user = await requireTalkUser(config, req, res);
   if (!user) return;
@@ -307,22 +367,73 @@ async function handleTalkReply(config: AppConfig, req: IncomingMessage, res: Ser
   }
   const { topic: topicId, history, message } = parsed.data;
   const lines = [...history.map((turn) => turn.text), message];
-  const tooLong = lines.some((text) => text.length > TALK_MAX_LINE_LENGTH);
-  if (lines.length > TALK_MAX_TURNS || tooLong) {
+  if (!talkHistoryValid(lines)) {
     sendJson(res, 400, { error: "That talk has gone past its limit." });
     return;
   }
-  const now = new Date();
-  if (!talkTurnAllowed(user.id, now)) {
-    sendJson(res, 429, { error: "You've reached today's limit for Talk." });
+  const budget = talkTurnBudget(config, res, user, topicId);
+  if (!budget) return;
+  await respondWithTalkStream(req, res, (signal) =>
+    streamTalkReply({ topic: budget.topic, knownWords: budget.words, history, message, signal }),
+  );
+}
+
+async function handleTalkReview(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  const user = await requireTalkUser(config, req, res);
+  if (!user) return;
+  const parsed = talkReviewRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
+  if (!parsed.success) {
+    sendJson(res, 400, { error: "Malformed request." });
     return;
   }
-  recordTalkTurn(user.id, now);
-  const topic = talkTopicById(topicId);
-  const words = knownWords(config.db, user.id);
-  await respondWithTalkStream(req, res, (signal) =>
-    streamTalkReply({ topic, knownWords: words, history, message, signal }),
-  );
+  const { topic: topicId, history } = parsed.data;
+  const userLines = history.filter((turn) => turn.role === "user").length;
+  if (
+    !talkHistoryValid(history.map((turn) => turn.text)) ||
+    userLines < TALK_REVIEW_MIN_USER_LINES
+  ) {
+    sendJson(res, 400, { error: "That talk can't be reviewed yet." });
+    return;
+  }
+  const budget = talkTurnBudget(config, res, user, topicId);
+  if (!budget) return;
+  const outcome = await talkReview({ topic: budget.topic, knownWords: budget.words, history });
+  if (outcome.kind === "error") {
+    sendJson(res, 502, { error: "Something went wrong preparing your review." });
+    return;
+  }
+  sendJson(res, 200, outcome.review);
+}
+
+async function handleTalkTranscribe(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  if (rejectCrossOrigin(req, res)) return;
+  const user = await requireUser(config, req, res);
+  if (!user) return;
+  const url = whisperUrl();
+  if (url === undefined) {
+    sendJson(res, 404, { error: "Talk transcription is not set up on this server." });
+    return;
+  }
+  let bytes: Buffer;
+  try {
+    bytes = await readBodyBytes(req, MAX_CLIP_BYTES);
+  } catch (error) {
+    if (error instanceof Error && error.message === "body too large") {
+      sendJson(res, 413, { error: "That clip is too large." });
+      return;
+    }
+    throw error;
+  }
+  const result = await transcribe({
+    url,
+    bytes,
+    contentType: req.headers["content-type"] ?? "application/octet-stream",
+  });
+  if (!result.ok) {
+    sendJson(res, 502, { error: "Could not reach the voice service." });
+    return;
+  }
+  sendJson(res, 200, { text: result.text } satisfies TalkTranscribeResponse);
 }
 
 async function handleLogout(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
@@ -372,6 +483,18 @@ async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerRe
   }
   if (url.pathname === "/api/talk/reply") {
     await handleTalkReply(config, req, res);
+    return;
+  }
+  if (url.pathname === "/api/talk/transcribe") {
+    await handleTalkTranscribe(config, req, res);
+    return;
+  }
+  if (url.pathname === "/api/talk/review") {
+    await handleTalkReview(config, req, res);
+    return;
+  }
+  if (url.pathname === "/api/talk/speech") {
+    await handleTalkSpeech(config, req, res);
     return;
   }
   if (url.pathname === "/logout") {

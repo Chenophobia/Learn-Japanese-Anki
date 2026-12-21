@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   buildLearnerNote,
   buildPartnerInstructions,
+  createSentenceSplitter,
+  splitCompleteText,
   TALK_TOPICS,
   talkTopicById,
 } from "../../src/shared/talk.ts";
@@ -53,5 +55,55 @@ describe("buildLearnerNote", () => {
   it("gives the same text byte for byte given the same words", () => {
     const words = [{ kind: "vocab" as const, text: "食べる" }];
     assert.strictEqual(buildLearnerNote(words), buildLearnerNote(words));
+  });
+});
+
+describe("createSentenceSplitter", () => {
+  it("holds a sentence back until its closing mark arrives, even split across pieces", () => {
+    const splitter = createSentenceSplitter();
+    assert.deepEqual(splitter.push("こんにちは"), []);
+    assert.equal(splitter.peek(), "こんにちは");
+    assert.deepEqual(splitter.push("。"), ["こんにちは。"]);
+    assert.equal(splitter.peek(), "");
+  });
+
+  it("returns every complete sentence found in one piece", () => {
+    const splitter = createSentenceSplitter();
+    assert.deepEqual(splitter.push("元気ですか。はい、元気です。"), [
+      "元気ですか。",
+      "はい、元気です。",
+    ]);
+  });
+
+  it("splits on ! ? and a line break too", () => {
+    const splitter = createSentenceSplitter();
+    assert.deepEqual(splitter.push("すごい!本当?\nやった。"), ["すごい!", "本当?", "やった。"]);
+  });
+
+  it("flushes a reply with no closing mark as one final sentence", () => {
+    const splitter = createSentenceSplitter();
+    assert.deepEqual(splitter.push("ありがとう"), []);
+    assert.equal(splitter.flush(), "ありがとう");
+    assert.equal(splitter.flush(), null);
+  });
+
+  it("keeps a quotation and what follows it as one unit", () => {
+    const splitter = createSentenceSplitter();
+    assert.deepEqual(splitter.push("彼は「そうですか。」と言いました。"), [
+      "彼は「そうですか。」と言いました。",
+    ]);
+  });
+});
+
+describe("splitCompleteText", () => {
+  it("splits a finished reply into its sentences", () => {
+    assert.deepEqual(splitCompleteText("元気ですか。はい、元気です。"), [
+      "元気ですか。",
+      "はい、元気です。",
+    ]);
+  });
+
+  it("includes a trailing fragment with no closing mark", () => {
+    assert.deepEqual(splitCompleteText("そうですね。ありがとう"), ["そうですね。", "ありがとう"]);
   });
 });

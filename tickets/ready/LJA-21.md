@@ -31,6 +31,7 @@ On the running app, signed in, with Claude and the Whisper server replaced by st
 - Headless Chrome accepts `--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream` and `--use-file-for-fake-audio-capture=<wav file>`. The verify harness starts one Chrome for all flows; flags added there apply to every flow. A permission can be refused for one page through the DevTools protocol (`Browser.setPermission`).
 - The microphone works only on https or localhost. The live site is https.
 - On the live machine the Whisper server runs outside the app's container, so its address is always read from `WHISPER_URL`.
+- Found by hand on 2026-12-21, outside the sandbox: with `--use-fake-ui-for-media-stream` Chrome grants the microphone even after `Browser.setPermission` has set it to denied for the page, so the refused case can never appear and step 7 fails. Without that flag `Browser.setPermission` works both ways: granted lets the fake device record with no prompt, denied makes getUserMedia fail with NotAllowedError. Drop that one flag from the verify browser and set the microphone permission per page in the flows; keep `--use-fake-device-for-media-stream` and the fake audio file. Change only the verify code for this, not the app.
 
 ## Constraints
 - No change to the database schema, the migration, or the seed data.
