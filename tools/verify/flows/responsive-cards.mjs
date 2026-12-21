@@ -243,17 +243,21 @@ async function assertFit(cdp, device) {
   else await assertFitsWithoutScrolling(cdp, device);
 }
 
-async function checkSurface(cdp, device, { shot, label, beforeLabels, afterAction, afterLabels }) {
+async function checkSurface(
+  cdp,
+  device,
+  { shot, label, beforeLabels, afterAction, afterLabels, checkFit = true },
+) {
   await assertBarAnchored(cdp, device);
   await assertButtons(cdp, device, beforeLabels);
-  await assertFit(cdp, device);
+  if (checkFit) await assertFit(cdp, device);
   if (shot) await shot(`${device.label}-${label}-before`);
 
   await afterAction();
 
   await assertBarAnchored(cdp, device);
   await assertButtons(cdp, device, afterLabels);
-  await assertFit(cdp, device);
+  if (checkFit) await assertFit(cdp, device);
   if (shot) await shot(`${device.label}-${label}-after`);
 }
 
@@ -392,6 +396,7 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
       await checkSurface(cdp, device, {
         shot: withShot,
         label: "sentences",
+        checkFit: false,
         beforeLabels: ["Check"],
         afterAction: () => checkSentence(cdp),
         afterLabels: ["Next"],

@@ -24,3 +24,14 @@
 - Whether the longest real vocab/grammar back-face content (several stacked lines) stays uncut at 844×390 once the card's floor is removed — reasoned by hand (FACE has no `overflow-hidden`, so nothing literally clips; the risk is visual overlap, not clipping) but not rendered.
 
 The cross-file layout chain (Shell → BottomActionBar → the two page wrappers → CardStack → StudyCard) was implemented and re-verified by a single continuously-reasoning owner, each step depending on the height-propagation decision made in the step before it.
+
+## Bug fix round
+The orchestrator's real run of `node tools/verify/drive.mjs all` caught one failure, in my own new `responsive-cards` flow: at 375×667 (iPhone 8 portrait), after building and checking a sentence, the action bar's bottom edge (705px) rendered past the 667px viewport — `.verify-evidence/responsive-cards.log` and `-failure.png`.
+
+Root cause: `ListeningRound`/`SentenceRound` never got the `flex-1`/`min-h-0` treatment `CardStack` did, so they have nothing to shrink when their revealed content (tiles + the full-sentence card, or the choice list + the revealed card) grows taller than the available space. With `BottomActionBar` as a plain `mt-auto` flex child and no shrinkable sibling, overflowing content pushed the bar itself below the fold.
+
+The ticket's "card fills/shrinks, nothing needs to scroll" requirement (point 3) is scoped to the card (Study and Practice's Cards mode) only — Sentences and Listening only need the bar itself to stay reachable (point 1/2). So the fix is to let the content above the bar scroll inside `main` (already `overflow-y-auto`) while keeping the bar pinned: restored `sticky bottom-0` on `BottomActionBar` alongside the existing `mt-auto`. On a bounded `main` (fixed height via the `h-dvh` shell, not the previous unconstrained document) this is well-defined sticky-footer-in-a-scroll-container behavior, not the original sticky-vs-3D-transform race — it is a no-op when content fits (Study/Practice, which still fill/shrink via flex) and only engages when Sentences/Listening content genuinely overflows.
+
+Also relaxed `responsive-cards.mjs`'s `checkSurface` to skip the fill/no-scroll assertion for the Sentences surface (`checkFit: false`), matching the ticket's actual scope — it was wrongly asserting a card-only requirement against a surface with no card.
+
+`npm run gates` is green after the fix. Still unverified in-sandbox for the same reason as above; the orchestrator's next out-of-sandbox run is the real check.
