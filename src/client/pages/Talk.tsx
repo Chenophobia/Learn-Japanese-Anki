@@ -363,6 +363,8 @@ function ActiveTalkFooter({
   }, []);
   return (
     <>
+      {speechEnabled && <VoiceCredit voice={voice ?? ""} />}
+
       {voiceUnavailable && (
         <p data-testid="talk-voice-unavailable" className="text-ink-muted text-xs">
           The voice is unavailable right now.
@@ -449,8 +451,6 @@ function ActiveTalkFooter({
           </button>
         )}
       </form>
-
-      {speechEnabled && <VoiceCredit voice={voice ?? ""} />}
     </>
   );
 }
