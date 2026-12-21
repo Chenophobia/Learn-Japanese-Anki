@@ -8,6 +8,7 @@ import { Rating } from "../../../src/server/scheduler.ts";
 import { userStats } from "../../../src/server/stats.ts";
 import { MIN_LABEL_COLUMNS } from "../../../src/shared/heatmap.ts";
 import { waitFor } from "../lib/cdp.mjs";
+import { clearDevice, setDevice } from "../lib/devices.mjs";
 
 const EXPECTED_CHAPTERS = 11;
 const HEATMAP_WEEKS = 53;
@@ -268,12 +269,7 @@ async function assertAccuracyChart(cdp, log, shot, dataDir, username) {
 }
 
 async function assertAccuracyNarrow(cdp, log, shot) {
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 320,
-    height: 800,
-    deviceScaleFactor: 1,
-    mobile: true,
-  });
+  await setDevice(cdp, { width: 320, height: 800 });
   const href = await cdp.evalExpr("location.href");
   await cdp.navigate(href);
   await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("Your progress")`), {
@@ -305,7 +301,7 @@ async function assertAccuracyNarrow(cdp, log, shot) {
   );
   await shot("09-accuracy-320px-light");
 
-  await cdp.send("Emulation.clearDeviceMetricsOverride", {});
+  await clearDevice(cdp);
 }
 
 async function assertHeatmapDesktop(cdp, log, shot) {
@@ -379,12 +375,7 @@ async function assertHeatmapDesktop(cdp, log, shot) {
 }
 
 async function assertHeatmapNarrow(cdp, log, shot) {
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 375,
-    height: 800,
-    deviceScaleFactor: 1,
-    mobile: true,
-  });
+  await setDevice(cdp, { width: 375, height: 800 });
   const href = await cdp.evalExpr("location.href");
   await cdp.navigate(href);
   await waitFor(() => cdp.evalExpr(`document.body.innerText.includes("Your progress")`), {
@@ -412,7 +403,7 @@ async function assertHeatmapNarrow(cdp, log, shot) {
   );
   await shot("04-heatmap-375px");
 
-  await cdp.send("Emulation.clearDeviceMetricsOverride", {});
+  await clearDevice(cdp);
 }
 
 async function assertByChapter(cdp, log, shot) {

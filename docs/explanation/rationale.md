@@ -97,6 +97,7 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Rolling numbers round, never truncate**, so they land exactly on the server's count.
 - **The heatmap scrolls instead of shrinking** on narrow screens and starts scrolled to today. Padding sits on the inner content because Safari ignores a scroll container's right padding.
 - **Heat and rating colours** were checked with the dataviz ordinal-ramp rules in both themes (monotone lightness, a step of at least 0.06, the lightest step at 2:1 against the surface).
+- **The header's background sits on `<header>`, its safe-area padding on the `<nav>` inside.** A notched or rounded screen needs the background to reach the true edge while the links and buttons stay inset from it; splitting the two elements gets both without a second layer.
 
 ## CI
 
