@@ -49,7 +49,7 @@ The app answers on port 3001 and keeps its database in `./data`.
 
 ## Deploy
 
-CI checks every pull request into `main`: the gates, the documentation check and the browser drive, which builds the client itself, plus a build of the `linux/arm64` image. A push to `main` does not run those checks again. It builds the image and pushes it to the registry as `latest` and as a `sha-` tag. A Dependabot update that merged by itself starts no run, so it goes live with the next push to `main`, or sooner if the CI workflow is started by hand.
+CI checks every pull request into `main`: the gates, the documentation check and the browser drive, which builds the client itself, plus a build of the `linux/arm64` image. A push to `main` does not run those checks again. It builds the image and pushes it to the registry as `latest` and as a `sha-` tag. Then it deletes older images from the registry. It keeps `latest` and the four newest images before it, the ones a rollback can use, and removes the untagged parts of each image it deletes. A Dependabot update that merged by itself starts no run, so it goes live with the next push to `main`, or sooner if the CI workflow is started by hand.
 
 On the host, a launchd agent runs `deploy/update.sh` every five minutes. The script pulls the image and restarts the container only when the image changed. It writes each deploy and each failure to `deploy/update.log`.
 
@@ -79,7 +79,7 @@ docker compose up -d --build
    launchctl bootout gui/$(id -u)/com.chenophobia.learn-japanese.update
    ```
 
-1. In `deploy/compose.yml`, change `image:` to an earlier `sha-` tag.
+1. In `deploy/compose.yml`, change `image:` to an earlier `sha-` tag. The registry keeps only the four images before `latest`. A deleted image can be restored for 30 days, from the Deleted view of the package's versions on GitHub.
 1. Start that image.
 
    ```sh

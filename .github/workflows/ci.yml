@@ -75,3 +75,21 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  prune-images:
+    name: Prune old images
+    needs: docker
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ghcr-prune
+    permissions:
+      packages: write
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@v1
+        with:
+          package: learn-japanese-anki
+          exclude-tags: latest
+          keep-n-tagged: 4
+          delete-untagged: true
+          delete-orphaned-images: true
