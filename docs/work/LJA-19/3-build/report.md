@@ -1,0 +1,39 @@
+# LJA-19: Talk tab — build report
+
+## What changed and why
+- `src/server/talk.ts`: `knownWords` (reuses `parseCardFaces`, vocab/grammar only), env reads for
+  enabled/model/daily cap, `streamTalkReply` — an async generator over `@anthropic-ai/sdk`'s
+  `messages.stream`, low effort, text-delta-only, refusal/max_tokens mapped to an `error` event.
+- `src/server/http/app.ts`: `GET /api/talk/config`, `POST /api/talk/{start,reply}`, one
+  `respondWithTalkStream` NDJSON helper and one `requireTalkUser` guard shared by both routes.
+- `src/client/pages/Talk.tsx` (new) + `Header.tsx`/`App.tsx`: starters, streaming view, Stop
+  (keeps the partial reply), Retry (discards it, resends), New talk, not-set-up state. Built by a
+  delegated subagent per the Feature playbook; I reviewed the diff and fixed one race in my own
+  verify flow it exposed.
+- `tools/verify/flows/talk.mjs` + `tools/verify/lib/stand-in-claude.mjs`; `harness.mjs` gained an
+  `extraEnv` param so this flow runs its own server pointed at the stand-in.
+- `test/support/stand-in-claude.ts`: a second, separate stand-in for the test suite — a plain-JS
+  one can't be imported from `.ts` without the strip-types flag the verify runner doesn't set.
+
+## Removed or simplified
+`talkTopicIdSchema`/`talkRoleSchema`/`talkTurnSchema`/`talkModel` were exported but only used
+inside their own file; knip flagged them, now unexported. Factored the duplicated
+origin/auth/enabled guard out of the two talk handlers into `requireTalkUser` (jscpd flagged it).
+Biome also caught a pre-existing type-only import in `shared/talk.ts`, fixed to `import type`.
+
+## Proof
+`npm run gates` green. `test/server/talk.test.ts` and `test/server/http/talk.test.ts` cover
+`knownWords` isolation, the daily cap, and all three endpoints against a stand-in Claude server:
+instructions/topic/known-words/history in the request, model default + `CLAUDE_MODEL` override,
+400 over 60 lines/500 chars with no Claude call, 429 past the cap, `error`-never-`done` on
+refusal/max_tokens/upstream failure. 1090 tests pass. Also ran the real spawned `main.ts` server
+(not the in-process `handle()` unit tests use) through login → config → start against the
+verify-flow's stand-in, confirming the NDJSON body end to end. No real Claude request made anywhere.
+
+## Not verified here
+Headless Chrome can't start in this sandbox, so `talk.mjs` (starters, partner-first, two streamed
+replies, Stop, New talk, not-set-up, 320px header fit, screenshots) is written but not executed —
+the orchestrator's post-run check is the first real browser pass; the 320px header fit is a CSS
+judgment call for the same reason.
+
+Playbook: Feature.

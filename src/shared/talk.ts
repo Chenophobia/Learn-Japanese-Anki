@@ -1,7 +1,7 @@
 import { z } from "zod/mini";
-import { unitKindSchema } from "./cards.ts";
+import type { unitKindSchema } from "./cards.ts";
 
-export const talkTopicIdSchema = z.enum([
+const talkTopicIdSchema = z.enum([
   "free",
   "introductions",
   "restaurant",
@@ -36,8 +36,8 @@ export function talkTopicById(id: TalkTopicId): TalkTopic {
   return topic;
 }
 
-export const talkRoleSchema = z.enum(["user", "partner"]);
-export const talkTurnSchema = z.object({ role: talkRoleSchema, text: z.string() });
+const talkRoleSchema = z.enum(["user", "partner"]);
+const talkTurnSchema = z.object({ role: talkRoleSchema, text: z.string() });
 export type TalkTurn = z.infer<typeof talkTurnSchema>;
 
 export const TALK_MAX_TURNS = 60;

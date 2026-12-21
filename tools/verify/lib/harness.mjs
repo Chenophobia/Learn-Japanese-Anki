@@ -62,10 +62,10 @@ export function createVerifyUser(repoRoot, dataDir) {
   }
 }
 
-export async function startServer(repoRoot, dataDir, port) {
+export async function startServer(repoRoot, dataDir, port, extraEnv = {}) {
   const proc = spawn(process.execPath, ["--experimental-strip-types", "src/server/main.ts"], {
     cwd: repoRoot,
-    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: dataDir },
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: dataDir, ...extraEnv },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let out = "";
