@@ -1,13 +1,13 @@
 import { createServer } from "node:http";
 
-const REPLY_CHUNKS = ["いらっしゃいませ", "、", "何に", "なさいますか。"];
+const REPLY_CHUNKS = ["いらっしゃいませ。", "こちらへ", "どうぞ。", "何に", "なさいますか。"];
 const CHUNK_DELAY_MS = 250;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function writeReply(res) {
+async function writeReply(res, state) {
   res.write(
     `event: message_start\ndata: ${JSON.stringify({
       type: "message_start",
@@ -51,14 +51,16 @@ async function writeReply(res) {
     })}\n\n`,
   );
   res.write(`event: message_stop\ndata: ${JSON.stringify({ type: "message_stop" })}\n\n`);
+  state.finishedAt = Date.now();
   res.end();
 }
 
 export async function startStandInClaude() {
+  const state = { finishedAt: 0 };
   const server = createServer((req, res) => {
     req.resume();
     res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
-    void writeReply(res);
+    void writeReply(res, state);
   });
 
   const port = await new Promise((resolve) => {
@@ -67,6 +69,9 @@ export async function startStandInClaude() {
 
   return {
     url: `http://127.0.0.1:${port}`,
+    finishedAt() {
+      return state.finishedAt;
+    },
     close() {
       return new Promise((resolve) => server.close(() => resolve()));
     },
