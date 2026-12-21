@@ -3,7 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { hashPassword } from "../../../src/server/auth/password.ts";
 import { connect } from "../../../src/server/db/connect.ts";
 import { cards, units, userCards, users } from "../../../src/server/db/schema.ts";
-import { waitFor } from "../lib/cdp.mjs";
+import { sleep, waitFor } from "../lib/cdp.mjs";
 import { clearDevice, fitsScreen, insetsFor, setDevice, touchTargetOk } from "../lib/devices.mjs";
 
 const TOUCH_USER = { username: "verify-touch-user", password: "verify-touch-pass-123" };
@@ -15,6 +15,7 @@ const MAIN_DEVICES = [
 const SPACING_WIDTHS = [320, 360, 375, 390, 430];
 const FIT_WIDTHS = [320, 375, 390];
 const NAV_LINKS = ["/", "/study", "/practice", "/stats", "/talk"];
+const FLIP_SETTLE_MS = 400;
 const THEME_SEL = 'header button[aria-label*="theme"]';
 const SIGNOUT_SEL = 'header button[aria-label="Sign out"]';
 
@@ -177,6 +178,7 @@ async function revealStudyCard(cdp) {
       ),
     { label: "study card revealed" },
   );
+  await sleep(FLIP_SETTLE_MS);
 }
 
 async function scanTouchTargets(cdp) {
