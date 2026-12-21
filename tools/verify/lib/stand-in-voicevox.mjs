@@ -39,9 +39,10 @@ export async function startStandInVoicevox() {
     req.on("data", (chunk) => chunks.push(chunk));
     req.on("end", () => {
       const parsed = new URL(req.url ?? "/", "http://localhost");
+      const path = parsed.pathname;
       requests.push({
         method: req.method,
-        path: parsed.pathname,
+        path,
         text: parsed.searchParams.get("text"),
         at: Date.now(),
       });

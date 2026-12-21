@@ -36,29 +36,31 @@ export function createSpeechQueue(callbacks: SpeechQueueCallbacks): SpeechQueue 
   async function speak(item: SpeechItem): Promise<void> {
     const controller = new AbortController();
     fetching = controller;
-    let response: Response;
     try {
-      response = await fetch("/api/talk/speech", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: item.text }),
-        signal: controller.signal,
-      });
-    } catch {
+      let response: Response;
+      try {
+        response = await fetch("/api/talk/speech", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: item.text }),
+          signal: controller.signal,
+        });
+      } catch {
+        if (!controller.signal.aborted) callbacks.onUnavailable();
+        return;
+      }
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        callbacks.onUnavailable();
+        return;
+      }
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      callbacks.onSpeaking(item);
+      await playToEnd(URL.createObjectURL(blob));
+    } finally {
       fetching = null;
-      if (!controller.signal.aborted) callbacks.onUnavailable();
-      return;
     }
-    fetching = null;
-    if (controller.signal.aborted) return;
-    if (!response.ok) {
-      callbacks.onUnavailable();
-      return;
-    }
-    const blob = await response.blob();
-    if (controller.signal.aborted) return;
-    callbacks.onSpeaking(item);
-    await playToEnd(URL.createObjectURL(blob));
   }
 
   async function drain(): Promise<void> {
