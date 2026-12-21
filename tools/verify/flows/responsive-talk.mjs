@@ -158,13 +158,19 @@ async function assertStartersReachable(cdp, device, log) {
     (() => {
       const stars = [...document.querySelectorAll(${JSON.stringify(STARTER)})];
       const last = stars[stars.length - 1];
+      const scrolled = [];
       let node = last;
       while (node && node !== document.body) {
-        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = node.scrollHeight;
+        if (node.scrollHeight > node.clientHeight + 1) {
+          scrolled.push(node);
+          node.scrollTop = node.scrollHeight;
+        }
         node = node.parentElement;
       }
       const r = last.getBoundingClientRect();
-      return r.bottom >= -0.5 && r.top <= ${device.height} + 0.5;
+      const reachable = r.bottom >= -0.5 && r.top <= ${device.height} + 0.5;
+      for (const el of scrolled) el.scrollTop = 0;
+      return reachable;
     })()
   `);
   assertTrue(lastOnScreenAfterScroll, "the last starter is not reachable by scrolling");
