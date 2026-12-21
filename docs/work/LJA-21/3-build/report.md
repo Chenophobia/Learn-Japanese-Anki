@@ -54,3 +54,21 @@ failures internally before handing off (not re-litigated here since the final di
 - `Browser.setPermission`'s `audioCapture` denial is expected to outrank
   `--use-fake-ui-for-media-stream`'s auto-accept for the one refused-tab test, but this could only
   be confirmed by actually running Chrome, which this sandbox cannot do.
+
+## Bug fix (orchestrator rejection)
+The orchestrator's `node tools/verify/drive.mjs all` failed `[talk]` at `assertVoiceFlow`'s
+`signIn`: "login form rendered not met within 5000ms". Root cause: `assertVoiceFlow` reused the
+same browser tab (and cookie jar) as `assertTalkFlow`, then started a second app server on a new
+port but the same `dataDir`/SQLite file. Cookies are scoped by host, not port, so the browser kept
+sending the first server's now-still-valid session cookie to the second server; `routeForSession`
+sees an authenticated request to `/login` and 303s to `/` instead of serving the login form —
+exactly the symptom reported. `assertNotSetUp` and `assertMicRefused` never hit this because they
+already ran in their own fresh isolated tab (a separate browser context, so a separate cookie jar).
+Reproduced outside the browser with a plain-HTTP script (no new dependency, not committed): log in
+against a server on port A, stop it, start a second server on port B against the same `dataDir`,
+then `GET /login` on port B with port A's cookie — confirmed a 303 to `/`, matching the mechanism
+above. Fix: `tools/verify/flows/talk.mjs` now opens a fresh isolated tab for `assertVoiceFlow`,
+matching the pattern `assertNotSetUp`/`assertMicRefused` already use. `npm run gates` still exits 0
+after the change (1098 tests). The browser flow itself still cannot be driven in this sandbox, so
+the fix is confirmed by root-cause reasoning plus the plain-HTTP reproduction, not by rerunning
+`talk.mjs` — the orchestrator's next pass is the real confirmation.

@@ -329,7 +329,18 @@ async function assertMicRefused(
 
 export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) {
   await assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user);
-  await assertVoiceFlow(cdp, log, shot, repoRoot, dataDir, user);
+
+  const voiceTab = await openIsolatedTab(cdpPort, CdpSession);
+  const voiceCdp = new CdpSession(voiceTab.webSocketDebuggerUrl);
+  await voiceCdp.connect();
+  await voiceCdp.send("Page.enable");
+  await voiceCdp.send("Runtime.enable");
+  try {
+    await assertVoiceFlow(voiceCdp, log, shot, repoRoot, dataDir, user);
+  } finally {
+    voiceCdp.close();
+    await voiceTab.close();
+  }
 
   const notSetUpTab = await openIsolatedTab(cdpPort, CdpSession);
   const notSetUpCdp = new CdpSession(notSetUpTab.webSocketDebuggerUrl);
