@@ -463,6 +463,7 @@ async function shotMicRecordingAt(cdp, base, user, browser, browserContextId, sh
     label: "the mic shows it is recording while held",
   });
   await shot(`mic-recording-${device.width}x${device.height}`);
+  await sleep(1000);
   await cdp.send("Input.dispatchMouseEvent", {
     type: "mouseReleased",
     x: point.x,

@@ -447,6 +447,7 @@ const REMEMBER_ROW_SEL = 'label:has(input[name="remember"])';
 
 async function checkLoginTouchTargets(cdp, baseUrl, width, height) {
   await setDevice(cdp, { width, height, insets: { top: 0, bottom: 0 } });
+  await sleep(200);
   await cdp.navigate(`${baseUrl}/login`);
   await waitFor(() => cdp.evalExpr(`!!document.querySelector('input[name="username"]')`), {
     label: "login form rendered",
