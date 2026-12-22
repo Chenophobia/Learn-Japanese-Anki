@@ -66,16 +66,16 @@ async function assertTrackHeadings(cdp, log) {
 }
 
 async function assertChapterStructure(cdp, log, shot) {
-  const chapterCount = await cdp.evalExpr(`document.querySelectorAll("details").length`);
+  const chapterCount = await cdp.evalExpr(`document.querySelectorAll("main details").length`);
   if (chapterCount !== EXPECTED_CHAPTERS) {
     throw new Error(`expected ${EXPECTED_CHAPTERS} chapters, found ${chapterCount}`);
   }
-  const unitCount = await cdp.evalExpr(`document.querySelectorAll("details li").length`);
+  const unitCount = await cdp.evalExpr(`document.querySelectorAll("main details li").length`);
   if (unitCount !== EXPECTED_UNITS) {
     throw new Error(`expected ${EXPECTED_UNITS} units, found ${unitCount}`);
   }
   const numbers = await cdp.evalExpr(
-    `[...document.querySelectorAll('details > summary span.tabular-nums[aria-hidden="true"]')].map((s) => s.textContent.trim())`,
+    `[...document.querySelectorAll('main details > summary span.tabular-nums[aria-hidden="true"]')].map((s) => s.textContent.trim())`,
   );
   const first = numbers.at(0);
   const last = numbers.at(-1);
@@ -85,11 +85,11 @@ async function assertChapterStructure(cdp, log, shot) {
   await log(`step 2: ${chapterCount} chapters numbered ${first}..${last}, ${unitCount} units`);
 
   const openCount = await cdp.evalExpr(
-    `[...document.querySelectorAll("details")].filter((d) => d.open).length`,
+    `[...document.querySelectorAll("main details")].filter((d) => d.open).length`,
   );
   if (openCount !== 1) throw new Error(`expected exactly 1 open chapter, found ${openCount}`);
   const outlinedCount = await cdp.evalExpr(
-    `[...document.querySelectorAll("details")].filter((d) => d.className.includes("border-accent")).length`,
+    `[...document.querySelectorAll("main details")].filter((d) => d.className.includes("border-accent")).length`,
   );
   if (outlinedCount !== 1)
     throw new Error(`expected exactly 1 outlined chapter, found ${outlinedCount}`);

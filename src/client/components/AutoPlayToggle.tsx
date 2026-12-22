@@ -27,7 +27,7 @@ export function AutoPlayToggle({ on, onToggle }: { on: boolean; onToggle: () => 
       onClick={onToggle}
       aria-pressed={on}
       aria-label={on ? "Automatic sound: on" : "Automatic sound: off"}
-      className="text-ink-muted hover:text-ink focus-visible:ring-accent flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+      className="text-ink-muted hover:text-ink focus-visible:ring-accent flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
     >
       <SpeakerGlyph on={on} />
     </button>

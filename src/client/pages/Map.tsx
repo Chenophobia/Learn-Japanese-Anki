@@ -121,7 +121,7 @@ export function CourseMap() {
         <a
           href="/study"
           onClick={(event) => navigateOnClick(event, "/study")}
-          className="bg-accent text-paper focus-visible:ring-accent focus-visible:ring-offset-surface inline-flex shrink-0 items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="bg-accent text-paper focus-visible:ring-accent focus-visible:ring-offset-surface inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-4 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           Start studying
         </a>

@@ -34,7 +34,7 @@ function TileButton({
     <button
       type="button"
       onClick={onTap}
-      className={`focus-visible:ring-accent rounded-lg border px-3 py-2 text-base transition-colors focus-visible:ring-2 focus-visible:outline-none ${toneClass}`}
+      className={`focus-visible:ring-accent inline-flex min-h-11 items-center justify-center rounded-lg border px-3 text-base transition-colors focus-visible:ring-2 focus-visible:outline-none ${toneClass}`}
     >
       {text}
     </button>

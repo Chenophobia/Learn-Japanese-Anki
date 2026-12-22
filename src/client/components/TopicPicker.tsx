@@ -12,9 +12,9 @@ const KIND_SHORTCUTS: ReadonlyArray<{ kind: UnitKind; label: string }> = [
 ];
 
 const SHORTCUT_CLASS =
-  "focus-visible:ring-accent bg-surface text-ink-muted border-hairline hover:text-ink rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
+  "focus-visible:ring-accent bg-surface text-ink-muted border-hairline hover:text-ink inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
 
-const CHECK_LABEL_CLASS = "text-ink-muted flex items-center gap-2 text-sm";
+const CHECK_LABEL_CLASS = "text-ink-muted flex min-h-11 items-center gap-2 text-sm";
 const CHECK_INPUT_CLASS = "accent-accent rounded";
 
 function summaryLabel(chapters: PracticeChapter[], selected: readonly number[]): string {
@@ -107,42 +107,44 @@ export function TopicPicker({
         <DisclosureChevron />
       </summary>
 
-      <div className="border-hairline flex flex-col gap-4 border-t p-4">
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => onChange(learnedTopicIds(chapters))}
-            className={SHORTCUT_CLASS}
-          >
-            All
-          </button>
-          <button type="button" onClick={() => onChange([])} className={SHORTCUT_CLASS}>
-            None
-          </button>
-          {KIND_SHORTCUTS.map(({ kind, label }) => {
-            const ids = topicIdsOfKind(chapters, kind);
-            return (
-              <button
-                key={kind}
-                type="button"
-                disabled={ids.length === 0}
-                onClick={() => onChange(ids)}
-                className={SHORTCUT_CLASS}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="border-hairline max-h-28 overflow-y-auto border-t p-4">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onChange(learnedTopicIds(chapters))}
+              className={SHORTCUT_CLASS}
+            >
+              All
+            </button>
+            <button type="button" onClick={() => onChange([])} className={SHORTCUT_CLASS}>
+              None
+            </button>
+            {KIND_SHORTCUTS.map(({ kind, label }) => {
+              const ids = topicIdsOfKind(chapters, kind);
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={ids.length === 0}
+                  onClick={() => onChange(ids)}
+                  className={SHORTCUT_CLASS}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
 
-        {chapters.map((chapter) => (
-          <ChapterSection
-            key={chapter.id}
-            chapter={chapter}
-            selected={selected}
-            onChange={onChange}
-          />
-        ))}
+          {chapters.map((chapter) => (
+            <ChapterSection
+              key={chapter.id}
+              chapter={chapter}
+              selected={selected}
+              onChange={onChange}
+            />
+          ))}
+        </div>
       </div>
     </details>
   );

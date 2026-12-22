@@ -4,6 +4,7 @@
 
 ### Changed
 
+- On a phone or iPad, every button, toggle and checkbox outside the Talk tab is now comfortable to tap, the five page names in the top menu are evenly spaced, and below 640px wide the theme toggle and sign out share one "More options" menu so everything still fits. (LJA-26)
 - On an iPhone or iPad, in either orientation, Talk now works like a messaging app. The conversation fills the screen and scrolls itself to the newest line, and the text box, the microphone button and Send stay pinned to the bottom edge. Holding the microphone while a thumb drifts no longer stops recording, typing no longer zooms the page, and End and review and New talk now fit a narrow screen. (LJA-25)
 - On a phone or an iPad, in either orientation, the Show answer, rating, Next and Check buttons under a card now stay fully on screen and reachable at the bottom, never hidden behind the card or floating above empty space: the card grows to fill the room above them on a tall screen and shrinks, text included, to fit on a short one. (LJA-24)
 - On an iPhone or iPad, in either orientation, every page now fits the screen. Sign out no longer runs off a narrow phone, every menu item has a 44px touch target, and the menu stays clear of the notch and home indicator. (LJA-23)
