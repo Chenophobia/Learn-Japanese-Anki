@@ -202,7 +202,7 @@ function PracticeRound({
 }) {
   return (
     <>
-      <p className="text-ink-muted short:sr-only mb-3 flex items-center justify-between gap-3 text-sm">
+      <p className="text-ink-muted compact:sr-only mb-3 flex items-center justify-between gap-3 text-sm">
         <span>{summary}</span>
         <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
       </p>
@@ -519,12 +519,12 @@ export function Practice() {
           <div className="shrink-0 pt-4 short:pt-0">
             <WeakSpotsToggle on={weakSpotsOn} onToggle={toggleWeakSpots} />
           </div>
+          {showingPracticeRound && (
+            <div className="compact:flex hidden shrink-0 items-center pt-4 short:pt-0">
+              <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
+            </div>
+          )}
         </div>
-        {showingPracticeRound && (
-          <div className="short:flex hidden shrink-0 items-center">
-            <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
-          </div>
-        )}
       </div>
       {body}
     </>
