@@ -407,9 +407,9 @@ function ActiveTalkFooter({
           onChange={(event) => onInputChange(event.target.value)}
           disabled={isStreaming || micBusy}
           maxLength={TALK_MAX_LINE_LENGTH}
-          placeholder="Type in Japanese…"
+          placeholder="Type here"
           aria-label="Your message"
-          className="border-hairline bg-surface text-ink focus-visible:ring-accent min-w-0 flex-1 rounded-lg border px-3 py-2 text-base focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+          className="border-hairline bg-surface text-ink focus-visible:ring-accent min-h-11 min-w-0 flex-1 rounded-lg border px-3 py-2 text-base focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
         />
         {transcribeEnabled && (
           <button
@@ -426,7 +426,7 @@ function ActiveTalkFooter({
             onPointerUp={onMicUp}
             onPointerCancel={onMicUp}
             onContextMenu={(event) => event.preventDefault()}
-            className="border-hairline text-ink focus-visible:ring-accent w-32 shrink-0 touch-none rounded-lg border px-3 py-2 text-center text-sm font-medium transition-colors select-none [-webkit-touch-callout:none] hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 data-[recording=true]:border-red-500 data-[recording=true]:text-red-600 dark:hover:bg-white/10 dark:data-[recording=true]:text-red-400"
+            className="border-hairline text-ink focus-visible:ring-accent min-h-11 w-32 shrink-0 touch-none rounded-lg border px-3 py-2 text-center text-sm font-medium transition-colors select-none [-webkit-touch-callout:none] hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 data-[recording=true]:border-red-500 data-[recording=true]:text-red-600 dark:hover:bg-white/10 dark:data-[recording=true]:text-red-400"
           >
             {micText}
           </button>
@@ -436,7 +436,7 @@ function ActiveTalkFooter({
             type="button"
             data-testid="talk-stop"
             onClick={onStop}
-            className="border-hairline text-ink focus-visible:ring-accent shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
+            className="border-hairline text-ink focus-visible:ring-accent min-h-11 shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
           >
             Stop
           </button>
@@ -445,7 +445,7 @@ function ActiveTalkFooter({
             type="submit"
             data-testid="talk-send"
             disabled={atLimit || micBusy || input.trim().length === 0}
-            className="bg-ink text-paper focus-visible:ring-accent shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+            className="bg-ink text-paper focus-visible:ring-accent min-h-11 shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
           >
             Send
           </button>

@@ -217,6 +217,52 @@ async function assertFooterPinned(cdp, device, log) {
   );
 }
 
+function rectsOverlap(a, b) {
+  return !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+}
+
+async function assertComposerTouchTargets(cdp, device, log) {
+  const rects = [];
+  for (const selector of [INPUT, MIC, SEND]) {
+    must(await touchTargetOk(cdp, selector), `${selector} is under 44x44 at ${device.label}`);
+    rects.push({ selector, rect: await rectOf(cdp, selector) });
+  }
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      assertTrue(
+        !rectsOverlap(rects[i].rect, rects[j].rect),
+        `${rects[i].selector} overlaps ${rects[j].selector} at ${device.label}`,
+        { a: rects[i], b: rects[j] },
+      );
+    }
+  }
+  await log(
+    `step 4 (${device.label}): the text box, Hold to talk and Send are each at least 44x44 and never overlap`,
+  );
+}
+
+async function assertPlaceholderFits(cdp, device, log) {
+  if (device.width < 375) return;
+  const measure = await cdp.evalExpr(`
+    (() => {
+      const el = document.querySelector(${JSON.stringify(INPUT)});
+      const style = getComputedStyle(el);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      ctx.font = \`\${style.fontStyle} \${style.fontVariant} \${style.fontWeight} \${style.fontSize} \${style.fontFamily}\`;
+      const textWidth = ctx.measureText(el.placeholder).width;
+      const paddingX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      return { textWidth, available: el.clientWidth - paddingX, placeholder: el.placeholder };
+    })()
+  `);
+  assertTrue(
+    measure.textWidth <= measure.available + 1,
+    `the text box placeholder "${measure.placeholder}" needs ${measure.textWidth}px but only ${measure.available}px is available at ${device.width}px`,
+    measure,
+  );
+  await log(`step 3 (${device.width}px): the text box shows its whole placeholder`);
+}
+
 async function assertLogFillsAndScrolls(cdp, device, log) {
   const metrics = await cdp.evalExpr(`
     (() => {
@@ -286,6 +332,8 @@ async function runDeviceCheck(cdp, base, device, theme, log, shot) {
 
   await buildSixLineTalk(cdp);
   await assertFooterPinned(cdp, device, log);
+  await assertComposerTouchTargets(cdp, device, log);
+  await assertPlaceholderFits(cdp, device, log);
   await assertLogFillsAndScrolls(cdp, device, log);
   await assertInputFontSize(cdp, log);
   await assertTitleRowFits(cdp, device, log);
@@ -388,6 +436,46 @@ async function assertMicHoldSurvivesDrift(cdp, base, user, browser, browserConte
   await log("step 5: letting go sends the clip and the stand-in's text appears as the user's line");
 }
 
+async function shotMicRecordingAt(cdp, base, user, browser, browserContextId, shot, device) {
+  await browser.send("Browser.setPermission", {
+    permission: { name: "microphone" },
+    setting: "granted",
+    origin: base,
+    browserContextId,
+  });
+  await signIn(cdp, base, user);
+  await setDevice(cdp, { width: device.width, height: device.height, insets: insetsFor(device) });
+  await goToTalk(cdp, base);
+  await click(cdp, '[data-testid="talk-starter"][data-topic="free"]');
+  await waitForCount(cdp, PARTNER_TURN, 1, "partner speaks first");
+  await waitForStreamingDone(cdp, "the opening line finished streaming");
+
+  const point = await centerOf(cdp, MIC);
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x: point.x,
+    y: point.y,
+    button: "left",
+    clickCount: 1,
+  });
+  await waitFor(async () => ((await attrOf(cdp, MIC, "data-recording")) === "true" ? true : null), {
+    label: "the mic shows it is recording while held",
+  });
+  await shot(`mic-recording-${device.width}x${device.height}`);
+  await sleep(1000);
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: point.x,
+    y: point.y,
+    button: "left",
+    clickCount: 1,
+  });
+  await waitForCount(cdp, USER_TURN, 1, "the spoken line is added as the user's line");
+  await waitForCount(cdp, PARTNER_TURN, 2, "the partner replies to the spoken line");
+  await waitForStreamingDone(cdp, "the reply to the spoken line finished streaming");
+}
+
 async function runIsolated(cdpPort, body) {
   const tab = await openIsolatedTab(cdpPort, CdpSession);
   const freshCdp = new CdpSession(tab.webSocketDebuggerUrl);
@@ -431,6 +519,13 @@ export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) 
 
     await runIsolated(cdpPort, (freshCdp, browser, browserContextId) =>
       assertMicHoldSurvivesDrift(freshCdp, base, user, browser, browserContextId, log, shot),
+    );
+    await runIsolated(cdpPort, (freshCdp, browser, browserContextId) =>
+      shotMicRecordingAt(freshCdp, base, user, browser, browserContextId, shot, {
+        width: 375,
+        height: 667,
+        label: "iphone-8-portrait",
+      }),
     );
   } finally {
     await stopServer(server);

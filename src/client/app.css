@@ -6,6 +6,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant short (@media (max-height: 499px));
+@custom-variant compact (@media ((max-height: 499px) or (max-width: 350px)));
 
 /*
  * Design tokens. Each is a real value in @theme (the light default) and is

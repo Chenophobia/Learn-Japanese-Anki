@@ -64,7 +64,7 @@ export function Login() {
           />
         </label>
 
-        <label className="text-ink-muted flex items-center gap-2 text-sm">
+        <label className="text-ink-muted flex min-h-11 items-center gap-2 text-sm">
           <input
             name="remember"
             type="checkbox"
@@ -77,7 +77,7 @@ export function Login() {
 
         <button
           type="submit"
-          className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-surface w-full rounded-md px-4 py-2 font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-surface min-h-11 w-full rounded-md px-4 py-2 font-medium transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           Sign in
         </button>

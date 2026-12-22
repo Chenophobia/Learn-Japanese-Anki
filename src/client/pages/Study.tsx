@@ -150,7 +150,7 @@ export function Study() {
 
   return (
     <>
-      <p className="text-ink-muted mb-3 flex items-baseline justify-between gap-3 text-sm">
+      <p className="text-ink-muted short:mb-1 mb-3 flex items-baseline justify-between gap-3 text-sm">
         <span className="flex min-w-0 items-baseline gap-1.5">
           <span className="truncate">{item.unitTitle}</span>
           {item.isNew && (

@@ -202,20 +202,27 @@ function PracticeRound({
 }) {
   return (
     <>
-      <p className="text-ink-muted mb-3 flex items-center justify-between gap-3 text-sm short:mb-1">
-        <span>{summary}</span>
+      <p className="text-ink-muted compact:mb-0 short:sr-only mb-3 flex items-center justify-between gap-3 text-sm">
+        <span className="compact:sr-only">{summary}</span>
         <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
       </p>
 
       <div data-testid="card-area" className="flex min-h-0 flex-1 flex-col">
-        <CardStack item={item} revealed={revealed} onReveal={reveal} audio={audio} />
+        <CardStack
+          item={item}
+          revealed={revealed}
+          onReveal={reveal}
+          audio={audio}
+          extraBack={
+            showMissed && (
+              <p data-card-overflow className="text-ink-muted text-xs opacity-70">
+                {missedLine(item.missCount, item.lastMissedAt)}
+              </p>
+            )
+          }
+        />
         {voiceCredit}
-        {showMissed && (
-          <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
-            {missedLine(item.missCount, item.lastMissedAt)}
-          </p>
-        )}
-        <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
+        <p className="text-ink-muted compact:hidden mt-2 text-center text-xs opacity-70">
           Practice doesn't affect your review schedule.
         </p>
       </div>
@@ -226,7 +233,7 @@ function PracticeRound({
             <button
               type="button"
               onClick={next}
-              className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
+              className="bg-ink text-paper focus-visible:ring-accent focus-visible:ring-offset-paper short:py-2.5 rounded-lg py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
             >
               Next
               <span className="ml-1.5 hidden text-sm opacity-70 sm:inline">(space)</span>
@@ -234,7 +241,7 @@ function PracticeRound({
             <button
               type="button"
               onClick={againSoon}
-              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent focus-visible:ring-offset-paper rounded-lg border py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
+              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent focus-visible:ring-offset-paper short:py-2.5 rounded-lg border py-3.5 text-base font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]"
             >
               Again soon
             </button>
@@ -456,6 +463,7 @@ export function Practice() {
   if (data.chapters.length === 0) return <NoPracticeYet />;
 
   let body: ReactNode;
+  let showingPracticeRound = false;
   if (topicCardIds.length === 0) {
     body = <ChooseATopic />;
   } else if (weakSpotsOn && cardIds.length === 0) {
@@ -487,6 +495,7 @@ export function Practice() {
   } else if (!currentItem) {
     body = <Loading />;
   } else {
+    showingPracticeRound = true;
     body = (
       <PracticeRound
         item={currentItem}
@@ -507,17 +516,22 @@ export function Practice() {
   return (
     <>
       <div className="short:flex short:items-start short:gap-3">
-        <div className="mb-3 short:mb-0 short:shrink-0">
+        <div className="compact:mb-0 mb-3 short:shrink-0">
           <ModeSwitch value={mode} options={MODE_OPTIONS} onChange={changeMode} />
         </div>
         <div className="flex items-start gap-3 short:contents">
           <div className="min-w-0 flex-1">
             <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
           </div>
-          <div className="shrink-0 pt-4 short:pt-0">
+          <div className="compact:pt-0 shrink-0 pt-4">
             <WeakSpotsToggle on={weakSpotsOn} onToggle={toggleWeakSpots} />
           </div>
         </div>
+        {showingPracticeRound && (
+          <div className="short:flex hidden shrink-0 items-center">
+            <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
+          </div>
+        )}
       </div>
       {body}
     </>
