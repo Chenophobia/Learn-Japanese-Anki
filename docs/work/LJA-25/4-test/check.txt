@@ -35,9 +35,9 @@ $ node tools/verify/drive.mjs all
 [map] PASS
 [practice] step 1: a fresh user sees "Nothing to practice yet" with a link to /study
 [practice] step 2: the picker lists 3 learned topics under their chapters, each with 2 cards
-[practice] step 3: practice cycled through all 6 cards more than once, shuffled, no immediate repeat (["ぎ","イ","ア","あ","い","が","い","ぎ","が","ア","あ","イ","あ"])
-[practice] step 4: "Again soon" on "ア" brought it back within six turns
-[practice] step 5a: practice cycled through all 4 cards more than once, shuffled, no immediate repeat (["い","ア","あ","イ","ア","い","あ","イ","い"])
+[practice] step 3: practice cycled through all 6 cards more than once, shuffled, no immediate repeat (["あ","ア","ぎ","が","イ","い","イ","あ","い","ア","ぎ","が","あ"])
+[practice] step 4: "Again soon" on "ぎ" brought it back within six turns
+[practice] step 5a: practice cycled through all 4 cards more than once, shuffled, no immediate repeat (["ア","い","あ","イ","い","ア","あ","イ","い"])
 [practice] step 5: unchecking "Dakuten & handakuten" immediately left 4 cards from 2 topics, and its cards never appeared
 [practice] step 5b: the two-topic choice is carried in the address and survives a reload
 [practice] step 6: at 320px the header fits, Practice is current, and the picker opens without sideways scroll
@@ -52,9 +52,9 @@ $ node tools/verify/drive.mjs all
 [practice-listening] step 3: later questions keep playing their recordings on their own too
 [practice-listening] desktop: a correct pick moved the score to 1 of 3 right
 [practice-listening] step 2: mobile shows four choices, the "10 cards can be heard" count line, and hides the Japanese until the user answers
-[practice-listening] mobile: a correct pick moved the score to 1 of 1 right
+[practice-listening] mobile: a wrong pick stayed at 0 of 1 right
 [practice-listening] step 3: later questions keep playing their recordings on their own too
-[practice-listening] mobile: a wrong pick stayed at 1 of 2 right
+[practice-listening] mobile: a correct pick moved the score to 1 of 2 right
 [practice-listening] step 9: user_cards and review_logs were unchanged by Listening ({"userCards":20,"reviewLogs":4})
 [practice-listening] PASS
 [practice-sentences] step 1: a Cards/Listening/Sentences switch is present and Sentences sets mode=sentences in the URL
@@ -65,7 +65,7 @@ $ node tools/verify/drive.mjs all
 [practice-sentences] desktop: a wrong build moved the score to 1 of 2 right, showing the full sentence and the right order
 [practice-sentences] mobile: placed 2 tile(s) to build an answer
 [practice-sentences] mobile: a correct build moved the score to 1 of 1 right, showing the full sentence
-[practice-sentences] mobile: placed 2 tile(s) to build an answer
+[practice-sentences] mobile: placed 3 tile(s) to build an answer
 [practice-sentences] mobile: a wrong build moved the score to 1 of 2 right, showing the full sentence and the right order
 [practice-sentences] step 10: user_cards and review_logs were unchanged by Sentences ({"userCards":30,"reviewLogs":4})
 [practice-sentences] PASS
@@ -74,6 +74,17 @@ $ node tools/verify/drive.mjs all
 [practice-weak-spots] step 3: choosing only "Core & most useful", which has no misses, shows the friendly empty state with no card and an offer to turn Weak spots off
 [practice-weak-spots] done: weak spots held exactly the card missed in "Base 46" and emptied out for "Core & most useful"
 [practice-weak-spots] PASS
+[responsive-cards] iphone-8-portrait (light): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] iphone-12-portrait (light): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] iphone-12-landscape (light): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] ipad-portrait (light): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] ipad-landscape (light): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] iphone-8-portrait (dark): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] iphone-12-portrait (dark): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] iphone-12-landscape (dark): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] ipad-portrait (dark): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] ipad-landscape (dark): study, practice cards, sentences and listening all keep the action bar on screen, reachable and fully visible
+[responsive-cards] PASS
 [responsive-shell] step 5: viewport meta has no maximum-scale and no user-scalable, so pinch zoom stays allowed
 [responsive-shell] menu fit at 360px: menu content 360px vs screen 360px
 [responsive-shell] menu fit at 390px: menu content 390px vs screen 390px
@@ -194,7 +205,7 @@ $ node tools/verify/drive.mjs all
 [stats] PASS
 [study] step 1: unit "Base 46" shows a New pill and the first card face up (お), counts {"due":0,"newAvailable":9}
 [study] step 3: pressing "1" before the answer is shown does nothing
-[study] step 2: clicking "Show answer" flips the card; the front face is inert and aria-hidden; buttons Again/Hard/Good/Easy show intervals 1m,6m,10m,9d
+[study] step 2: clicking "Show answer" flips the card; the front face is inert and aria-hidden; buttons Again/Hard/Good/Easy show intervals 1m,6m,10m,7d
 [study] step 3: a rating key inside a text field, with a modifier, or on key repeat does nothing
 [study] step 3/4: rating "3" (Good) by keyboard advanced to the next card, counts now {"due":0,"newAvailable":8}
 [study] step 4: clicking a rating button twice in the same tick records exactly one review
@@ -204,7 +215,7 @@ $ node tools/verify/drive.mjs all
 [study] PASS
 [talk] step 2: six starters offered
 [talk] step 1 (320px, 02-starters): header fits on one line with Talk, theme toggle, Sign out
-[talk] step 1/2: the reply's sentences were requested in order ["いらっしゃいませ。","こちらへどうぞ。","何になさいますか。"] while it was still arriving (first /synthesis at 1797925931330, stream ended at 1797925932579)
+[talk] step 1/2: the reply's sentences were requested in order ["いらっしゃいませ。","こちらへどうぞ。","何になさいますか。"] while it was still arriving (first /synthesis at 1797926244161, stream ended at 1797926245409)
 [talk] step 3: the spoken sentence "いらっしゃいませ。" was marked in the text
 [talk] step 8: /talk shows the credit 'Voice: VOICEVOX — <name>' while a voice is in use
 [talk] step 1 (320px, 03-in-progress): header fits on one line with Talk, theme toggle, Sign out
@@ -226,6 +237,6 @@ $ node tools/verify/drive.mjs all
 [talk] step 7: a refused microphone shows a one-line message
 [talk] step 7: typing still works after the microphone is refused
 [talk] PASS
-drive: 16 flow(s) passed
+drive: 17 flow(s) passed
 
 exit 0
