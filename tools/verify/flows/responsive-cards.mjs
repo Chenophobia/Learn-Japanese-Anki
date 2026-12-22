@@ -159,7 +159,8 @@ async function rectOf(cdp, selector) {
     (() => {
       const el = document.querySelector(${JSON.stringify(selector)});
       if (!el) return null;
-      return el.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
     })()
   `);
 }
@@ -172,29 +173,35 @@ async function assertCardContent(cdp, device) {
       `card is only ${card.height}px tall at ${device.width}x${device.height}, need at least ${MIN_CARD_HEIGHT}: ${JSON.stringify(card)}`,
     );
   }
-  const spill = await cdp.evalExpr(`
+  const violations = await cdp.evalExpr(`
     (() => {
-      const card = document.querySelector(${JSON.stringify(VISIBLE_CARD_SEL)});
-      const r = card.getBoundingClientRect();
-      const points = [
-        [r.left + r.width / 2, r.top - 3, "above"],
-        [r.left + r.width / 2, r.bottom + 3, "below"],
-        [r.left - 3, r.top + r.height / 2, "left"],
-        [r.right + 3, r.top + r.height / 2, "right"],
-      ];
-      const spills = [];
-      for (const [x, y, side] of points) {
-        const hit = document.elementFromPoint(x, y);
-        if (hit && (hit === card || card.contains(hit))) {
-          spills.push({ side, hitTag: hit.tagName, hitText: hit.textContent?.trim().slice(0, 40) });
+      const face = document.querySelector(${JSON.stringify(VISIBLE_CARD_SEL)});
+      face.scrollTop = 0;
+      const faceRect = face.getBoundingClientRect();
+      const wrapper = face.querySelector(":scope > .max-w-md");
+      const coreEls = wrapper ? [...wrapper.children].slice(0, -1) : [...face.children];
+      const violations = [];
+      for (const el of coreEls) {
+        const r = el.getBoundingClientRect();
+        const within =
+          r.top >= faceRect.top - 0.5 &&
+          r.bottom <= faceRect.bottom + 0.5 &&
+          r.left >= faceRect.left - 0.5 &&
+          r.right <= faceRect.right + 0.5;
+        if (!within) {
+          violations.push({
+            tag: el.tagName,
+            text: el.textContent?.trim().slice(0, 40),
+            box: { top: r.top, bottom: r.bottom, left: r.left, right: r.right },
+          });
         }
       }
-      return spills;
+      return violations;
     })()
   `);
-  if (spill.length > 0) {
+  if (violations.length > 0) {
     throw new Error(
-      `card content spills past its border at ${device.width}x${device.height}: ${JSON.stringify(spill)}, card box ${JSON.stringify(card)}`,
+      `card content spills past its border at ${device.width}x${device.height}: ${JSON.stringify(violations)}, card box ${JSON.stringify(card)}`,
     );
   }
 }

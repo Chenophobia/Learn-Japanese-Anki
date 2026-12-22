@@ -202,7 +202,7 @@ function PracticeRound({
 }) {
   return (
     <>
-      <p className="text-ink-muted mb-3 flex items-center justify-between gap-3 text-sm short:mb-1">
+      <p className="text-ink-muted short:hidden mb-3 flex items-center justify-between gap-3 text-sm">
         <span>{summary}</span>
         <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
       </p>
@@ -456,6 +456,7 @@ export function Practice() {
   if (data.chapters.length === 0) return <NoPracticeYet />;
 
   let body: ReactNode;
+  let showingPracticeRound = false;
   if (topicCardIds.length === 0) {
     body = <ChooseATopic />;
   } else if (weakSpotsOn && cardIds.length === 0) {
@@ -487,6 +488,7 @@ export function Practice() {
   } else if (!currentItem) {
     body = <Loading />;
   } else {
+    showingPracticeRound = true;
     body = (
       <PracticeRound
         item={currentItem}
@@ -518,6 +520,11 @@ export function Practice() {
             <WeakSpotsToggle on={weakSpotsOn} onToggle={toggleWeakSpots} />
           </div>
         </div>
+        {showingPracticeRound && (
+          <div className="short:flex hidden shrink-0 items-center">
+            <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
+          </div>
+        )}
       </div>
       {body}
     </>
