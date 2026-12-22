@@ -107,42 +107,44 @@ export function TopicPicker({
         <DisclosureChevron />
       </summary>
 
-      <div className="border-hairline flex flex-col gap-4 border-t p-4">
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => onChange(learnedTopicIds(chapters))}
-            className={SHORTCUT_CLASS}
-          >
-            All
-          </button>
-          <button type="button" onClick={() => onChange([])} className={SHORTCUT_CLASS}>
-            None
-          </button>
-          {KIND_SHORTCUTS.map(({ kind, label }) => {
-            const ids = topicIdsOfKind(chapters, kind);
-            return (
-              <button
-                key={kind}
-                type="button"
-                disabled={ids.length === 0}
-                onClick={() => onChange(ids)}
-                className={SHORTCUT_CLASS}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="border-hairline max-h-28 overflow-y-auto border-t p-4">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onChange(learnedTopicIds(chapters))}
+              className={SHORTCUT_CLASS}
+            >
+              All
+            </button>
+            <button type="button" onClick={() => onChange([])} className={SHORTCUT_CLASS}>
+              None
+            </button>
+            {KIND_SHORTCUTS.map(({ kind, label }) => {
+              const ids = topicIdsOfKind(chapters, kind);
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={ids.length === 0}
+                  onClick={() => onChange(ids)}
+                  className={SHORTCUT_CLASS}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
 
-        {chapters.map((chapter) => (
-          <ChapterSection
-            key={chapter.id}
-            chapter={chapter}
-            selected={selected}
-            onChange={onChange}
-          />
-        ))}
+          {chapters.map((chapter) => (
+            <ChapterSection
+              key={chapter.id}
+              chapter={chapter}
+              selected={selected}
+              onChange={onChange}
+            />
+          ))}
+        </div>
       </div>
     </details>
   );

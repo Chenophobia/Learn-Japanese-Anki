@@ -5,44 +5,47 @@ Enlarged every control the ticket's "Known" section measured under 44x44: `AutoP
 `ModeSwitch` buttons, `TopicPicker`'s shortcut pills and checkbox rows, `WeakSpotsToggle`, Map's
 "Start studying" link, and `SentenceRound`'s tile buttons. `Header`'s five nav links sit in their
 own `justify-between` row inside `sm:contents` so desktop (640px+) is untouched. Below `sm:`, the
-theme toggle and sign-out buttons collapse into one 44x44 "More options" menu — a native
-`<details>` — since five 44px links plus two separate 44px icon buttons plus four required 8px
-gaps cannot fit in 320px under any font (see `2-design/design.md`).
+theme toggle and sign-out buttons collapse into one 44x44 "More options" menu since five 44px
+links plus two separate 44px icon buttons plus four required 8px gaps cannot fit in 320px under
+any font (see `2-design/design.md`). The open topic picker's content now caps at `max-h-28` with
+its own scroll, so it can never squeeze the practice card and action bar below usable size.
 
 ## Removed or simplified
-The `Header` change replaces two always-visible 44px icon buttons with one on mobile.
+`Header` replaces two always-visible 44px icon buttons with one on mobile.
 
 ## How I proved it
 `npm run gates` green throughout. `tools/verify/flows/responsive-touch.mjs` checks every page,
 device, theme, the header-spacing math, the picker-fit checks, and the desktop-mouse layout.
 
-## Ninth rejection: a merge-surfaced interaction, and an unrelated bug I left alone
-After merging `main` last round, two flows failed — both newly exercising code this ticket never
-touched, from LJA-24's "always in reach" card-sizing work that merged in.
+## Tenth rejection: my own prior fix made things worse, root-caused properly this time
+Last round's `min-h-11` on `StudyCard`'s `FACE` fixed the undersized-card symptom but made the
+real problem worse: the new evidence showed "Show answer" now covered at its centre and edges by
+a `DIV` and another `BUTTON` — more overlap points than before, not fewer. Forcing the card to 44px
+when the space `card-area` actually had left (after an 11-chapter topic picker took the rest) was
+*less* than 44px meant the card now overflowed its flex allocation and bled into the action bar
+below it, rather than quietly staying small. My floor fix treated the symptom; it didn't address
+why there wasn't 44px of real room in the first place.
 
-`responsive-touch` failed on `/practice` (cards, picker open, 320x568): the card's front face
-measured 30.4px tall (`sizeOk: false`). `StudyCard.tsx`'s `FACE` class now uses `min-h-0` with no
-floor at all — a deliberate LJA-24 choice so the card can shrink to keep the action bar reachable
-on short screens. With the topic picker also open (a state this ticket's own done-check requires
-testing in combination with Cards mode), the picker's eleven chapters leave almost no room for the
-card, and nothing stopped it from shrinking past the point of being tappable. Fixed by giving
-`FACE` a `min-h-11` (44px) floor — the smallest change that guarantees the touch target without
-undoing the shrink-to-fit behavior above that floor.
+Root cause: the topic picker's open content (`TopicPicker.tsx`) has no height limit — eleven
+chapters of checkboxes can consume arbitrary vertical space, and `main`'s new flex-column layout
+(from the `main` merge) gives whatever's left to the practice card via `flex-1 min-h-0`. On a
+short screen with the picker open, "whatever's left" can be less than a single button needs.
+Capped the picker's open panel at `max-h-28` (112px) with its own `overflow-y-auto`, leaving a
+comfortable, hand-checked margin (~100px, not just-enough) for the card and action bar on the
+shortest tested screen (320x568), regardless of chapter count. Kept the `StudyCard` floor from
+last round too — belt-and-suspenders now that there's genuinely room for it to matter rather than
+fight the layout.
 
-`responsive-cards.mjs` (LJA-24's own flow) separately failed with "Show answer" covered by a `DIV`
-on `/study` at 844x390 landscape — no topic picker, nothing from this ticket in that code path at
-all. I left this one alone: it's a regression in LJA-24's own feature, confirmed independent of
-anything here, and fixing a card-layout bug I don't have full context on risks doing more harm
-than good. It may share a root cause with what I just fixed (both are "Show answer"/card-area
-proximity issues under tight vertical space), but I can't confirm that without rendering it.
+`responsive-cards.mjs` (LJA-24's own flow, `/study`, no topic picker, 844x390 landscape) is
+unaffected by either change and still out of this ticket's scope, as established two rounds ago.
 
 ## What I could not verify
-Whether the 44px floor also resolves the adjacent overlap my own flow reported ("Show answer"
-button's top edge briefly covered by a `DIV`) — plausible if it shared a cause with the undersized
-card, not confirmed. And whether `responsive-cards.mjs`'s landscape failure needs its own fix —
-left untouched as explicitly out of this ticket's scope.
+The exact pixel margins by device/theme — reasoned from measured component heights plus
+documented padding/line-height values, not from rendering. Picked a cap with real margin (not a
+razor's-edge fit) specifically because the previous attempt's margin turned out to be wrong.
 
 ## Playbook
-Followed the **Bug fix** playbook: separated a failure in code this ticket never touched (left
-alone, scoped correctly) from a failure this ticket's own done-check requires testing (fixed, at
-the minimal necessary point — a floor, not a redesign of another ticket's feature).
+Followed the **Bug fix** playbook: read the new evidence as a verdict on the *previous* fix (it
+made the symptom move, not disappear), traced that to the real shortfall — no bound on the
+picker's growth — and fixed the actual resource contention instead of pushing harder on the
+control that was losing it.
