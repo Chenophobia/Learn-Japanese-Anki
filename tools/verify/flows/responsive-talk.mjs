@@ -37,7 +37,6 @@ const MIC = '[data-testid="talk-mic"]';
 const SEND = '[data-testid="talk-send"]';
 const END_REVIEW = '[data-testid="talk-end-review"]';
 const NEW_TALK = '[data-testid="talk-new"]';
-const REVIEW = '[data-testid="talk-review"]';
 const REVIEW_ENCOURAGEMENT = '[data-testid="talk-review-encouragement"]';
 const THEME_SEL = 'header button[aria-label*="theme"]';
 
@@ -265,7 +264,7 @@ async function assertTitleRowFits(cdp, device, log) {
 
 async function assertReviewReadable(cdp, device, log, shot, theme) {
   await click(cdp, END_REVIEW);
-  await waitForCount(cdp, REVIEW, 1, "the review appears");
+  await waitForCount(cdp, REVIEW_ENCOURAGEMENT, 1, "the review's encouragement line appears");
   must(await fitsScreen(cdp, device.width), `review panel forces side scroll at ${device.label}`);
   const encouragement = await textOf(cdp, REVIEW_ENCOURAGEMENT);
   assertTrue(encouragement.length > 0, "review encouragement is empty or missing");
