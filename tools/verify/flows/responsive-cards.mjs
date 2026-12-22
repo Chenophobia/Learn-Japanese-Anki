@@ -179,7 +179,9 @@ async function assertCardContent(cdp, device) {
       face.scrollTop = 0;
       const faceRect = face.getBoundingClientRect();
       const wrapper = face.querySelector(":scope > .max-w-md");
-      const coreEls = wrapper ? [...wrapper.children].slice(0, -1) : [...face.children];
+      const coreEls = wrapper
+        ? [...wrapper.children].filter((el) => !el.hasAttribute("data-card-overflow"))
+        : [...face.children];
       const violations = [];
       for (const el of coreEls) {
         const r = el.getBoundingClientRect();

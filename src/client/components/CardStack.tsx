@@ -69,11 +69,13 @@ export function CardStack<Item extends CardStackItem>({
   revealed,
   onReveal,
   audio,
+  extraBack,
 }: {
   item: Item;
   revealed: boolean;
   onReveal: () => void;
   audio: ReactNode;
+  extraBack?: ReactNode;
 }) {
   const slides = useCardSlides(item, revealed);
   const duration = motionDuration(200, prefersReducedMotion());
@@ -97,6 +99,7 @@ export function CardStack<Item extends CardStackItem>({
             revealed={slide.revealed}
             onReveal={slide.cardId === item.cardId ? onReveal : noop}
             audio={slide.cardId === item.cardId ? audio : null}
+            extraBack={slide.cardId === item.cardId ? extraBack : null}
           />
         </div>
       ))}

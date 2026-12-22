@@ -74,7 +74,9 @@ export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode 
               {faces.back.romaji}
             </p>
           </ReadingLine>
-          <p className="text-ink-muted text-sm break-words">{faces.back.mnemonic}</p>
+          <p data-card-overflow className="text-ink-muted text-sm break-words">
+            {faces.back.mnemonic}
+          </p>
         </>
       );
     case "kanji":
@@ -87,7 +89,9 @@ export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode 
             {faces.back.meaning}
           </p>
           <ReadingWithRomaji reading={faces.back.reading} audio={audio} />
-          <p className="text-ink-muted text-sm break-words">{faces.back.example_word}</p>
+          <p data-card-overflow className="text-ink-muted text-sm break-words">
+            {faces.back.example_word}
+          </p>
         </>
       );
     case "vocab":
@@ -100,7 +104,9 @@ export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode 
           >
             {faces.back.meaning}
           </p>
-          <p className="text-ink-muted text-sm break-words">{faces.back.example_sentence}</p>
+          <p data-card-overflow className="text-ink-muted text-sm break-words">
+            {faces.back.example_sentence}
+          </p>
         </>
       );
     case "grammar":
@@ -114,7 +120,9 @@ export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode 
               {faces.back.meaning}
             </p>
           </ReadingLine>
-          <p className="text-ink-muted text-sm break-words">{faces.back.example}</p>
+          <p data-card-overflow className="text-ink-muted text-sm break-words">
+            {faces.back.example}
+          </p>
         </>
       );
     default: {
@@ -129,11 +137,13 @@ export function StudyCard({
   revealed,
   onReveal,
   audio,
+  extraBack,
 }: {
   faces: CardFaces;
   revealed: boolean;
   onReveal: () => void;
   audio: ReactNode;
+  extraBack?: ReactNode;
 }) {
   return (
     <div className="grid h-full grid-rows-1 [perspective:1200px]">
@@ -159,6 +169,7 @@ export function StudyCard({
         >
           <div className="max-w-md space-y-2">
             <BackFace faces={faces} audio={audio} />
+            {extraBack}
           </div>
         </div>
       </div>

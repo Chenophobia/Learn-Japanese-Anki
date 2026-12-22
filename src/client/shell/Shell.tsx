@@ -71,7 +71,7 @@ export function Shell({
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <Header path={path} />
-      <main className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] short:pt-1 sm:px-6 sm:pt-6">
+      <main className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col overflow-y-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] short:pt-1 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pt-6">
         {children}
       </main>
       <span data-testid="revalidate-count" className="sr-only">
