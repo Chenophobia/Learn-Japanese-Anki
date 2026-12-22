@@ -91,6 +91,8 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 ## Look and feel
 
 - **The active nav indicator is its own bar.** A bottom border on a rounded box arcs up the corners, and iOS Safari antialiases those arcs into a visible bleed.
+- **The nav's five links sit inside their own `justify-between` row, not a fixed `gap` on `<nav>`.** Centring each label in a `min-w-11` box leaves more side padding around a short label than a long one, so a single gap value stacked on top of that slack still lands uneven between pairs. `justify-between` makes the four gaps equal by construction instead.
+- **Below 640px wide, the theme toggle and sign-out collapse into one 44x44 "More options" menu.** Five 44px nav links, two separate 44px icon buttons and four required 8px gaps add up to more than 320px regardless of font, so the two buttons share one menu there; at 640px and up they stay two separate controls.
 - **Theme lives in a cookie and is painted server-side**, along with `theme-color`, because the toggle can disagree with the OS and a mismatched status bar is most visible in standalone mode.
 - **Icon links are root-absolute.** iOS reads the touch icon from whatever page is open when you add it to the home screen; a relative href 404s on `/study`.
 - **Reduced motion means zero duration, never a missing feature.** CSS is collapsed globally in `app.css`; JavaScript animations must ask.
