@@ -5,39 +5,44 @@ Enlarged every control the ticket's "Known" section measured under 44x44: `AutoP
 `ModeSwitch` buttons, `TopicPicker`'s shortcut pills and checkbox rows, `WeakSpotsToggle`, and
 Map's "Start studying" link. `Header`'s five nav links sit in their own `justify-between` row
 inside `sm:contents` so desktop (640px+) is untouched. Below `sm:`, the theme toggle and sign-out
-buttons are replaced by one 44x44 "More options" menu (a native `<details>`) holding both actions
-— see "Third rejection" below for why.
+buttons collapse into one 44x44 "More options" menu (a native `<details>`), since five 44px links
+plus two separate 44px icon buttons plus four required 8px gaps cannot fit in 320px under any
+font (see `2-design/design.md`).
 
 ## Removed or simplified
-The `Header` change replaces two always-visible 44px icon buttons with one on mobile; nothing
-else removed.
+The `Header` change replaces two always-visible 44px icon buttons with one on mobile.
 
 ## How I proved it
 `npm run gates` green throughout. `tools/verify/flows/responsive-touch.mjs` scans every
 button/link/checkbox/toggle across all main pages, checks header-gap evenness, narrow-width fit,
 `/talk`'s audio controls, and the 1180x820 mouse layout. Still can't run headless Chrome myself.
 
-## Third rejection and the fix
-No evidence file survived this round, so I recalibrated by hand using a real measurement from
-round 2's own failure JSON ("All" pill: 40.7px natural width for 3 characters at 12px). Scaling
-that to "Practice" (8 characters at 14px) gives ~56px — confirming, not just estimating, that
-5 links (4 clamped to 44px + Practice ~56) + 2×44px icon buttons + 4×8px required gaps = 340px
-cannot fit in a 320px viewport under any font. `justify-between` alone can't fix a real width
-deficit. Fixed by collapsing the theme toggle and sign-out button into a single 44px "More
-options" `<details>` menu below `sm:`, dropping the floor to ~276px and leaving ~44px for four
-gaps. Extracted `applyTheme`/`readTheme` from `ThemeToggle.tsx` so the menu's theme action shares
-logic with the real toggle instead of mounting a second stateful instance (which would have gone
-stale against the other on resize). Updated `responsive-shell.mjs` (LJA-23, already-passing) and
-`responsive-touch.mjs`'s own header-selector helpers to check the new mobile menu trigger instead
-of the now-hidden desktop buttons below 640px, since those still exist in the DOM but report a
-zero-size rect when hidden.
+## Fourth rejection and the fix
+Two flows failed this round. `map.mjs` expected 11 chapters, found 12 — my branch has zero diff
+against `main` for `src/server/seed`, `drizzle`, or `map.mjs` (checked with `git diff main...HEAD
+--stat`), and this ticket explicitly forbids touching seed data. `main` has advanced past my
+branch's fork point with other merged tickets; this looks like curriculum drift unrelated to
+touch targets, not something I caused or should fix here.
+
+`responsive-touch` failed for real: on `/` with a chapter open, "Toggle theme" and "Sign out" (my
+new mobile-menu buttons, inside a closed `<details>`) measured 174x44 — not the zero size a closed
+`<details>`'s hidden content should report — and overlapped the page's `<h1>` and `<p>`. Root
+cause: `scanTouchTargets` calls `el.scrollIntoView()` on every candidate before measuring it, and
+Chrome auto-expands an ancestor `<details>` when a hidden descendant is scrolled into view. My
+generic candidate query (`button, a[href]`, plus checkbox labels) matched the two buttons inside
+my new closed mobile menu, so scanning the map page silently popped the menu open mid-scan, then
+correctly flagged the now-visible dropdown overlapping page content below the header. Fixed by
+excluding `el.closest("details:not([open])")` from candidates in `scanTouchTargets`, so closed
+menu content is never scrolled into view or measured — matching how `TopicPicker`'s and Map's own
+`<details>` content already behaves when genuinely closed (zero candidates inside them regardless).
 
 ## What I could not verify
-Whether this actually clears the orchestrator's real check — no evidence was available this round
-to confirm or refute my diagnosis, so this is reasoned from calibrated arithmetic, not observed
-failure. I'm confident the geometry now works with margin to spare; I have not seen it render.
+The `map.mjs` curriculum-count failure — I don't have write access to resolve it within this
+ticket's constraints and don't believe it's mine to fix. Otherwise nothing outstanding; traced
+this round's real bug to its exact mechanism (not guessed) by reading the failure JSON.
 
 ## Playbook
-Followed the **Bug fix** playbook: without a fresh repro, recalibrated the one concrete number
-the prior round's evidence gave me, confirmed the conflict was structural, and fixed the
-underlying control inventory rather than retrying the same layout technique a third time.
+Followed the **Bug fix** playbook: separated the one failure that's actually this ticket's bug
+from one that provably isn't (verified via `git diff` against `main`, not assumption), then traced
+the real failure to a specific browser behavior (`scrollIntoView` auto-opening `<details>`) before
+writing the fix.

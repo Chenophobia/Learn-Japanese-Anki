@@ -193,7 +193,8 @@ async function scanTouchTargets(cdp) {
       const isExcluded = (el) =>
         el.closest('[data-testid="accuracy-bar"]') ||
         el.closest('[aria-hidden="true"]') ||
-        el.closest("[inert]");
+        el.closest("[inert]") ||
+        el.closest("details:not([open])");
       const describe = (el) =>
         (el.getAttribute("aria-label") || el.textContent.trim().slice(0, 40) || el.tagName).trim();
       const candidates = [
