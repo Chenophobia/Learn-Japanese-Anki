@@ -211,7 +211,7 @@ function PracticeRound({
         <CardStack item={item} revealed={revealed} onReveal={reveal} audio={audio} />
         {voiceCredit}
         {showMissed && (
-          <p className="text-ink-muted short:hidden mt-2 text-center text-xs opacity-70">
+          <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
             {missedLine(item.missCount, item.lastMissedAt)}
           </p>
         )}
