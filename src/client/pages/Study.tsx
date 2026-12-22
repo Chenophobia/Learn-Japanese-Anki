@@ -172,8 +172,10 @@ export function Study() {
         </p>
       )}
 
-      <CardStack item={item} revealed={revealed} onReveal={reveal} audio={playButton} />
-      {voiceCredit}
+      <div data-testid="card-area" className="flex min-h-0 flex-1 flex-col">
+        <CardStack item={item} revealed={revealed} onReveal={reveal} audio={playButton} />
+        {voiceCredit}
+      </div>
 
       <BottomActionBar>
         {revealed ? (

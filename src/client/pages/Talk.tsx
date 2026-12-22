@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, type RefObject, useEffect, useRef, useState } from "react";
 import {
   createSentenceSplitter,
   type SentenceSplitter,
@@ -231,7 +231,7 @@ function StreamingBubble({
 
 function Starters({ onStart }: { onStart: (id: TalkTopicId) => void }) {
   return (
-    <>
+    <div className="pb-4 sm:pb-6">
       <div className="mb-6">
         <h1 className="text-ink text-2xl font-semibold">Talk</h1>
         <p className="text-ink-muted mt-1 text-sm">
@@ -252,7 +252,7 @@ function Starters({ onStart }: { onStart: (id: TalkTopicId) => void }) {
           </button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -265,6 +265,7 @@ function TalkLog({
   partialRest,
   streamingSpeakingIndex,
   onReplay,
+  logRef,
 }: {
   turns: readonly ChatTurn[];
   isStreaming: boolean;
@@ -274,12 +275,14 @@ function TalkLog({
   partialRest: string;
   streamingSpeakingIndex: number | null;
   onReplay: (turn: ChatTurn) => void;
+  logRef: RefObject<HTMLDivElement | null>;
 }) {
   return (
     <div
+      ref={logRef}
       data-testid="talk-log"
       aria-live="polite"
-      className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto"
+      className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto"
     >
       {turns.map((turn) =>
         turn.role === "user" ? (
@@ -348,8 +351,20 @@ function ActiveTalkFooter({
   onMicUp: () => void;
 }) {
   const micBusy = micState.kind !== "idle";
+  const micRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const element = micRef.current;
+    if (element === null) return;
+    function block(event: Event) {
+      event.preventDefault();
+    }
+    element.addEventListener("selectstart", block);
+    return () => element.removeEventListener("selectstart", block);
+  }, []);
   return (
     <>
+      {speechEnabled && <VoiceCredit voice={voice ?? ""} />}
+
       {voiceUnavailable && (
         <p data-testid="talk-voice-unavailable" className="text-ink-muted text-xs">
           The voice is unavailable right now.
@@ -394,20 +409,24 @@ function ActiveTalkFooter({
           maxLength={TALK_MAX_LINE_LENGTH}
           placeholder="Type in Japanese…"
           aria-label="Your message"
-          className="border-hairline bg-surface text-ink focus-visible:ring-accent flex-1 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+          className="border-hairline bg-surface text-ink focus-visible:ring-accent min-w-0 flex-1 rounded-lg border px-3 py-2 text-base focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
         />
         {transcribeEnabled && (
           <button
+            ref={micRef}
             type="button"
             data-testid="talk-mic"
             data-recording={micState.kind === "recording" ? "true" : "false"}
             disabled={isStreaming || micState.kind === "transcribing"}
             aria-label="Hold to talk"
-            onPointerDown={onMicDown}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              onMicDown();
+            }}
             onPointerUp={onMicUp}
-            onPointerLeave={onMicUp}
             onPointerCancel={onMicUp}
-            className="border-hairline text-ink focus-visible:ring-accent shrink-0 rounded-lg border px-3 py-2 text-sm font-medium transition-colors select-none hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 data-[recording=true]:border-red-500 data-[recording=true]:text-red-600 dark:hover:bg-white/10 dark:data-[recording=true]:text-red-400"
+            onContextMenu={(event) => event.preventDefault()}
+            className="border-hairline text-ink focus-visible:ring-accent w-32 shrink-0 touch-none rounded-lg border px-3 py-2 text-center text-sm font-medium transition-colors select-none [-webkit-touch-callout:none] hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 data-[recording=true]:border-red-500 data-[recording=true]:text-red-600 dark:hover:bg-white/10 dark:data-[recording=true]:text-red-400"
           >
             {micText}
           </button>
@@ -432,8 +451,6 @@ function ActiveTalkFooter({
           </button>
         )}
       </form>
-
-      {speechEnabled && <VoiceCredit voice={voice ?? ""} />}
     </>
   );
 }
@@ -539,6 +556,7 @@ export function Talk() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [micState, setMicState] = useState<MicState>({ kind: "idle" });
   const [elapsed, setElapsed] = useState(0);
+  const logRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const accumRef = useRef("");
   const idRef = useRef(0);
@@ -583,6 +601,13 @@ export function Talk() {
   useEffect(() => {
     if (!soundOn) queue.stopAll();
   }, [soundOn, queue]);
+
+  useEffect(() => {
+    const element = logRef.current;
+    const hasContent = turns.length > 0 || displaySentences.length > 0 || partialRest.length > 0;
+    if (element === null || !hasContent) return;
+    element.scrollTop = element.scrollHeight;
+  }, [turns, displaySentences, partialRest]);
 
   function makeTurn(role: TalkTurn["role"], text: string): ChatTurn {
     idRef.current += 1;
@@ -920,8 +945,8 @@ export function Talk() {
   const micText = micLabel(micState, elapsed);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex shrink-0 items-center justify-between">
         <h1 className="text-ink text-2xl font-semibold">Talk</h1>
         <div className="flex items-center gap-2">
           {!ended && (
@@ -930,9 +955,22 @@ export function Talk() {
               data-testid="talk-end-review"
               onClick={endAndReview}
               disabled={isStreaming || userTurnCount < TALK_REVIEW_MIN_USER_LINES}
-              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 dark:hover:bg-white/10"
+              aria-label="End and review"
+              className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 sm:px-3 dark:hover:bg-white/10"
             >
-              End and review
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="h-5 w-5 sm:hidden"
+              >
+                <path d="M4 12.5l5 5L20 6" />
+              </svg>
+              <span className="hidden sm:inline">End and review</span>
             </button>
           )}
           {config.speechEnabled && <AutoPlayToggle on={soundOn} onToggle={toggleSound} />}
@@ -940,9 +978,22 @@ export function Talk() {
             type="button"
             data-testid="talk-new"
             onClick={newTalk}
-            className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/10"
+            aria-label="New talk"
+            className="border-hairline text-ink-muted hover:text-ink focus-visible:ring-accent inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none sm:px-3 dark:hover:bg-white/10"
           >
-            New talk
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="h-5 w-5 sm:hidden"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span className="hidden sm:inline">New talk</span>
           </button>
         </div>
       </div>
@@ -956,6 +1007,7 @@ export function Talk() {
         partialRest={partialRest}
         streamingSpeakingIndex={streamingSpeakingIndex}
         onReplay={replayTurn}
+        logRef={logRef}
       />
 
       {ended ? (
@@ -966,25 +1018,27 @@ export function Talk() {
           onRetry={() => void requestReview()}
         />
       ) : (
-        <ActiveTalkFooter
-          voiceUnavailable={voiceUnavailable}
-          error={error}
-          pending={pending !== null}
-          onRetry={() => pending !== null && void runStream(pending)}
-          input={input}
-          onInputChange={setInput}
-          onSubmit={send}
-          isStreaming={isStreaming}
-          onStop={stop}
-          atLimit={atLimit}
-          speechEnabled={config.speechEnabled}
-          voice={config.voice}
-          transcribeEnabled={config.transcribeEnabled}
-          micState={micState}
-          micText={micText}
-          onMicDown={() => void startRecording()}
-          onMicUp={stopRecording}
-        />
+        <div className="flex shrink-0 flex-col gap-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <ActiveTalkFooter
+            voiceUnavailable={voiceUnavailable}
+            error={error}
+            pending={pending !== null}
+            onRetry={() => pending !== null && void runStream(pending)}
+            input={input}
+            onInputChange={setInput}
+            onSubmit={send}
+            isStreaming={isStreaming}
+            onStop={stop}
+            atLimit={atLimit}
+            speechEnabled={config.speechEnabled}
+            voice={config.voice}
+            transcribeEnabled={config.transcribeEnabled}
+            micState={micState}
+            micText={micText}
+            onMicDown={() => void startRecording()}
+            onMicUp={stopRecording}
+          />
+        </div>
       )}
     </div>
   );
