@@ -2,39 +2,39 @@
 
 ## What changed and why
 Enlarged every control the ticket's "Known" section measured under 44x44: `AutoPlayToggle`,
-`ModeSwitch` buttons, `TopicPicker`'s shortcut pills and checkbox rows (the `<label>` stays the
-touch area), `WeakSpotsToggle`, and Map's "Start studying" link. `Header`'s five nav links now
-sit in their own `justify-between` row inside `sm:contents` so desktop (640px+) is untouched —
-see `2-design/design.md` for why a flat `gap-2` couldn't make the four gaps even. `Practice.tsx`'s
-summary row switched `items-baseline` to `items-center` for the taller toggle.
+`ModeSwitch` buttons, `TopicPicker`'s shortcut pills (both height and width — see below) and
+checkbox rows (the `<label>` stays the touch area), `WeakSpotsToggle`, and Map's "Start studying"
+link. `Header`'s five nav links sit in their own `justify-between` row inside `sm:contents` so
+desktop (640px+) is untouched — see `2-design/design.md` for why a flat `gap-2` couldn't make the
+four gaps even. `Practice.tsx`'s summary row switched `items-baseline` to `items-center`.
 
 ## Removed or simplified
-Nothing removed; this ticket only resizes existing controls and swaps one spacing mechanism for another.
+Nothing removed; this ticket only resizes existing controls and swaps one spacing mechanism.
 
 ## How I proved it
-`npm run gates` green. Wrote `tools/verify/flows/responsive-touch.mjs`: seeds kana+vocab studied,
-scans every button/link/checkbox/toggle across `/`, `/study` (front+back), `/practice` (all 3
-modes, picker open) and `/stats` at 3 device sizes and both themes for size and non-overlap;
-checks header-gap evenness at 5 widths, narrow-width fit, `/talk`'s audio controls, and the
-1180x820 mouse layout. Couldn't run it myself (sandbox blocks headless Chrome) but confirmed it
-builds, seeds, and starts the server first.
+`npm run gates` green throughout. `tools/verify/flows/responsive-touch.mjs` scans every
+button/link/checkbox/toggle across `/`, `/study` (front+back), `/practice` (all 3 modes, picker
+open) and `/stats` at 3 device sizes and both themes for size and non-overlap; checks header-gap
+evenness, narrow-width fit, `/talk`'s audio controls, and the 1180x820 mouse layout. Still can't
+run headless Chrome myself in this sandbox.
 
-## Orchestrator rejection and the fix
-First real-Chrome run failed `responsive-touch` on `/study` (back): "Play sound" was 44x44
-(`sizeOk: true`) but its centre and inset points hit a `DIV`, not the button. Root cause: my
-`revealStudyCard()` waited for the instant `aria-hidden` flip, not for `StudyCard`'s 300ms 3D
-flip transition (`transition-transform duration-300`), so the scan ran mid-rotation and
-`elementFromPoint` landed on an ancestor div. `card-audio.mjs` hits this same transition and
-already waits 400ms (`FLIP_SETTLE_MS`) after revealing; added the identical wait. A timing bug in
-the new test, not the product — that already-passing flow's own click on the button confirms it
-was always reachable. No file under `src/` changed.
-
-This run also resolved both risks the first report flagged unverified: the 320px header-gap
-check passed, and Listening/Sentences showed real content. The other 15 flows stayed green.
+## Second orchestrator rejection and the fix
+(First rejection — a flip-transition timing bug in the test — was already fixed and confirmed by
+this run.) This run failed on `/practice` (cards, picker open) with two distinct issues:
+1. The "All" shortcut pill was 40.7px wide (`sizeOk: false`) — `SHORTCUT_CLASS` only got
+   `min-h-11` earlier, never `min-w-11`. Added it.
+2. Several controls read as covered (`DIV`/`BUTTON`) or missed entirely (`hitTag: null`): the
+   AutoPlayToggle, the card glyph, and chapter/topic rows further down the now much taller
+   (topic-picker-open) page. Root cause: my scan measured every control at one fixed scroll
+   position, so anything below the fold either read as "nothing there" or straddled the sticky
+   header. Real users scroll to reach these — a bug in how the test measures, not an overlap bug.
+   Fixed by scrolling each candidate individually into view (centred, nudged clear of the sticky
+   header) before measuring and hit-testing it, in `scanTouchTargets`.
+No other file under `src/` changed beyond the one real sizing bug (#1).
 
 ## What I could not verify
-Nothing outstanding; verified by tracing the failing assertion to the transition it raced against
-and matching a proven wait pattern already in the codebase, not by rerunning the flow myself.
+Nothing outstanding. Verified by reading the failure JSON, the saved screenshot, and the source —
+not by rerunning the flow myself (still can't run Chrome here).
 
 ## Playbook
-Followed the **Bug fix** playbook: reproduced from the orchestrator's evidence, found the root cause, applied the smallest fix an existing pattern already justified.
+Followed the **Bug fix** playbook: reproduced from the orchestrator's evidence and the saved screenshot, found two distinct root causes, fixed each at its source.

@@ -200,7 +200,16 @@ async function scanTouchTargets(cdp) {
       for (const el of candidates) {
         if (seen.has(el) || isExcluded(el)) continue;
         seen.add(el);
-        const r = el.getBoundingClientRect();
+        const inHeader = el.closest("header");
+        el.scrollIntoView({ block: "center", inline: "center" });
+        let r = el.getBoundingClientRect();
+        if (!inHeader) {
+          const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+          if (r.top < headerBottom) {
+            window.scrollBy(0, r.top - headerBottom - 8);
+            r = el.getBoundingClientRect();
+          }
+        }
         if (r.width === 0 && r.height === 0) continue;
         const sizeOk = r.width >= MIN && r.height >= MIN;
         const overlaps = [];
