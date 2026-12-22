@@ -202,8 +202,8 @@ function PracticeRound({
 }) {
   return (
     <>
-      <p className="text-ink-muted compact:sr-only mb-3 flex items-center justify-between gap-3 text-sm">
-        <span>{summary}</span>
+      <p className="text-ink-muted compact:mb-0 mb-3 flex items-center justify-between gap-3 text-sm">
+        <span className="compact:sr-only">{summary}</span>
         <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
       </p>
 
@@ -211,11 +211,11 @@ function PracticeRound({
         <CardStack item={item} revealed={revealed} onReveal={reveal} audio={audio} />
         {voiceCredit}
         {showMissed && (
-          <p className="text-ink-muted mt-2 text-center text-xs opacity-70">
+          <p className="text-ink-muted compact:hidden mt-2 text-center text-xs opacity-70">
             {missedLine(item.missCount, item.lastMissedAt)}
           </p>
         )}
-        <p className="text-ink-muted short:hidden mt-2 text-center text-xs opacity-70">
+        <p className="text-ink-muted compact:hidden mt-2 text-center text-xs opacity-70">
           Practice doesn't affect your review schedule.
         </p>
       </div>
@@ -456,7 +456,6 @@ export function Practice() {
   if (data.chapters.length === 0) return <NoPracticeYet />;
 
   let body: ReactNode;
-  let showingPracticeRound = false;
   if (topicCardIds.length === 0) {
     body = <ChooseATopic />;
   } else if (weakSpotsOn && cardIds.length === 0) {
@@ -488,7 +487,6 @@ export function Practice() {
   } else if (!currentItem) {
     body = <Loading />;
   } else {
-    showingPracticeRound = true;
     body = (
       <PracticeRound
         item={currentItem}
@@ -509,21 +507,16 @@ export function Practice() {
   return (
     <>
       <div className="short:flex short:items-start short:gap-3">
-        <div className="mb-3 short:mb-0 short:shrink-0">
+        <div className="compact:mb-0 mb-3 short:shrink-0">
           <ModeSwitch value={mode} options={MODE_OPTIONS} onChange={changeMode} />
         </div>
         <div className="flex items-start gap-3 short:contents">
           <div className="min-w-0 flex-1">
             <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
           </div>
-          <div className="shrink-0 pt-4 short:pt-0">
+          <div className="compact:pt-0 shrink-0 pt-4">
             <WeakSpotsToggle on={weakSpotsOn} onToggle={toggleWeakSpots} />
           </div>
-          {showingPracticeRound && (
-            <div className="compact:flex hidden shrink-0 items-center pt-4 short:pt-0">
-              <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
-            </div>
-          )}
         </div>
       </div>
       {body}
