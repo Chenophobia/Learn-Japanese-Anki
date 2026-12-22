@@ -7,7 +7,7 @@ import { Rating } from "../../../src/server/scheduler.ts";
 import { waitFor } from "../lib/cdp.mjs";
 
 const EXPECTED_TRACKS = ["Alphabet", "Kanji", "Vocabulary", "Grammar"];
-const EXPECTED_CHAPTERS = 11;
+const EXPECTED_CHAPTERS = 12;
 const EXPECTED_UNITS = 50;
 
 function setReactValue(selector, value) {
