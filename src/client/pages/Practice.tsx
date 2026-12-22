@@ -202,7 +202,7 @@ function PracticeRound({
 }) {
   return (
     <>
-      <p className="text-ink-muted mb-3 flex items-center justify-between gap-3 text-sm">
+      <p className="text-ink-muted mb-3 flex items-center justify-between gap-3 text-sm short:mb-1">
         <span>{summary}</span>
         <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
       </p>
@@ -506,15 +506,17 @@ export function Practice() {
 
   return (
     <>
-      <div className="mb-3">
-        <ModeSwitch value={mode} options={MODE_OPTIONS} onChange={changeMode} />
-      </div>
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
+      <div className="short:flex short:items-start short:gap-3">
+        <div className="mb-3 short:mb-0 short:shrink-0">
+          <ModeSwitch value={mode} options={MODE_OPTIONS} onChange={changeMode} />
         </div>
-        <div className="shrink-0 pt-4">
-          <WeakSpotsToggle on={weakSpotsOn} onToggle={toggleWeakSpots} />
+        <div className="flex items-start gap-3 short:contents">
+          <div className="min-w-0 flex-1">
+            <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
+          </div>
+          <div className="shrink-0 pt-4 short:pt-0">
+            <WeakSpotsToggle on={weakSpotsOn} onToggle={toggleWeakSpots} />
+          </div>
         </div>
       </div>
       {body}
