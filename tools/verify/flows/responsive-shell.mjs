@@ -14,6 +14,8 @@ const AUTHED_PAGES = ["/", "/study", "/practice", "/stats", "/talk"];
 const NAV_LINKS = ["/", "/study", "/practice", "/stats", "/talk"];
 const THEME_SEL = 'header button[aria-label*="theme"]';
 const SIGNOUT_SEL = 'header button[aria-label="Sign out"]';
+const MOBILE_MENU_SEL = 'header summary[aria-label="More options"]';
+const MOBILE_MENU_BREAKPOINT = 640;
 const THEMES = ["light", "dark"];
 const SHOT_SIZES = new Set(["390x844", "375x667", "844x390", "820x1180", "1180x820"]);
 
@@ -21,8 +23,10 @@ function linkSel(href) {
   return `header nav a[href="${href}"]`;
 }
 
-function navItemSelectors() {
-  return [...NAV_LINKS.map(linkSel), THEME_SEL, SIGNOUT_SEL];
+function navItemSelectors(device) {
+  const utility =
+    device.width < MOBILE_MENU_BREAKPOINT ? [MOBILE_MENU_SEL] : [THEME_SEL, SIGNOUT_SEL];
+  return [...NAV_LINKS.map(linkSel), ...utility];
 }
 
 function slugOf(page) {
@@ -180,7 +184,7 @@ async function assertCurrent(cdp, page) {
 }
 
 async function assertNav(cdp, device) {
-  const selectors = navItemSelectors();
+  const selectors = navItemSelectors(device);
   const insets = insetsFor(device);
   for (const selector of selectors) {
     const present = await cdp.evalExpr(`!!document.querySelector(${JSON.stringify(selector)})`);

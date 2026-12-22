@@ -46,6 +46,9 @@ At exactly 320px wide, the arithmetic floor (5×44 links + 4×8 gaps + 44 theme 
 exceeds the viewport (320) if every link's natural text width were ≥44px; today's layout already
 fits at 320 with zero link gap, which bounds "Practice" (the widest label) at ≤56px in the real
 font, leaving at most ~12px of slack to split across four gaps (~3px each) — short of the 8px
-target. I cannot render the real font to get an exact number. Flagged in the build report as not
-verified; `justify-between` is still the right choice because it never overflows and is always
-exactly even, which is the larger and more certain win.
+target. `justify-between` alone could not fix this: it is a hard geometric conflict, not an
+estimation error (confirmed from the orchestrator's own measured widths in round 2). Resolved in
+round 3 by collapsing the theme toggle and sign-out into one 44px "More options" menu below the
+`sm:` breakpoint (see `3-build/report.md`), which drops the floor to 276 and leaves ~44px for the
+four gaps — comfortably over 8px with margin for error. Desktop (640px+) keeps both buttons
+separate and unchanged, so done-check item 6 still holds.

@@ -18,13 +18,16 @@ const NAV_LINKS = ["/", "/study", "/practice", "/stats", "/talk"];
 const FLIP_SETTLE_MS = 400;
 const THEME_SEL = 'header button[aria-label*="theme"]';
 const SIGNOUT_SEL = 'header button[aria-label="Sign out"]';
+const MOBILE_MENU_SEL = 'header summary[aria-label="More options"]';
+const MOBILE_MENU_BREAKPOINT = 640;
 
 function linkSel(href) {
   return `header nav a[href="${href}"]`;
 }
 
-function headerItemSelectors() {
-  return [...NAV_LINKS.map(linkSel), THEME_SEL, SIGNOUT_SEL];
+function headerItemSelectors(width) {
+  const utility = width < MOBILE_MENU_BREAKPOINT ? [MOBILE_MENU_SEL] : [THEME_SEL, SIGNOUT_SEL];
+  return [...NAV_LINKS.map(linkSel), ...utility];
 }
 
 function setReactValue(selector, value) {
@@ -328,7 +331,7 @@ async function assertHeaderEvenlySpaced(cdp, width) {
 }
 
 async function assertHeaderTouchTargets(cdp, width) {
-  for (const selector of headerItemSelectors()) {
+  for (const selector of headerItemSelectors(width)) {
     const result = await touchTargetOk(cdp, selector);
     if (!result.ok) {
       throw new Error(`at ${width}px ${selector} is below 44x44: ${JSON.stringify(result.detail)}`);
@@ -339,7 +342,7 @@ async function assertHeaderTouchTargets(cdp, width) {
 async function assertHeaderSingleLine(cdp, width) {
   const span = await cdp.evalExpr(`
     (() => {
-      const rects = ${JSON.stringify(headerItemSelectors())}
+      const rects = ${JSON.stringify(headerItemSelectors(width))}
         .map((s) => document.querySelector(s))
         .filter(Boolean)
         .map((el) => el.getBoundingClientRect());

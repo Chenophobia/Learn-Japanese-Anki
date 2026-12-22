@@ -4,8 +4,19 @@ type Theme = "light" | "dark";
 
 const THEME_COLOR: Record<Theme, string> = { light: "#f6f7f8", dark: "#14171c" };
 
-function readTheme(): Theme {
+export function readTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+export function applyTheme(next: Theme): void {
+  document.documentElement.classList.toggle("dark", next === "dark");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", THEME_COLOR[next]);
+  void fetch("/api/theme", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ theme: next }),
+  });
 }
 
 export function ThemeToggle() {
@@ -14,14 +25,7 @@ export function ThemeToggle() {
   function toggle() {
     const next: Theme = current === "dark" ? "light" : "dark";
     setCurrent(next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", THEME_COLOR[next]);
-    void fetch("/api/theme", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ theme: next }),
-    });
+    applyTheme(next);
   }
 
   const label = current === "dark" ? "Switch to light theme" : "Switch to dark theme";
