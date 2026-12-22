@@ -2,13 +2,12 @@
 
 ## What changed and why
 Enlarged every control the ticket's "Known" section measured under 44x44: `AutoPlayToggle`,
-`ModeSwitch` buttons, `TopicPicker`'s shortcut pills and checkbox rows, `WeakSpotsToggle`, and
-Map's "Start studying" link. `Header`'s five nav links sit in their own `justify-between` row
-inside `sm:contents` so desktop (640px+) is untouched. Below `sm:`, the theme toggle and sign-out
-buttons collapse into one 44x44 "More options" menu (a native `<details>`), since five 44px links
-plus two separate 44px icon buttons plus four required 8px gaps cannot fit in 320px under any
-font (see `2-design/design.md`). `SentenceRound`'s tile buttons (Sentences practice mode) grew
-from 42px to 44px tall.
+`ModeSwitch` buttons, `TopicPicker`'s shortcut pills and checkbox rows, `WeakSpotsToggle`, Map's
+"Start studying" link, and `SentenceRound`'s tile buttons. `Header`'s five nav links sit in their
+own `justify-between` row inside `sm:contents` so desktop (640px+) is untouched. Below `sm:`, the
+theme toggle and sign-out buttons collapse into one 44x44 "More options" menu, since five 44px
+links plus two separate 44px icon buttons plus four required 8px gaps cannot fit in 320px under
+any font (see `2-design/design.md`).
 
 ## Removed or simplified
 The `Header` change replaces two always-visible 44px icon buttons with one on mobile.
@@ -19,26 +18,25 @@ button/link/checkbox/toggle across all main pages and modes, checks header-gap e
 narrow-width fit, `/talk`'s audio controls, and the 1180x820 mouse layout. Still can't run
 headless Chrome myself.
 
-## Fifth rejection and the fix
-Two flows failed again. `map.mjs` still expects 11 chapters, finds 12 — unchanged from last
-round, still zero diff between this branch and `main` for seed/migration/map.mjs, still outside
-this ticket's scope and forbidden by its own constraints. Left alone again.
-
-`responsive-touch` progressed past the mobile-menu bug (confirming that fix held) and found a
-real, previously-unflagged one: in `/practice` Sentences mode, the sentence-building tile buttons
-("飲みます", "水を", etc., in `SentenceRound.tsx`) measured 42px tall — `py-2` plus the app's
-1.6 line-height landed 1.5px under the 43.5px threshold. Not in the ticket's "Known" list because
-nobody had scanned Sentences mode's tiles before. Fixed with `min-h-11` the same way as every
-other control in this ticket. Checked `ListeningRound.tsx`'s choice buttons too (`py-3`, ~50px) —
-already compliant, matching the ticket's own note that listening choices are "already large
-enough."
+## Sixth rejection: no new defect found, added instrumentation
+`map.mjs`'s chapter-count failure did not recur this round (consistent with it being `main`
+drift, not mine). `responsive-touch` still failed with no `.verify-evidence` surviving to show
+where. I re-audited everything not yet exercised by a real run — the header-spacing math
+(`assertHeaderEvenlySpaced`), the new `MOBILE_MENU_SEL` selector against the actual `Header.tsx`
+markup (byte-for-byte match), `SentenceRound`'s tile fix (still applied correctly to both `pool`
+and `placed` tiles), and the desktop/mouse checks — and found nothing wrong by static reading.
+`run()` only logged once per full device/theme cycle (4 page scans) and once per whole
+width-sweep loop, so a failure anywhere inside either gave no location information beyond what
+`.verify-evidence` would have carried. Added a `log()` call after each of the 4 per-device page
+scans and after each width in the header-spacing and picker-fit loops, so the next rejection (if
+any) names the exact page/width that failed even without the JSON evidence file.
 
 ## What I could not verify
-`map.mjs`'s curriculum-count failure, as before — not this ticket's to fix. Otherwise nothing
-outstanding; the new finding was measured directly from the failure JSON, not guessed.
+Whether `responsive-touch` now passes — no evidence was available to confirm or refute, and
+static review found nothing further to fix. The added logging is there so the next report, if
+there is one, states the failure location directly instead of requiring guesswork.
 
 ## Playbook
-Followed the **Bug fix** playbook: confirmed the prior fix held (map progressed further through
-the flow before failing), found the next real gap from the new failure's measured values, and
-proactively checked the sibling component (`ListeningRound`) for the same shape of bug before
-calling it done.
+Followed the **Bug fix** playbook: when no repro evidence survives, the correct move per "add
+instrumentation and read it as the code runs" is to improve observability rather than invent a
+speculative fix for a defect I can't locate — so that's what shipped this round.

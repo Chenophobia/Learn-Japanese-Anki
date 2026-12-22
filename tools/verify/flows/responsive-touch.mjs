@@ -477,10 +477,12 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
       const pickerShot = wantsShots ? `picker-open-${device.width}x${device.height}` : null;
 
       await scanMapPage(cdp, baseUrl, context);
+      await log(`${context}: / (chapter open) checked`);
       await scanStudyPage(cdp, baseUrl, context, shot, studyShot);
+      await log(`${context}: /study (front and back) checked`);
       await scanPracticePage(cdp, baseUrl, context, shot, pickerShot);
+      await log(`${context}: /practice (cards, listening, sentences) checked`);
       await scanStatsPage(cdp, baseUrl, context);
-
       await log(
         `${context}: every button, link, checkbox and toggle checked meets 44x44 with no overlap`,
       );
@@ -496,6 +498,7 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
   for (const width of SPACING_WIDTHS) {
     const shouldShot = [320, 375, 430].includes(width) ? `top-menu-${width}` : null;
     await checkHeaderAtWidth(cdp, baseUrl, width, shot, shouldShot);
+    await log(`header at ${width}px checked`);
   }
   await log(
     `step 5: at ${SPACING_WIDTHS.join(", ")}px the five page names are evenly spaced, every menu item keeps 44x44, and the menu stays on one line`,
@@ -503,6 +506,7 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
 
   for (const width of FIT_WIDTHS) {
     await checkPickerAndWeakSpotsFitAt(cdp, baseUrl, width);
+    await log(`picker fit at ${width}px checked`);
   }
   await log(`step 4: at ${FIT_WIDTHS.join(", ")}px the topic picker fits with no cut-off names`);
 
