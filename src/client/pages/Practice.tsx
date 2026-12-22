@@ -202,7 +202,7 @@ function PracticeRound({
 }) {
   return (
     <>
-      <p className="text-ink-muted compact:mb-0 short:hidden mb-3 flex items-center justify-between gap-3 text-sm">
+      <p className="text-ink-muted compact:mb-0 short:sr-only mb-3 flex items-center justify-between gap-3 text-sm">
         <span className="compact:sr-only">{summary}</span>
         <AutoPlayToggle on={autoPlaySound} onToggle={toggleAutoPlaySound} />
       </p>
