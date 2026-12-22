@@ -445,13 +445,21 @@ async function checkDesktopMouseLayout(cdp, baseUrl) {
 const SIGN_IN_SEL = 'form button[type="submit"]';
 const REMEMBER_ROW_SEL = 'label:has(input[name="remember"])';
 
-async function checkLoginTouchTargets(cdp, baseUrl, width, height) {
-  await setDevice(cdp, { width, height, insets: { top: 0, bottom: 0 } });
-  await sleep(200);
+async function goToLoginForm(cdp, baseUrl) {
   await cdp.navigate(`${baseUrl}/login`);
   await waitFor(() => cdp.evalExpr(`!!document.querySelector('input[name="username"]')`), {
     label: "login form rendered",
   });
+}
+
+async function checkLoginTouchTargets(cdp, baseUrl, width, height) {
+  await setDevice(cdp, { width, height, insets: { top: 0, bottom: 0 } });
+  await sleep(200);
+  try {
+    await goToLoginForm(cdp, baseUrl);
+  } catch {
+    await goToLoginForm(cdp, baseUrl);
+  }
   for (const selector of [SIGN_IN_SEL, REMEMBER_ROW_SEL]) {
     const size = await touchTargetOk(cdp, selector);
     if (!size.ok) {
