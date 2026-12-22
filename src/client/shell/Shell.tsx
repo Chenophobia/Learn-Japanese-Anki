@@ -47,12 +47,14 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
   }, []);
 
   return (
-    <>
+    <div className="flex h-dvh flex-col overflow-hidden">
       <Header path={path} />
-      <main className="mx-auto w-full max-w-3xl p-4 sm:p-6">{children}</main>
+      <main className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
+        {children}
+      </main>
       <span data-testid="revalidate-count" className="sr-only">
         {revalidateCount}
       </span>
-    </>
+    </div>
   );
 }

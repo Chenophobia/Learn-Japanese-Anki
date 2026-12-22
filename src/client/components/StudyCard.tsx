@@ -4,24 +4,37 @@ import { toRomaji } from "../../shared/romaji.ts";
 import { ReadingLine } from "./ReadingLine.tsx";
 
 const FACE =
-  "col-start-1 row-start-1 flex min-h-64 flex-col items-center justify-center gap-6 " +
-  "rounded-2xl border border-hairline bg-surface p-6 text-center [backface-visibility:hidden] " +
-  "[-webkit-backface-visibility:hidden] sm:min-h-80 sm:p-10";
+  "col-start-1 row-start-1 flex min-h-0 flex-col items-center justify-center gap-6 " +
+  "rounded-2xl border border-hairline bg-surface p-[clamp(0.5rem,2.5dvh,2.5rem)] text-center " +
+  "[backface-visibility:hidden] [-webkit-backface-visibility:hidden]";
 
 export function FrontFace({ faces }: { faces: CardFaces }) {
   switch (faces.unitKind) {
     case "kana":
     case "kanji":
-      return <div className="text-ink text-8xl leading-none sm:text-9xl">{faces.front.char}</div>;
+      return (
+        <div
+          className="text-ink text-8xl leading-none"
+          style={{ fontSize: "clamp(2.25rem,12dvh,7rem)" }}
+        >
+          {faces.front.char}
+        </div>
+      );
     case "vocab":
       return (
-        <div className="text-ink max-w-full text-5xl leading-tight break-words sm:text-6xl">
+        <div
+          className="text-ink max-w-full text-5xl leading-tight break-words"
+          style={{ fontSize: "clamp(1.75rem,6dvh,3.5rem)" }}
+        >
           {faces.front.word}
         </div>
       );
     case "grammar":
       return (
-        <div className="text-ink max-w-md text-3xl leading-snug break-words sm:text-4xl">
+        <div
+          className="text-ink max-w-md text-3xl leading-snug break-words"
+          style={{ fontSize: "clamp(1.375rem,4dvh,2.25rem)" }}
+        >
           {faces.front.pattern}
         </div>
       );
@@ -36,7 +49,9 @@ function ReadingWithRomaji({ reading, audio }: { reading: string; audio: ReactNo
   return (
     <>
       <ReadingLine audio={audio}>
-        <p className="text-ink-muted text-lg">{reading}</p>
+        <p className="text-ink-muted text-lg" style={{ fontSize: "clamp(0.875rem,3dvh,1.125rem)" }}>
+          {reading}
+        </p>
       </ReadingLine>
       <p className="text-ink-muted text-sm break-words" lang="ja-Latn">
         {toRomaji(reading)}
@@ -51,7 +66,12 @@ export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode 
       return (
         <>
           <ReadingLine audio={audio}>
-            <p className="text-ink text-2xl font-semibold">{faces.back.romaji}</p>
+            <p
+              className="text-ink text-2xl font-semibold"
+              style={{ fontSize: "clamp(1rem,3.5dvh,1.5rem)" }}
+            >
+              {faces.back.romaji}
+            </p>
           </ReadingLine>
           <p className="text-ink-muted text-sm break-words">{faces.back.mnemonic}</p>
         </>
@@ -59,7 +79,12 @@ export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode 
     case "kanji":
       return (
         <>
-          <p className="text-ink text-2xl font-semibold">{faces.back.meaning}</p>
+          <p
+            className="text-ink text-2xl font-semibold"
+            style={{ fontSize: "clamp(1rem,3.5dvh,1.5rem)" }}
+          >
+            {faces.back.meaning}
+          </p>
           <ReadingWithRomaji reading={faces.back.reading} audio={audio} />
           <p className="text-ink-muted text-sm break-words">{faces.back.example_word}</p>
         </>
@@ -68,7 +93,12 @@ export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode 
       return (
         <>
           <ReadingWithRomaji reading={faces.back.reading} audio={audio} />
-          <p className="text-ink text-2xl font-semibold">{faces.back.meaning}</p>
+          <p
+            className="text-ink text-2xl font-semibold"
+            style={{ fontSize: "clamp(1rem,3.5dvh,1.5rem)" }}
+          >
+            {faces.back.meaning}
+          </p>
           <p className="text-ink-muted text-sm break-words">{faces.back.example_sentence}</p>
         </>
       );
@@ -76,7 +106,12 @@ export function BackFace({ faces, audio }: { faces: CardFaces; audio: ReactNode 
       return (
         <>
           <ReadingLine audio={audio}>
-            <p className="text-ink text-2xl font-semibold">{faces.back.meaning}</p>
+            <p
+              className="text-ink text-2xl font-semibold"
+              style={{ fontSize: "clamp(1rem,3.5dvh,1.5rem)" }}
+            >
+              {faces.back.meaning}
+            </p>
           </ReadingLine>
           <p className="text-ink-muted text-sm break-words">{faces.back.example}</p>
         </>
@@ -100,9 +135,9 @@ export function StudyCard({
   audio: ReactNode;
 }) {
   return (
-    <div className="[perspective:1200px]">
+    <div className="grid h-full grid-rows-1 [perspective:1200px]">
       <div
-        className={`grid transition-transform duration-300 ease-out [transform-style:preserve-3d] ${
+        className={`grid min-h-0 grid-rows-1 transition-transform duration-300 ease-out [transform-style:preserve-3d] ${
           revealed ? "[transform:rotateY(180deg)]" : ""
         }`}
       >
