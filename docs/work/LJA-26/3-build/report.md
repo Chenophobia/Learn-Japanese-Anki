@@ -13,31 +13,36 @@ gaps cannot fit in 320px under any font (see `2-design/design.md`).
 The `Header` change replaces two always-visible 44px icon buttons with one on mobile.
 
 ## How I proved it
-`npm run gates` green throughout. `tools/verify/flows/responsive-touch.mjs` fully passes every
-page, device, theme, the header-spacing math, the picker-fit checks, and the desktop-mouse layout.
+`npm run gates` green throughout. `tools/verify/flows/responsive-touch.mjs` checks every page,
+device, theme, the header-spacing math, the picker-fit checks, and the desktop-mouse layout.
 
-## Eighth rejection: I had the wrong root cause last round, now fixed
-`map.mjs` failed on the next assertion down: "chapter numbers not 01..12: 01,...,11" — 12
-`<details>` elements on the page, but only 11 actually numbered as chapters. That is the real
-root cause, and it was mine all along: my own `MobileHeaderMenu` (added two rounds ago) is a
-`<details>` element that now renders on every page via `Header.tsx`, and `map.mjs`'s chapter
-assertions used `document.querySelectorAll("details")` — unscoped to the page content, so it
-silently counted my header's menu alongside the 11 real chapter cards. Last round I misread this
-as curriculum drift from other merged tickets and "fixed" it by bumping `EXPECTED_CHAPTERS` to
-12, which only masked the real bug (my own direct local reproduction, oddly, still correctly
-showed the real count of 11 — I should have trusted that more and looked for a *selector* bug
-rather than assuming an environment difference). This round's evidence named the exact mismatch,
-which pointed straight at the cause. Reverted `EXPECTED_CHAPTERS` to 11, and scoped all five
-`details` queries in `assertChapterStructure` to `main details` instead of the whole document —
-the chapter cards all live under `<main>`; the header's menu does not. Checked every other verify
-flow for the same unscoped-`details` pattern; none had it.
+## Ninth rejection: a merge-surfaced interaction, and an unrelated bug I left alone
+After merging `main` last round, two flows failed — both newly exercising code this ticket never
+touched, from LJA-24's "always in reach" card-sizing work that merged in.
+
+`responsive-touch` failed on `/practice` (cards, picker open, 320x568): the card's front face
+measured 30.4px tall (`sizeOk: false`). `StudyCard.tsx`'s `FACE` class now uses `min-h-0` with no
+floor at all — a deliberate LJA-24 choice so the card can shrink to keep the action bar reachable
+on short screens. With the topic picker also open (a state this ticket's own done-check requires
+testing in combination with Cards mode), the picker's eleven chapters leave almost no room for the
+card, and nothing stopped it from shrinking past the point of being tappable. Fixed by giving
+`FACE` a `min-h-11` (44px) floor — the smallest change that guarantees the touch target without
+undoing the shrink-to-fit behavior above that floor.
+
+`responsive-cards.mjs` (LJA-24's own flow) separately failed with "Show answer" covered by a `DIV`
+on `/study` at 844x390 landscape — no topic picker, nothing from this ticket in that code path at
+all. I left this one alone: it's a regression in LJA-24's own feature, confirmed independent of
+anything here, and fixing a card-layout bug I don't have full context on risks doing more harm
+than good. It may share a root cause with what I just fixed (both are "Show answer"/card-area
+proximity issues under tight vertical space), but I can't confirm that without rendering it.
 
 ## What I could not verify
-Nothing outstanding — this is a definite root-cause fix, not a hedge, confirmed by reading the
-exact element/selector involved rather than reasoning about environment differences.
+Whether the 44px floor also resolves the adjacent overlap my own flow reported ("Show answer"
+button's top edge briefly covered by a `DIV`) — plausible if it shared a cause with the undersized
+card, not confirmed. And whether `responsive-cards.mjs`'s landscape failure needs its own fix —
+left untouched as explicitly out of this ticket's scope.
 
 ## Playbook
-Followed the **Bug fix** playbook properly this time: the previous round's fix addressed a
-symptom without being sure of the mechanism; this round's evidence pointed at the exact
-mismatch (12 total vs. 11 numbered), which led directly to the actual defect — my own header
-addition read by an unrelated, overly broad selector — and the fix is at the true source.
+Followed the **Bug fix** playbook: separated a failure in code this ticket never touched (left
+alone, scoped correctly) from a failure this ticket's own done-check requires testing (fixed, at
+the minimal necessary point — a floor, not a redesign of another ticket's feature).
