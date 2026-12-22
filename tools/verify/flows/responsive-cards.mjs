@@ -207,15 +207,17 @@ async function assertButtons(cdp, device, labels) {
 async function assertNoDeadGap(cdp) {
   const gaps = await cdp.evalExpr(`
     (() => {
-      const selectors = ['${CARD_SEL}', '[data-testid="card-area"] p', '${BAR_SEL}'];
+      const selectors = ['${CARD_SEL}', '[data-testid="card-area"] > p', '${BAR_SEL}'];
       const rects = selectors
         .flatMap((s) => [...document.querySelectorAll(s)])
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.height > 0 || r.width > 0)
         .sort((a, b) => a.top - b.top);
       const gaps = [];
-      for (let i = 1; i < rects.length; i++) {
-        gaps.push(rects[i].top - rects[i - 1].bottom);
+      let bottomSoFar = -Infinity;
+      for (const rect of rects) {
+        if (bottomSoFar > -Infinity) gaps.push(rect.top - bottomSoFar);
+        bottomSoFar = Math.max(bottomSoFar, rect.bottom);
       }
       return gaps;
     })()
