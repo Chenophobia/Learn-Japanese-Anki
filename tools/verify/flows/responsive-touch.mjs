@@ -445,21 +445,12 @@ async function checkDesktopMouseLayout(cdp, baseUrl) {
 const SIGN_IN_SEL = 'form button[type="submit"]';
 const REMEMBER_ROW_SEL = 'label:has(input[name="remember"])';
 
-async function goToLoginForm(cdp, baseUrl) {
+async function checkLoginTouchTargets(cdp, baseUrl, width, height) {
+  await setDevice(cdp, { width, height, insets: { top: 0, bottom: 0 } });
   await cdp.navigate(`${baseUrl}/login`);
   await waitFor(() => cdp.evalExpr(`!!document.querySelector('input[name="username"]')`), {
     label: "login form rendered",
   });
-}
-
-async function checkLoginTouchTargets(cdp, baseUrl, width, height) {
-  await setDevice(cdp, { width, height, insets: { top: 0, bottom: 0 } });
-  await sleep(200);
-  try {
-    await goToLoginForm(cdp, baseUrl);
-  } catch {
-    await goToLoginForm(cdp, baseUrl);
-  }
   for (const selector of [SIGN_IN_SEL, REMEMBER_ROW_SEL]) {
     const size = await touchTargetOk(cdp, selector);
     if (!size.ok) {
@@ -486,6 +477,7 @@ const LOGIN_SIZES = [
 ];
 
 async function checkLoginAtAllSizes(cdp, baseUrl, shot) {
+  await cdp.evalExpr(`fetch("/logout", { method: "POST" })`);
   for (const { width, height } of LOGIN_SIZES) {
     await checkLoginTouchTargets(cdp, baseUrl, width, height);
     if (width === 390) await shot("login-sign-in-390x844");
