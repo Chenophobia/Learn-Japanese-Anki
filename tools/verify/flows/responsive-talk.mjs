@@ -1,4 +1,4 @@
-import { CdpSession, waitFor } from "../lib/cdp.mjs";
+import { CdpSession, sleep, waitFor } from "../lib/cdp.mjs";
 import {
   clearDevice,
   DEVICES,
@@ -374,6 +374,7 @@ async function assertMicHoldSurvivesDrift(cdp, base, user, browser, browserConte
   assertTrue(selectionAndMenuPrevented.select, "selectstart was not prevented on the mic button");
   await log("step 5: the mic button ignores contextmenu and selectstart");
 
+  await sleep(1000);
   await cdp.send("Input.dispatchMouseEvent", {
     type: "mouseReleased",
     x: point.x + drifts[drifts.length - 1].dx,
