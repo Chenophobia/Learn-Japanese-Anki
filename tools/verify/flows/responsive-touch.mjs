@@ -442,6 +442,47 @@ async function checkDesktopMouseLayout(cdp, baseUrl) {
   await clearDevice(cdp);
 }
 
+const SIGN_IN_SEL = 'form button[type="submit"]';
+const REMEMBER_ROW_SEL = 'label:has(input[name="remember"])';
+
+async function checkLoginTouchTargets(cdp, baseUrl, width, height) {
+  await setDevice(cdp, { width, height, insets: { top: 0, bottom: 0 } });
+  await cdp.navigate(`${baseUrl}/login`);
+  await waitFor(() => cdp.evalExpr(`!!document.querySelector('input[name="username"]')`), {
+    label: "login form rendered",
+  });
+  for (const selector of [SIGN_IN_SEL, REMEMBER_ROW_SEL]) {
+    const size = await touchTargetOk(cdp, selector);
+    if (!size.ok) {
+      throw new Error(
+        `/login ${selector} below 44px tall at ${width}px: ${JSON.stringify(size.detail)}`,
+      );
+    }
+    const hit = await cdp.evalExpr(`
+      (() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        const r = el.getBoundingClientRect();
+        const target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return target === el || el.contains(target);
+      })()
+    `);
+    if (!hit) throw new Error(`/login ${selector} is covered at its centre at ${width}px`);
+  }
+}
+
+const LOGIN_SIZES = [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 820, height: 1180 },
+];
+
+async function checkLoginAtAllSizes(cdp, baseUrl, shot) {
+  for (const { width, height } of LOGIN_SIZES) {
+    await checkLoginTouchTargets(cdp, baseUrl, width, height);
+    if (width === 390) await shot("login-sign-in-390x844");
+  }
+}
+
 async function checkTalkAudioControls(cdp, baseUrl) {
   await cdp.navigate(`${baseUrl}/talk`);
   await waitForHeader(cdp);
@@ -512,6 +553,11 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
 
   await checkDesktopMouseLayout(cdp, baseUrl);
   await log("step 6: at 1180x820 with a mouse the header keeps today's layout and control order");
+
+  await checkLoginAtAllSizes(cdp, baseUrl, shot);
+  await log(
+    "step 5 (login): Sign in and the Keep me signed in row are each at least 44px tall and hit at their centre, at 320x568, 390x844 and 820x1180",
+  );
 
   await clearDevice(cdp);
 }

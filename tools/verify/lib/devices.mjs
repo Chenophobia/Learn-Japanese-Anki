@@ -6,6 +6,7 @@ export const DEVICES = [
   { width: 375, height: 667, label: "iphone-8-portrait", landscape: false },
   { width: 390, height: 844, label: "iphone-12-portrait", landscape: false },
   { width: 430, height: 932, label: "iphone-max-portrait", landscape: false },
+  { width: 667, height: 375, label: "iphone-8-landscape", landscape: true },
   { width: 844, height: 390, label: "iphone-12-landscape", landscape: true },
   { width: 820, height: 1180, label: "ipad-portrait", landscape: false },
   { width: 1180, height: 820, label: "ipad-landscape", landscape: true },

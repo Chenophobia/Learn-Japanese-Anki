@@ -20,11 +20,21 @@ const USER = {
   password: "verify-responsive-cards-pass-123",
 };
 
-const REQUIRED_SIZES = new Set(["390x844", "375x667", "844x390", "820x1180", "1180x820"]);
+const REQUIRED_SIZES = new Set([
+  "390x844",
+  "375x667",
+  "844x390",
+  "667x375",
+  "820x1180",
+  "1180x820",
+  "320x568",
+]);
 const SIZES = DEVICES.filter((device) => REQUIRED_SIZES.has(`${device.width}x${device.height}`));
 const TALL_HEIGHT = 700;
 const BAR_SEL = '[data-testid="action-bar"]';
 const CARD_SEL = '[data-testid="card-area"] .rounded-2xl';
+const VISIBLE_CARD_SEL = '[data-testid="card-area"] .rounded-2xl:not([aria-hidden="true"])';
+const MIN_CARD_HEIGHT = 120;
 const THEMES = ["light", "dark"];
 
 function setReactValue(selector, value) {
@@ -154,6 +164,41 @@ async function rectOf(cdp, selector) {
   `);
 }
 
+async function assertCardContent(cdp, device) {
+  const card = await rectOf(cdp, VISIBLE_CARD_SEL);
+  if (!card) throw new Error("no visible card face found");
+  if (card.height < MIN_CARD_HEIGHT - 0.5) {
+    throw new Error(
+      `card is only ${card.height}px tall at ${device.width}x${device.height}, need at least ${MIN_CARD_HEIGHT}: ${JSON.stringify(card)}`,
+    );
+  }
+  const spill = await cdp.evalExpr(`
+    (() => {
+      const card = document.querySelector(${JSON.stringify(VISIBLE_CARD_SEL)});
+      const r = card.getBoundingClientRect();
+      const points = [
+        [r.left + r.width / 2, r.top - 3, "above"],
+        [r.left + r.width / 2, r.bottom + 3, "below"],
+        [r.left - 3, r.top + r.height / 2, "left"],
+        [r.right + 3, r.top + r.height / 2, "right"],
+      ];
+      const spills = [];
+      for (const [x, y, side] of points) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && (hit === card || card.contains(hit))) {
+          spills.push({ side, hitTag: hit.tagName, hitText: hit.textContent?.trim().slice(0, 40) });
+        }
+      }
+      return spills;
+    })()
+  `);
+  if (spill.length > 0) {
+    throw new Error(
+      `card content spills past its border at ${device.width}x${device.height}: ${JSON.stringify(spill)}, card box ${JSON.stringify(card)}`,
+    );
+  }
+}
+
 async function assertBarAnchored(cdp, device) {
   const insets = insetsFor(device);
   must(await onScreen(cdp, BAR_SEL, device.width, device.height), "action bar off screen");
@@ -248,11 +293,12 @@ async function assertFit(cdp, device) {
 async function checkSurface(
   cdp,
   device,
-  { shot, label, beforeLabels, afterAction, afterLabels, checkFit = true },
+  { shot, label, beforeLabels, afterAction, afterLabels, checkFit = true, checkCard = false },
 ) {
   await assertBarAnchored(cdp, device);
   await assertButtons(cdp, device, beforeLabels);
   if (checkFit) await assertFit(cdp, device);
+  if (checkCard) await assertCardContent(cdp, device);
   if (shot) await shot(`${device.label}-${label}-before`);
 
   await afterAction();
@@ -260,6 +306,7 @@ async function checkSurface(
   await assertBarAnchored(cdp, device);
   await assertButtons(cdp, device, afterLabels);
   if (checkFit) await assertFit(cdp, device);
+  if (checkCard) await assertCardContent(cdp, device);
   if (shot) await shot(`${device.label}-${label}-after`);
 }
 
@@ -382,6 +429,7 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
         beforeLabels: ["Show answer"],
         afterAction: () => revealStudyCard(cdp),
         afterLabels: ["Again", "Hard", "Good", "Easy"],
+        checkCard: true,
       });
 
       await goToPracticeCards(cdp, baseUrl);
@@ -391,6 +439,7 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
         beforeLabels: ["Show answer"],
         afterAction: () => revealPracticeCard(cdp),
         afterLabels: ["Next", "Again soon"],
+        checkCard: true,
       });
 
       await switchPracticeMode(cdp, "Sentences");
