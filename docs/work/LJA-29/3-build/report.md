@@ -2,9 +2,9 @@
 
 **No real OpenAI request was made.** Every test and browser flow used a stand-in.
 
-## Changed
-`/talk` is now one Call button and a live WebRTC voice call (`gpt-live-1.2`, voice `harema`). `client/call/liveCall.ts` owns the call and
-has one `end(reason)`; `server/call.ts` swaps the browser's offer for the service's answer (`POST /api/talk/call`).
+## Changed, and why
+The owner rejected the old chat. `/talk` is now one Call button and a WebRTC voice call (`gpt-live-1.2`, voice `harema`).
+`client/call/liveCall.ts` owns the call, with one `end(reason)`; `server/call.ts` trades the browser's offer for an answer.
 
 ## Removed or simplified
 Old Talk (topics, typed chat, hold to talk, transcription, reply speech, review, their 6 endpoints, schemas, tests, stand-ins, checks),
@@ -18,8 +18,7 @@ Old Talk (topics, typed chat, hold to talk, transcription, reply speech, review,
 - The 30-minute and 2-minute limits were proven by moving the page's clock, not by waiting.
 - `src`, `test`, `tools`: no match for `anthropic`, `whisper` or `talk/reply`.
 
-## Failures on the way
-- No gate failed in my runs.
+## Failures on the way (no gate failed)
 - Browser: the partner heard nothing from the learner. The test browser fed silence from the WAV file; its built-in fake microphone works.
 - Browser: `responsive-talk` failed once. The test skipped the clock while the stand-in still spoke; it now waits for "Listening".
 
@@ -29,9 +28,8 @@ Old Talk (topics, typed chat, hold to talk, transcription, reply speech, review,
 - `harema` is not among that package's named voices (`shida` is; the type accepts any text). If the service refuses it, Call says the
   service may be down and the server log shows the status and error code. The first real call is the test.
 - Real speech, echo cancellation on a speaker, the partner greeting first, and the real shape of "no credit".
-- iPhone and iPad Safari: tap-to-start sound, wake lock, microphone mark.
+- iPhone and iPad Safari (tap-to-start sound, wake lock, microphone mark). No picture of the old page: the check runs the current tree.
 - Hang up before the connection opens, or closing the tab, may not deliver `session.close`; the service should then drop the call.
-- No picture of the old Talk page: the check only runs the current tree.
 
 ## For the documentation writer
 - Talk is a voice call. New settings: `OPENAI_API_KEY` ($0.05 a minute), optional `OPENAI_BASE_URL` (tests only).
