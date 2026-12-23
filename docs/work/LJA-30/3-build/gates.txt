@@ -1,8 +1,0 @@
-$ npm run gates   (summary lines, exit 0)
-ℹ tests 1128
-ℹ pass 1128
-ℹ fail 0
-gates: ok
-
-$ npm run docs
-docs: ok (11 pages)
