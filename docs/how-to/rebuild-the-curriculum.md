@@ -12,11 +12,17 @@ Load a changed curriculum into a database that already has one. This destroys th
 
 ## Before you start
 
-- The change is one of shape: cards added or removed, units regrouped. A renamed chapter or unit needs no rebuild, because titles resync on every start.
-- You are on the host, in the folder with `docker-compose.yml`.
+- The change is to cards (added, removed or edited), to a daily cap, or to units (regrouped or reordered). A renamed chapter or unit needs no rebuild, because titles resync on every start.
+- You are on the host, in the folder with `docker-compose.yml`, and the checkout there holds the new curriculum.
 - Every user knows their progress is about to be lost.
 
 ## Steps
+
+1. Build the image from the checkout. Without this, an image built earlier loads the old cards after the progress is gone.
+
+   ```sh
+   docker compose build
+   ```
 
 1. Stop the app.
 
@@ -54,4 +60,4 @@ Sign in and open the map. It shows the changed chapters and units, with no progr
 
 ## If it fails
 
-Stop the app, copy the backup over `data/app.db` and start the app. The database is back to where it was before step 3.
+Stop the app, copy the backup over `data/app.db` and start the app. The database is back to where it was before step 5.

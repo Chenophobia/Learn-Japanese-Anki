@@ -3,6 +3,7 @@ type: how-to
 title: Create a user
 sources:
   - scripts/create-user.ts
+  - src/server/auth/credentials.ts
   - docker-compose.yml
 ---
 
@@ -14,6 +15,8 @@ Add an account to the deployed app. There is no sign-up page, so this is the onl
 
 - You are on the host, in the folder with `docker-compose.yml`.
 - The app is down for a few seconds while this runs.
+- The username is 3 to 32 characters: letters `a` to `z` in either case, digits, `-` or `_`.
+- The password has 8 characters or more.
 
 ## Steps
 
@@ -44,4 +47,4 @@ The script prints `Created user "<username>" (id <id>).` Look for that line, not
 
 ## If it fails
 
-A username that is taken is refused with a message and a non-zero exit code. Pick another name, or [reset the password](reset-a-password.md) of the existing account.
+A username or password that breaks the rules above is refused with a message and a non-zero exit code. So is a username that is taken. Pick another name, or [reset the password](reset-a-password.md) of the existing account.
