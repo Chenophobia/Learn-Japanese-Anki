@@ -73,7 +73,7 @@ Commit locally on the branch the ticket names. Do not push, deploy, delete data,
 
 ## This app
 
-learn-japanese: a self-hosted FSRS flashcard app for JLPT N4, rebuilt in React. It must keep every feature of the SvelteKit version on `main`; the checklist is `docs/archive/react-rebuild-feature-inventory.md` and the reasons behind non-obvious code are in `docs/explanation/rationale.md`.
+learn-japanese: a self-hosted FSRS flashcard app for JLPT N4, in React. It is live and in use, so no ticket drops a feature or resets anyone's progress unless it says so. The reasons behind non-obvious code are in `docs/explanation/rationale.md`.
 
 - Server: `src/server/`, plain `node:http`, run straight from TypeScript with `node --experimental-strip-types src/server/main.ts`. SQLite through better-sqlite3 and Drizzle; the schema and the migration in `drizzle/` must not change, because the live database on the Mac mini opens with them.
 - Client: `src/client/`, React 19 and Tailwind 4, built by Vite into `build/client/`. Run `npm run build` before starting the server.
