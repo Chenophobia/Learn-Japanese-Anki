@@ -53,9 +53,12 @@ async function withApp(
     requestListener({ clientDir, db: createTestDb() }, createErrorReporter(dsn)),
   );
   const port = await listen(app);
+  const originalConsoleError = console.error;
+  console.error = () => {};
   try {
     await run(`http://127.0.0.1:${port}`);
   } finally {
+    console.error = originalConsoleError;
     app.close();
   }
 }

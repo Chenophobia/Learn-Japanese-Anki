@@ -3,6 +3,8 @@ type: how-to
 title: Reset a password
 sources:
   - scripts/set-password.ts
+  - src/server/auth/credentials.ts
+  - src/server/auth/session.ts
   - docker-compose.yml
 ---
 
@@ -14,6 +16,8 @@ Give an existing account a new password and keep its review history. There is no
 
 - You are on the host, in the folder with `docker-compose.yml`.
 - The app is down for a few seconds while this runs.
+- The new password follows the rules in [Create a user](create-a-user.md#before-you-start).
+- Open sessions stay signed in after the change. A session ends one day after sign-in, or 365 days with "Keep me signed in".
 
 ## Steps
 

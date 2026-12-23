@@ -16,11 +16,17 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **Rollback journal, not WAL.** `app.db` sits on a Docker Desktop bind mount (virtiofs). WAL's shared-memory index does not work across processes there: a second connection was seen to checkpoint and unlink `app.db-wal` while the app kept writing into the deleted file. `DELETE` mode needs only `fcntl` locks, which virtiofs implements, so contention becomes `SQLITE_BUSY` instead of silent loss. A test fails if the mode changes.
 - **One process at a time.** Operator scripts run with the app stopped (`docker compose stop`, `run --rm`, `start`). The 5 s busy timeout covers an accidental overlap.
 - **Seeding takes the write lock first** (`BEGIN IMMEDIATE`), so two processes cannot both see an empty `chapters` table and seed twice. A non-empty `chapters` table implies complete units and cards because the seed is one transaction.
-- **Titles sync by position, shape changes need `reseed`.** Renaming touches only titles, so progress survives. Rows are matched by order, which is why any mismatch in chapter count, unit count or order values writes nothing.
+- **Titles sync by position, shape changes need `reseed`.** Renaming touches only titles, so progress survives. Rows are matched by order, which is why any mismatch in chapter count, unit count or order values writes nothing. Reordering units passes that check and puts titles on the wrong cards, so it needs `reseed` too.
 - **`reseed` destroys progress** because `user_cards` and `review_logs` point at autoincrement `cards.id` values a reseed cannot keep.
+- **Tests never import `src/server/db/index.ts`.** Importing it opens, migrates and seeds the database under `DATA_DIR`; on the host that is a second process on the live file. Tests use `test/support/test-db.ts`.
+
+## Curriculum
+
+- **Vocabulary lists are named by week** (`week13` to `week31` in `src/server/seed/vocab.ts`). The card content was planned from a 52-week JLPT N4 self-study course, `Japanese_N4_Full_Course.pdf`, and those are its week numbers.
 
 ## Scheduling
 
+- **Due reviews come first and are never capped.** New cards come only from the first unit with an unseen card. A card is mature when it is in Review state with a stability of 21 days or more.
 - **The daily new-card cap is per user per UTC day across all units.** Counting only the current unit would hand out a second full allowance when a unit finishes mid-day.
 - **`introducedToday` counts review logs whose pre-review state was New.**
 - **Retention counts only reviews of cards already in Review state**, so learning steps don't dilute it.
@@ -35,7 +41,8 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 
 ## Auth
 
-- **Sessions are random 32-byte ids looked up server-side**, not signed tokens, so `SESSION_SECRET` is unused.
+- **Sessions are random 32-byte ids looked up server-side**, not signed tokens.
+- **The proxy in front must pass the public host name on in `Host`.** The same-origin check compares it with the host in `Origin`. A proxy that does not makes every sign-in answer 403; the [Runbook](../runbook.md#every-sign-in-answers-403) has the fix.
 - **`next` must be a same-site path.** Browsers strip tab, CR and LF before parsing, so `/\t/evil.com` would become `//evil.com`; any control character is refused outright, as are `//` and `/\`.
 - **The guard keeps the query string** when it sends someone to sign in, so `/stats?x=1` comes back intact.
 - **Passwords come from environment variables** in the operator scripts so they never land in shell history. Check for the success line, not the exit code: piping through `tail` once hid a failed creation.

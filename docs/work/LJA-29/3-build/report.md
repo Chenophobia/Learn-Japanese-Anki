@@ -31,9 +31,7 @@ Old Talk (topics, typed chat, hold to talk, transcription, reply speech, review,
 - iPhone and iPad Safari (tap-to-start sound, wake lock, microphone mark). No picture of the old page: the check runs the current tree.
 - Hang up before the connection opens, or closing the tab, may not deliver `session.close`; the service should then drop the call.
 
-## For the documentation writer
-- Talk is a voice call. New settings: `OPENAI_API_KEY` ($0.05 a minute), optional `OPENAI_BASE_URL` (tests only).
-- Gone: `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `TALK_DAILY_TURNS`, `WHISPER_URL`, `ANTHROPIC_BASE_URL`. VOICEVOX is for `npm run audio` only.
-- A call ends after 30 minutes, or 2 minutes of silence. Nothing about a call is stored.
-- `npm run docs` fails until `docs/reference/configuration.md` drops `server/talk.ts`, `whisper.ts` and `voicevox.ts`;
-  `docs/architecture.md` still describes the old services.
+## Merge with main
+- One conflict, `docs/runbook.md`, between this ticket's documentation commit and LJA-28. Both kept: LJA-28's `ghcr.io` token sentence
+  and "sign-in answers 403" entry, and Talk's key and "call does not connect" entry. `ANTHROPIC_API_KEY` became `OPENAI_API_KEY`.
+- On the merged tree: gates green (1,092 tests), `npm run docs` ok, 18 of 18 browser flows, no home folder path in tracked files.

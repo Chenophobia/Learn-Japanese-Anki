@@ -25,7 +25,6 @@ Every setting is an environment variable. Docker reads them from `.env` beside `
 | `CLIENT_DIR` | `build/client` | Folder with the built client. |
 | `NODE_ENV` | unset | `production` in the Docker image. It turns on the `Secure` flag of the session cookie. |
 | `ERROR_DSN` | unset | A Sentry-compatible address. When set, unexpected server errors are posted there. |
-| `SESSION_SECRET` | `changeme` in `.env.example` | Not read by the app. Sessions are random ids looked up on the server. |
 
 An error report holds the error, its stack, the request method and the path. It holds no query string, headers, cookies or body.
 
