@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- A Talk call now sends the voice service your network addresses, so that it can connect. Your partner is told to stop when you talk over it. A reached spend or usage limit shows the no-credit line, and a call the service stops says so. (LJA-31)
+
 ### Changed
 
 - Talk is now a live voice call: press Call and speak, and your partner answers out loud in Japanese. The typed chat and review are gone. (LJA-29)

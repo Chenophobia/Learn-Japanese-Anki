@@ -13,6 +13,6 @@ sources: []
 | [Create a user](how-to/create-a-user.md) | how-to | Someone needs an account. |
 | [Reset a password](how-to/reset-a-password.md) | how-to | Someone is locked out. |
 | [Rebuild the curriculum](how-to/rebuild-the-curriculum.md) | how-to | You changed cards, daily caps or units and the database has to follow. |
-| [Configuration](reference/configuration.md) | reference | You need the name, default or meaning of a setting. |
+| [Configuration](reference/configuration.md) | reference | You need the name, default or meaning of a setting, or the time limits of a Talk call. |
 | [Why the code is the way it is](explanation/rationale.md) | explanation | A piece of code looks odd and you are about to change it. |
 | [FSRS implementation notes](explanation/fsrs-algorithm.md) | explanation | You work on scheduling and need the formulas. |
