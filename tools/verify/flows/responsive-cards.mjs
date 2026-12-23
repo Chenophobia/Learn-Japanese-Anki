@@ -36,6 +36,7 @@ const CARD_SEL = '[data-testid="card-area"] .rounded-2xl';
 const VISIBLE_CARD_SEL = '[data-testid="card-area"] .rounded-2xl:not([aria-hidden="true"])';
 const MIN_CARD_HEIGHT = 120;
 const THEMES = ["light", "dark"];
+const TWO_LINE_MEANING = "to wear (on the upper body of a person)";
 
 function setReactValue(selector, value) {
   return `(() => {
@@ -362,6 +363,48 @@ async function revealPracticeCard(cdp) {
   );
 }
 
+async function checkEveryPracticeCard(cdp, baseUrl, device, shot) {
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  await setDevice(cdp, { width: device.width, height: device.height, insets: insetsFor(device) });
+  await goToPracticeCards(cdp, baseUrl);
+  const total = await cdp.evalExpr(
+    `Number(/(\\d+) cards? from/.exec(document.querySelector("main").textContent)?.[1])`,
+  );
+  if (!total) throw new Error("practice did not say how many cards are in play");
+
+  let twoLine = 0;
+  for (let index = 0; index < total; index++) {
+    await revealPracticeCard(cdp);
+    await assertCardContent(cdp, device);
+    const stretched = await cdp.evalExpr(`
+      (() => {
+        const meaning = document.querySelector('${VISIBLE_CARD_SEL} .max-w-md > p.font-semibold');
+        if (meaning) meaning.textContent = ${JSON.stringify(TWO_LINE_MEANING)};
+        return !!meaning;
+      })()
+    `);
+    if (stretched) {
+      await assertCardContent(cdp, device);
+      if (++twoLine === 1) await shot(`${device.label}-two-line-meaning`);
+    }
+    await cdp.evalExpr(
+      `[...document.querySelectorAll('${BAR_SEL} button')].find((b) => b.textContent.trim().startsWith("Next")).click()`,
+    );
+    await waitFor(
+      () =>
+        cdp.evalExpr(
+          `[...document.querySelectorAll('${BAR_SEL} button')].some((b) => b.textContent.trim().startsWith("Show answer"))`,
+        ),
+      { label: "next practice card is face down" },
+    );
+  }
+  if (twoLine === 0) throw new Error("no card in play had a meaning to stretch over two lines");
+  await cdp.send("Emulation.setEmulatedMedia", { features: [] });
+  return total;
+}
+
 async function switchPracticeMode(cdp, label) {
   await cdp.evalExpr(
     `[...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.click()`,
@@ -419,6 +462,10 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
   await ensureUser(dataDir);
   seed(dataDir);
   await signIn(cdp, baseUrl);
+
+  const smallest = SIZES.find((device) => device.width === 320);
+  const checked = await checkEveryPracticeCard(cdp, baseUrl, smallest, shot);
+  await log(`${smallest.label}: all ${checked} practice cards keep their answer inside the card`);
 
   for (const theme of THEMES) {
     await ensureTheme(cdp, theme);
