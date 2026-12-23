@@ -35,7 +35,7 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 
 ## Auth
 
-- **Sessions are random 32-byte ids looked up server-side**, not signed tokens, so `SESSION_SECRET` is unused.
+- **Sessions are random 32-byte ids looked up server-side**, not signed tokens.
 - **`next` must be a same-site path.** Browsers strip tab, CR and LF before parsing, so `/\t/evil.com` would become `//evil.com`; any control character is refused outright, as are `//` and `/\`.
 - **The guard keeps the query string** when it sends someone to sign in, so `/stats?x=1` comes back intact.
 - **Passwords come from environment variables** in the operator scripts so they never land in shell history. Check for the success line, not the exit code: piping through `tail` once hid a failed creation.

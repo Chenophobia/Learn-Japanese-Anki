@@ -16,5 +16,3 @@ sources: []
 | [Configuration](reference/configuration.md) | reference | You need the name, default or meaning of a setting. |
 | [Why the code is the way it is](explanation/rationale.md) | explanation | A piece of code looks odd and you are about to change it. |
 | [FSRS implementation notes](explanation/fsrs-algorithm.md) | explanation | You work on scheduling and need the formulas. |
-
-Plans, specs and notes that no longer describe the app are kept in `docs/archive/`. Nothing checks them.
