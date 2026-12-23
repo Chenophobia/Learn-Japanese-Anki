@@ -1084,8 +1084,8 @@ ok 36 - clearedSessionCookieHeader
 # Error: ENOENT: no such file or directory, open '/nonexistent-client-dir/index.html'
 #     at async open (node:internal/fs/promises:639:25)
 #     at async readFile (node:internal/fs/promises:1252:14)
-#     at async sendIndex (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:266:20)
-#     at async handle (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:377:3) {
+#     at async sendIndex (file:///src/server/http/app.ts:266:20)
+#     at async handle (file:///src/server/http/app.ts:377:3) {
 #   errno: -2,
 #   code: 'ENOENT',
 #   syscall: 'open',
@@ -1107,8 +1107,8 @@ ok 36 - clearedSessionCookieHeader
 # Error: ENOENT: no such file or directory, open '/nonexistent-client-dir/index.html'
 #     at async open (node:internal/fs/promises:639:25)
 #     at async readFile (node:internal/fs/promises:1252:14)
-#     at async sendIndex (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:266:20)
-#     at async handle (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:377:3) {
+#     at async sendIndex (file:///src/server/http/app.ts:266:20)
+#     at async handle (file:///src/server/http/app.ts:377:3) {
 #   errno: -2,
 #   code: 'ENOENT',
 #   syscall: 'open',
@@ -1123,8 +1123,8 @@ ok 36 - clearedSessionCookieHeader
 # Error: ENOENT: no such file or directory, open '/nonexistent-client-dir/index.html'
 #     at async open (node:internal/fs/promises:639:25)
 #     at async readFile (node:internal/fs/promises:1252:14)
-#     at async sendIndex (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:266:20)
-#     at async handle (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:377:3) {
+#     at async sendIndex (file:///src/server/http/app.ts:266:20)
+#     at async handle (file:///src/server/http/app.ts:377:3) {
 #   errno: -2,
 #   code: 'ENOENT',
 #   syscall: 'open',
@@ -1133,8 +1133,8 @@ ok 36 - clearedSessionCookieHeader
 # Error: ENOENT: no such file or directory, open '/nonexistent-client-dir/index.html'
 #     at async open (node:internal/fs/promises:639:25)
 #     at async readFile (node:internal/fs/promises:1252:14)
-#     at async sendIndex (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:266:20)
-#     at async handle (file:///Users/chenanigans/work/learn-japanese-anki/src/server/http/app.ts:377:3) {
+#     at async sendIndex (file:///src/server/http/app.ts:266:20)
+#     at async handle (file:///src/server/http/app.ts:377:3) {
 #   errno: -2,
 #   code: 'ENOENT',
 #   syscall: 'open',

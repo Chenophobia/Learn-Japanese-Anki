@@ -7,6 +7,7 @@ sources:
   - docker-compose.yml
   - .github/workflows/ci.yml
   - src/server/db/connect.ts
+  - src/server/auth/origin.ts
 ---
 
 # Runbook
@@ -22,7 +23,7 @@ Browser --HTTPS--> Cloudflare --Tunnel--> cloudflared on the host
         --> nginx on the host --> 127.0.0.1:3001 (the container)
 ```
 
-Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunnel and nginx settings live on the host, not in this repository.
+Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunnel and nginx settings live on the host, not in this repository. The tunnel's ingress rule for the app points at the port nginx listens on, above the catch-all rule.
 
 ## Dependencies
 
@@ -35,7 +36,7 @@ Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunne
 
 Settings are in `.env` beside `docker-compose.yml` on the host. `.env` is not in git. The names are in [Configuration](reference/configuration.md).
 
-The only secrets are the key inside `ERROR_DSN` and the tunnel credentials under `~/.cloudflared/` on the host. Passwords are stored as Argon2 hashes in `app.db`.
+The secrets are `ANTHROPIC_API_KEY`, the key inside `ERROR_DSN` and the tunnel credentials under `~/.cloudflared/` on the host. If you logged in to `ghcr.io`, Docker also keeps that token on the host. Passwords are stored as Argon2 hashes in `app.db`.
 
 ## Run locally
 
@@ -52,6 +53,8 @@ The app answers on port 3001 and keeps its database in `./data`.
 CI checks every pull request into `main`: the gates, the documentation check and the browser drive, which builds the client itself, plus a build of the `linux/arm64` image. A push to `main` does not run those checks again. It builds the image and pushes it to the registry as `latest` and as a `sha-` tag. Then it deletes older images from the registry. It keeps `latest` and the four newest images before it, the ones a rollback can use, and removes the untagged parts of each image it deletes. A Dependabot update that merged by itself starts no run, so it goes live with the next push to `main`, or sooner if the CI workflow is started by hand.
 
 On the host, a launchd agent runs `deploy/update.sh` every five minutes. The script pulls the image and restarts the container only when the image changed. It writes each deploy and each failure to `deploy/update.log`.
+
+The host must be able to pull the image. If the package is not public, first run `docker login ghcr.io` with a token that has the `read:packages` scope.
 
 To set this up on a new host, from the repository root:
 
@@ -124,8 +127,14 @@ sqlite3 'file:data/app.db?immutable=1' 'select count(*) from users;'
 - **Check:** the output of the command has no `Created user` line.
 - **Fix:** run [Create a user](how-to/create-a-user.md) again and read the output, not the exit code.
 
+### Every sign-in answers 403
+
+- **Symptom:** nobody can sign in through the public address, and `/api/login` answers 403.
+- **Check:** the proxy in front of the app does not pass the public host name on in `Host`. nginx does not by default.
+- **Fix:** add `proxy_set_header Host $host;` to the app's `location` block in nginx, then reload nginx. [Why](explanation/rationale.md#auth).
+
 ### A curriculum edit that changes nothing
 
-- **Symptom:** cards added under `src/server/seed/` do not appear in the deployed app.
+- **Symptom:** an added or edited card, or a new daily cap, under `src/server/seed/` does not show in the deployed app.
 - **Check:** the database already has chapters. The seed only loads into an empty database.
 - **Fix:** follow [Rebuild the curriculum](how-to/rebuild-the-curriculum.md). It destroys all study progress.

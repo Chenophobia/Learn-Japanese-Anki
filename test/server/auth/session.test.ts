@@ -15,7 +15,7 @@ function setup() {
   const user = first(
     db
       .insert(users)
-      .values({ username: "yao", passwordHash: "x", createdAt: new Date().toISOString() })
+      .values({ username: "pat", passwordHash: "x", createdAt: new Date().toISOString() })
       .returning()
       .all(),
   );
@@ -36,7 +36,7 @@ describe("sessions", () => {
   it("creates a session that validates back to its user", async () => {
     const { db, user } = setup();
     const session = await createSession(db, user.id, false);
-    assert.deepStrictEqual(await validateSession(db, session.id), { id: user.id, username: "yao" });
+    assert.deepStrictEqual(await validateSession(db, session.id), { id: user.id, username: "pat" });
   });
 
   it("generates unguessable ids", async () => {
