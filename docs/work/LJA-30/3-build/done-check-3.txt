@@ -1,0 +1,12 @@
+Created user "scratch-user" (id 1).
+exit 0
+Password updated for "scratch-user".
+exit 0
+About to destroy: 11 chapters, 50 units, 667 cards, 0 card-progress rows, 0 review logs.
+
+Refusing to run. This permanently destroys all study progress —
+card scheduling state, streaks, and review history for every user.
+Accounts and sessions are not affected.
+
+Re-run with RESEED_CONFIRM=yes to proceed.
+exit 1

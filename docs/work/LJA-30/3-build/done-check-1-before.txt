@@ -1,0 +1,54 @@
+docs/runbook.md:64
+  docker compose -f deploy/compose.yml up -d
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/runbook.md:74
+  docker compose up -d --build
+  -> learn-japanese-app
+docs/runbook.md:89
+  docker compose -f deploy/compose.yml up -d
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/runbook.md:97
+  docker compose stop app
+  -> learn-japanese-app
+docs/runbook.md:99
+  docker compose start app
+  -> learn-japanese-app
+docs/runbook.md:107
+  docker compose logs -f app
+  -> learn-japanese-app
+docs/how-to/create-a-user.md:26
+  docker compose stop
+  -> learn-japanese-app
+docs/how-to/create-a-user.md:35
+  docker compose run --rm -e CREATE_USER_USERNAME=<username> -e CREATE_USER_PASSWORD='<password>' app npm run create-user
+  -> learn-japanese-app
+docs/how-to/create-a-user.md:41
+  docker compose start
+  -> learn-japanese-app
+docs/how-to/rebuild-the-curriculum.md:24
+  docker compose build
+  -> learn-japanese-app
+docs/how-to/rebuild-the-curriculum.md:30
+  docker compose stop
+  -> learn-japanese-app
+docs/how-to/rebuild-the-curriculum.md:42
+  docker compose run --rm app npm run reseed
+  -> learn-japanese-app
+docs/how-to/rebuild-the-curriculum.md:48
+  docker compose run --rm -e RESEED_CONFIRM=yes app npm run reseed
+  -> learn-japanese-app
+docs/how-to/rebuild-the-curriculum.md:54
+  docker compose start
+  -> learn-japanese-app
+docs/how-to/reset-a-password.md:27
+  docker compose stop
+  -> learn-japanese-app
+docs/how-to/reset-a-password.md:36
+  docker compose run --rm -e SET_PASSWORD_USERNAME=<username> -e SET_PASSWORD_PASSWORD='<password>' app npm run set-password
+  -> learn-japanese-app
+docs/how-to/reset-a-password.md:42
+  docker compose start
+  -> learn-japanese-app
+docs/explanation/rationale.md:17
+  docker compose stop
+  -> learn-japanese-app
