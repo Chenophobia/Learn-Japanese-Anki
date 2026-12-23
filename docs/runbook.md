@@ -8,6 +8,8 @@ sources:
   - .github/workflows/ci.yml
   - src/server/db/connect.ts
   - src/server/auth/origin.ts
+  - src/server/call.ts
+  - src/shared/call.ts
 ---
 
 # Runbook
