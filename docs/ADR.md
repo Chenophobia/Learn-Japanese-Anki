@@ -4,7 +4,7 @@ What each merged ticket did, newest first.
 
 ## LJA-34: Talk says when it is waiting for the microphone
 
-Merged: 2026-12-23 · Short name: Microphone hint in Talk · Version: fix
+Merged: 2026-12-23 · Short name: Microphone hint in Talk · Version: fix · Pull request: #27
 
 When the browser still needs your permission for the microphone, Talk now says so instead of only showing "Connecting…".
 
