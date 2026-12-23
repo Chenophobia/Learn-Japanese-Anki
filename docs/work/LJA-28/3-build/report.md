@@ -1,31 +1,38 @@
 # LJA-28 build report
 
 ## What changed and why
-- **18 `docs/work/*/4-test/gates.txt`**: stripped the account's home-folder path segment from the 8 lines each that held it, leaving the rest of each path and record untouched.
-- **`test/server/http/error-reporter.test.ts`**: `withApp` now swaps `console.error` for a no-op for the duration of each test and restores it in `finally`, so the intentional ENOENT the missing-client tests provoke no longer prints a stack trace into the test run. The tests still assert the 500 status and the reported event, so the behaviour they prove is unchanged. Production logging in `src/server/http/app.ts` is untouched.
-- **`test/server/auth/{users,credentials,session}.test.ts`**: replaced the owner's first name, used as a stand-in username, with the neutral `"pat"` (and `"pat lee"` / `"pat/lee"` for the space/symbol rejection cases).
-- **`docs/archive/`**: deleted (11 files, 6636 lines). Before deleting, an agent read every file in full against the current docs set and found nothing true-today-and-undocumented-elsewhere — it's build logs, verifier notes and superseded SvelteKit-era plans/specs; every live operational fact already lives in `docs/runbook.md`, `docs/reference/configuration.md` or `docs/explanation/rationale.md`. Last commit on GitHub's `main` that holds the folder: `64f0795`. Restore with `git checkout 64f0795 -- docs/archive`.
-- **`.env.example`**: removed the `SESSION_SECRET` line and its comment block. The app never reads `process.env.SESSION_SECRET` (confirmed by grep); `PORT`, `HOST`, `CLIENT_DIR` and `NODE_ENV` are fixed by the Dockerfile/`docker-compose.yml`, not operator-set, so `DATA_DIR` and `ERROR_DSN` are the full remaining list. No code change needed for "a live `.env` that still has the line keeps working" — an unread key in an env file is simply ignored.
-- **`tickets/TEMPLATE.md`**: added the `Short name`, `In one sentence`, `Version`, `Preview`, `Depends on` and `Add to` lines that Achentic reads (real tickets like LJA-26/27 already use several of them) and added the owner-privacy line to `## Known`.
+- 18 `docs/work/*/4-test/gates.txt`: cut the home folder prefix from the 8 lines each that held it.
+- `test/server/http/error-reporter.test.ts`: `withApp` mutes `console.error` for each test that uses it, so a provoked error prints no trace. The assertions and production logging are unchanged.
+- `test/server/auth/{users,credentials,session}.test.ts`: the owner's first name, used as a username, became a neutral one.
+- `.env.example`: dropped `SESSION_SECRET`, which the app never reads. A `.env` that still has it works.
+- `tickets/TEMPLATE.md`: added the six lines Achentic reads and the privacy rule in `## Known`.
+- `docs/archive/`: deleted (11 files). `64f0795` on GitHub's `main` holds it. Restore with `git checkout 64f0795 -- docs/archive`.
+
+## What moved out of the archive
+The first audit said nothing needed to move. That was wrong: I took one helper's word, and the rule that a proxy must forward `Host` was lost. All 11 files were then re-read.
+Moved to `docs/explanation/rationale.md`: the `Host` rule, the curriculum's source and week names, the unit reorder and card edit hazards, the database import hazard, study order and "mature".
+
+## For the documentation writer (true, and on no operator page yet)
+- Runbook: nginx needs `proxy_set_header Host $host;`, or every sign-in answers 403. The tunnel's ingress rule points at nginx's port, above the catch-all.
+- Runbook: the host must be able to pull the image: the package is public, or `docker login ghcr.io` with a `read:packages` token.
+- Create a user, Reset a password: a username is 3 to 32 letters, digits, `-` or `_`; a password has 8 characters or more.
+- Reset a password: open sessions stay signed in, for up to one day, or 365 with "Keep me signed in".
+- Rebuild the curriculum, and the runbook's "changes nothing" entry: an edited card, an edited daily cap and reordered units need a rebuild too. Run `docker compose build` on the new checkout first, or the old cards are loaded after progress is wiped.
 
 ## Removed or simplified
-`docs/archive/` is gone outright (net −6636 lines, nothing replaced it) and the dead `SESSION_SECRET` block left `.env.example` (net −4 lines). No new code was added anywhere; every change in this ticket is a deletion or a redaction.
+`docs/archive/` and the dead `SESSION_SECRET` block. The only code added is three lines in one test helper.
 
 ## How I proved it
-- `npm run gates`: `gates: ok`, 1128/1128 tests passing, including `error reporting` with no ENOENT stack trace in the output.
-- `npm run docs`: `docs: ok (11 pages)`.
-- `node tools/verify/drive.mjs all` via the orchestrator's check channel: all 18 flows PASS, `exit 0`.
-- Item 1, home folder paths with the account's name in tracked files: 144 lines in 18 files on `main`, 0 now.
-- Item 3, the owner's first name in tracked files, any case: 27 lines in 4 files on `main` (3 tests and one archived plan), 0 now.
-- Both searches cover every tracked file, this ticket's records included. File names and the branch's commit messages have 0 matches too.
-- `git ls-tree` shows the 11 archive files in `64f0795`, and `git merge-base --is-ancestor` shows it is on `origin/main`.
+- `Host`: the same correct sign-in against the app answered 403 when `Host` was the upstream address, and 200 when it was the public name.
+- `npm run gates`: ok, 1128/1128, no trace and no machine path in the output. `npm run docs`: ok.
+- Browser check: 18 flows passed on the previous commit. Since then only Markdown changed.
+- Home folder paths: 144 lines in 18 files on `main`, 0 now. Owner's first name: 27 lines in 4 files, 0 now.
 
-## Gate failures and how I resolved them
-None. Typecheck, lint, no-comments, unknown-data, unused-files/exports/deps, duplication and tests all passed on the first full run after the edits.
-The verifier failed the first build because these two notes spelled out the strings searched for. `c64b304` removed them.
+## Gate failures
+None. Verifier failures: the notes spelled out the searched strings (`c64b304`), then the lost `Host` rule (this commit).
 
-## What was not verified
-- I did not independently re-grep for passwords/keys/tokens/emails beyond what the ticket's "Known" section already reports as clean; I relied on that prior finding for scope not already covered by items 1–3.
-
-## For readers of the pages
-The archive sentence and the `SESSION_SECRET` mentions had to go from the pages. The documentation writer has done that (`4-test/documentation.md`).
+## Not verified, not moved
+- Claims about the host that the repository cannot confirm: nginx listens on 8089; its `nginx-proxy` container is not on the request path.
+- Screen behaviour in the archived feature list was left to the code and tests.
+- For the owner: whether the course PDF's content may be published. Also, the how-tos use the root Compose file and the host runs `deploy/compose.yml`; if the folder is not named `learn-japanese`, `docker compose stop` may miss the live app.
+- No new search for passwords, keys or e-mail addresses.
