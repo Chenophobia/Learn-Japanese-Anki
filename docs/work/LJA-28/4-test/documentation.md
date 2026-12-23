@@ -1,17 +1,21 @@
 # LJA-28 documentation
 
 ## Changed
-- `docs/reference/configuration.md`: dropped the `SESSION_SECRET` row. It is gone from `.env.example` (a page's source), so the row named a setting the page no longer has anything to point at.
+- `docs/reference/configuration.md`: dropped the `SESSION_SECRET` row. The setting is gone from `.env.example`, one of the page's sources.
 - `docs/README.md`: dropped the closing sentence about `docs/archive/`. The folder is deleted on this branch.
-- `docs/explanation/rationale.md`: dropped the trailing "so `SESSION_SECRET` is unused" clause from the sessions entry. `SESSION_SECRET` appears nowhere else in the repository now, so the clause explained a setting no reader can find; the sentence it was attached to ("Sessions are random 32-byte ids looked up server-side, not signed tokens") stands alone and is still true.
-- `CHANGELOG.md`: left alone. The ticket's done-check (item 7) and build report both state the app's behaviour is unchanged; a repo tidy-up with no user-visible effect gets no Unreleased line.
-- `README.md`: left alone. Nothing it says about configuration or archives changed.
+- `docs/explanation/rationale.md`: dropped "so `SESSION_SECRET` is unused" from the sessions entry. The rest of the sentence is still true.
+- `docs/runbook.md`: a second pass added `ANTHROPIC_API_KEY` to the secrets. The page said the only secrets were the `ERROR_DSN` key and the tunnel credentials. That was already wrong before this ticket.
+- `CHANGELOG.md`: left alone. The app's behaviour does not change.
+- `README.md`: left alone. Nothing it says about settings changed.
+- `CLAUDE.md`: no change needed.
 
 ## Evidence
-- `git grep -rn "SESSION_SECRET"` over tracked files, before and after the edits: before, hits in `.env.example`, `docs/reference/configuration.md` and `docs/explanation/rationale.md`; after, zero hits outside `docs/work/` and `tickets/`.
-- Read `.env.example` directly: no `SESSION_SECRET` line.
-- `grep -rn "archive" docs/ README.md CHANGELOG.md`, excluding `docs/work/`: no hits after the edit.
-- `npm run docs`: `docs: ok (11 pages)`.
+- `SESSION_SECRET` and the archive: a search outside `docs/work/`, `tickets/` and `build/` finds no `SESSION_SECRET`. `git ls-files` lists no file under `docs/archive/`.
+- Configuration page: its settings match the `process.env` reads in `src/server/`, `scripts/` and `tools/verify/`. Defaults match `main.ts`, `db/index.ts`, `talk.ts` and `scripts/audio.ts`.
+- `ANTHROPIC_API_KEY`: `src/server/talk.ts` reads it, and `docker-compose.yml` loads `.env` into the container.
+- `node scripts/check-docs.mjs`: `docs: ok (11 pages)`.
 
 ## Not verified
-- The browser check and `npm run gates` are the build report's evidence, not re-run here; this pass only touched Markdown.
+- `npm run gates` and the browser check were not re-run. This pass touched only Markdown.
+- The host's `.env` and `~/.cloudflared/` were not opened.
+- `scripts/check-docs.mjs` still suggests moving stray pages to `docs/archive/`. The ticket puts the documentation check's settings off limits, and the script is off limits to this role.

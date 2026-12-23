@@ -35,7 +35,7 @@ Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunne
 
 Settings are in `.env` beside `docker-compose.yml` on the host. `.env` is not in git. The names are in [Configuration](reference/configuration.md).
 
-The only secrets are the key inside `ERROR_DSN` and the tunnel credentials under `~/.cloudflared/` on the host. Passwords are stored as Argon2 hashes in `app.db`.
+The secrets are `ANTHROPIC_API_KEY`, the key inside `ERROR_DSN` and the tunnel credentials under `~/.cloudflared/` on the host. Passwords are stored as Argon2 hashes in `app.db`.
 
 ## Run locally
 
