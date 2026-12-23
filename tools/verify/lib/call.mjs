@@ -16,6 +16,8 @@ export const CALL = {
 };
 const THEME_TOGGLE = 'header button[aria-label*="theme"]';
 
+export const ASKING = "Allow the microphone to start the call";
+
 export function assertTrue(condition, label, detail) {
   if (!condition) throw new Error(`${label}: ${JSON.stringify(detail)}`);
 }
@@ -90,6 +92,12 @@ function installProbe() {
     errors: [],
     stallGathering: false,
     hideAddresses: false,
+    holdMicrophone: false,
+    noMediaDevices: false,
+    held: [],
+    statuses: [],
+    answerMicrophone: () => probe.held.shift().answer(),
+    failMicrophone: (name) => probe.held.shift().fail(new DOMException("held", name)),
     peersWithHiddenAddresses: new Set(),
     showAddresses: () => {
       probe.hideAddresses = false;
@@ -141,13 +149,25 @@ function installProbe() {
     );
   }
 
+  new MutationObserver(() => {
+    const status = document.querySelector('[data-testid="call-status"]')?.textContent;
+    if (status && status !== probe.statuses.at(-1)) probe.statuses.push(status);
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+
   const devices = navigator.mediaDevices;
   if (devices) {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      get: () => (probe.noMediaDevices ? undefined : devices),
+    });
     const getUserMedia = devices.getUserMedia.bind(devices);
     devices.getUserMedia = async (constraints) => {
       const entry = { constraints, pressed: navigator.userActivation.isActive, stream: null };
       probe.microphones.push(entry);
       setTimeout(recordOpenTracksAfterTheAppHandledPagehide);
+      if (probe.holdMicrophone) {
+        await new Promise((answer, fail) => probe.held.push({ answer, fail }));
+      }
       entry.stream = await getUserMedia(constraints);
       return entry.stream;
     };

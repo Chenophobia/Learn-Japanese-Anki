@@ -1,4 +1,5 @@
 import {
+  ASKING,
   assertTrue,
   CALL,
   click,
@@ -214,6 +215,101 @@ async function checkHangUpWhileGathering({ cdp, log }, standIn) {
   await log(`LJA-32 5: hung up during the wait in ${took} ms, no offer left afterwards`);
 }
 
+async function holdMicrophone(cdp) {
+  await cdp.evalExpr("void Object.assign(callProbe, { holdMicrophone: true, statuses: [] })");
+  const pressedAt = Date.now();
+  await click(cdp, CALL.start);
+  await waitForStatus(cdp, ASKING, 1000);
+  return Date.now() - pressedAt;
+}
+
+async function answerHeldMicrophone(cdp) {
+  await cdp.evalExpr("callProbe.answerMicrophone()");
+  await waitFor(() => cdp.evalExpr("callProbe.microphones.at(-1).stream !== null"), {
+    label: "the late microphone was granted",
+  });
+  await sleep(200);
+  assertTrue((await openTracks(cdp)) === 0, "a late microphone was left on", null);
+}
+
+async function checkMicrophoneQuestion({ cdp, log, shot }, standIn) {
+  const sessions = standIn.requests.length;
+
+  const appeared = await holdMicrophone(cdp);
+  assertTrue(await present(cdp, CALL.hangup), "no Hang up during the question", null);
+  await shot("asking");
+  await cdp.evalExpr("callProbe.answerMicrophone()");
+  await waitForStatus(cdp, "Speaking");
+  const seen = await cdp.evalExpr("callProbe.statuses");
+  assertTrue(
+    seen.slice(0, 4).join("|") === ["Connecting…", ASKING, "Connecting…", "Speaking"].join("|"),
+    "the status did not go from the question to connecting",
+    seen,
+  );
+  await click(cdp, CALL.hangup);
+  await assertEnded(cdp, /^$/, "hung up after answering the question");
+  await log(`LJA-34 1 and 2: the question line showed after ${appeared} ms, then "Connecting…"`);
+
+  await cdp.evalExpr("void Object.assign(callProbe, { holdMicrophone: false, statuses: [] })");
+  await startCall(cdp);
+  const quick = await cdp.evalExpr("callProbe.statuses");
+  assertTrue(!quick.includes(ASKING), "the question line flashed with permission given", quick);
+  await click(cdp, CALL.hangup);
+  await assertEnded(cdp, /^$/, "hung up after a call with permission");
+  await log(`LJA-34 2: with permission given the statuses were ${JSON.stringify(quick)}`);
+
+  const answered = standIn.requests.length;
+  await holdMicrophone(cdp);
+  await click(cdp, CALL.hangup);
+  await assertEnded(cdp, /^$/, "hung up during the question");
+  await answerHeldMicrophone(cdp);
+  await log("LJA-34 6: Hang up works during the question, and a later grant is switched off");
+
+  await holdMicrophone(cdp);
+  await skipTime(cdp, 55_000);
+  await sleep(600);
+  assertTrue(await present(cdp, CALL.hangup), "the question was given up before 60 s", null);
+  await skipTime(cdp, 5000);
+  await assertEnded(cdp, /microphone was not allowed.*choose Allow/, "60 s without an answer");
+  await shot("unanswered");
+  await answerHeldMicrophone(cdp);
+  assertTrue(standIn.requests.length === answered, "a session without a microphone", null);
+  await log(`LJA-34 3: after 60 s the page says "${await textOf(cdp, CALL.line)}"`);
+
+  for (const [name, line] of [
+    ["NotFoundError", /No microphone was found/],
+    ["NotReadableError", /Another program is using the microphone/],
+    ["AbortError", /microphone did not start/],
+  ]) {
+    await holdMicrophone(cdp);
+    await cdp.evalExpr(`callProbe.failMicrophone("${name}")`);
+    await assertEnded(cdp, line, name);
+    await log(`LJA-34 4: ${name} says "${await textOf(cdp, CALL.line)}"`);
+  }
+  await cdp.evalExpr("void (callProbe.holdMicrophone = false)");
+  assertTrue(standIn.requests.length === sessions + 2, "a failed microphone made a session", null);
+}
+
+async function checkRefusedMicrophone({ cdp, log, shot }, standIn, setMicrophone) {
+  const sessions = standIn.requests.length;
+  await setMicrophone("denied");
+  await click(cdp, CALL.start);
+  await assertEnded(cdp, /microphone is blocked/, "a refused microphone");
+  assertTrue(standIn.requests.length === sessions, "a session without a microphone", null);
+  await shot("microphone-refused");
+  await setMicrophone("granted");
+  await log(`LJA-34 4: refused says "${await textOf(cdp, CALL.line)}"`);
+}
+
+async function checkNoMediaDevices({ cdp, log, shot }) {
+  await cdp.evalExpr("void (callProbe.noMediaDevices = true)");
+  await click(cdp, CALL.start);
+  await assertEnded(cdp, /Chrome, Edge or Safari/, "no media devices");
+  await shot("no-media-devices");
+  await cdp.evalExpr("void (callProbe.noMediaDevices = false)");
+  await log(`LJA-34 5: without media devices the page says "${await textOf(cdp, CALL.line)}"`);
+}
+
 async function checkStandInRefusal({ log }, standIn) {
   const res = await fetch(`${standIn.url}/live/sessions`, {
     method: "POST",
@@ -425,15 +521,7 @@ async function checkLostConnection({ cdp, log, shot }, standIn) {
   await log("done-check 6: a lost connection says so, offers Call, and never calls by itself");
 }
 
-async function checkFailures({ cdp, log, shot }, standIn, setMicrophone) {
-  const requestsBefore = standIn.requests.length;
-  await setMicrophone("denied");
-  await click(cdp, CALL.start);
-  await assertEnded(cdp, /microphone is blocked/, "a refused microphone");
-  assertTrue(standIn.requests.length === requestsBefore, "a session without a microphone", null);
-  await shot("microphone-refused");
-  await setMicrophone("granted");
-
+async function checkServiceFailures({ cdp, log, shot }, standIn) {
   for (const [failure, line] of [
     ["no-credit", /no credit/],
     ["down", /could not connect/],
@@ -446,7 +534,7 @@ async function checkFailures({ cdp, log, shot }, standIn, setMicrophone) {
     await shot(failure);
   }
   standIn.next.failure = null;
-  await log("done-check 7: a refused microphone, no credit and a service that is down say so");
+  await log("done-check 7: no credit and a service that is down say so");
 }
 
 async function checkSignedOutEndpoint({ log }, base) {
@@ -517,10 +605,13 @@ export async function run(context) {
     await checkNoAddress(context, standIn);
     await checkHangUpWhileGathering(context, standIn);
     await checkStandInRefusal(context, standIn);
+    await checkMicrophoneQuestion(context, standIn);
+    await checkRefusedMicrophone(context, standIn, setMicrophone);
+    await checkNoMediaDevices(context);
     await checkServiceEvents(context, standIn);
     await checkLimits(context, standIn);
     await checkLostConnection(context, standIn);
-    await checkFailures(context, standIn, setMicrophone);
+    await checkServiceFailures(context, standIn);
     await assertKeyHidden(cdp, log);
     await checkSignedOutEndpoint(context, base);
     await checkLeaving(context, standIn, base);
