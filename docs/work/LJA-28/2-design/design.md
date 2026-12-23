@@ -8,7 +8,7 @@
 - `tickets/TEMPLATE.md` was missing the `Short name`/`In one sentence`/`Version`/`Preview`/`Depends on`/`Add to` lines that real tickets (e.g. LJA-26/27, this one) already use.
 
 ## Shapes considered
-- For the stack-trace lines: strip the whole `file://...` match, or just the account/home segment. Chose stripping only `/Users/chenanigans/.../worktrees/LJA-N` (or `/Users/chenanigans/work/learn-japanese-anki` for the pre-worktree tickets), keeping `file://` and the trailing `src/...` path, so the record still reads as a path, per "the rest of each record stays as it was."
+- For the stack-trace lines: strip the whole `file://...` match, or just the account/home segment. Chose stripping only the account's home-folder path up to and including the ticket's working folder, keeping `file://` and the trailing `src/...` path, so the record still reads as a path, per "the rest of each record stays as it was."
 - For item 2: remove `console.error` from `app.ts` (changes production behaviour, which the ticket forbids) vs. mute `console.error` only inside the test's `withApp` helper. Chose muting in the test, since only the test *run's printed output* must change, not what a deployed server logs.
 
 ## Files touched
@@ -16,7 +16,7 @@
 
 ## Risks
 - Muting `console.error` globally during `withApp` could hide an unrelated failure if one occurred mid-test; scoped tightly to the helper's own try/finally so it only spans each test's own requests.
-- Renaming `"yao"` to `"pat"` must stay length-3+ and plain so the username-validation tests keep testing the same boundaries.
+- Renaming the owner's name, used as a stand-in username, to `"pat"` must stay length-3+ and plain so the username-validation tests keep testing the same boundaries.
 
 ## Removed or simplified
 Removed `docs/archive/` outright (6636 lines, nothing worth moving per the audit above) and the dead `SESSION_SECRET` block from `.env.example` — both net deletions, no replacement code.

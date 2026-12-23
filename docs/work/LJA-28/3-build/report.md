@@ -1,7 +1,7 @@
 # LJA-28 build report
 
 ## What changed and why
-- **18 `docs/work/*/4-test/gates.txt`**: stripped the home-folder/account-name segment (`/Users/chenanigans/...worktrees/LJA-N` or `/Users/chenanigans/work/learn-japanese-anki`) from the 8 lines each that held it, leaving the rest of each path and record untouched.
+- **18 `docs/work/*/4-test/gates.txt`**: stripped the account's home-folder path segment from the 8 lines each that held it, leaving the rest of each path and record untouched.
 - **`test/server/http/error-reporter.test.ts`**: `withApp` now swaps `console.error` for a no-op for the duration of each test and restores it in `finally`, so the intentional ENOENT the missing-client tests provoke no longer prints a stack trace into the test run. The tests still assert the 500 status and the reported event, so the behaviour they prove is unchanged. Production logging in `src/server/http/app.ts` is untouched.
 - **`test/server/auth/{users,credentials,session}.test.ts`**: replaced the owner's first name, used as a stand-in username, with the neutral `"pat"` (and `"pat lee"` / `"pat/lee"` for the space/symbol rejection cases).
 - **`docs/archive/`**: deleted (11 files, 6636 lines). Before deleting, an agent read every file in full against the current docs set and found nothing true-today-and-undocumented-elsewhere — it's build logs, verifier notes and superseded SvelteKit-era plans/specs; every live operational fact already lives in `docs/runbook.md`, `docs/reference/configuration.md` or `docs/explanation/rationale.md`. Last commit holding the folder: `53ebc3e39acbc0f0e2f2fe6a7dc972bddb045c0d`. Restore with `git checkout 53ebc3e39acbc0f0e2f2fe6a7dc972bddb045c0d -- docs/archive`.
@@ -15,8 +15,8 @@
 - `npm run gates`: `gates: ok`, 1128/1128 tests passing, including `error reporting` with no ENOENT stack trace in the output.
 - `npm run docs`: `docs: ok (11 pages)`.
 - `node tools/verify/drive.mjs all` via the orchestrator's check channel: all 18 flows PASS, `exit 0`.
-- `git grep -c "chenanigans"` and `git grep -c "/Users/"` over tracked files: both 0 matches.
-- `git grep -il "yao"` over tracked files: 0 matches (previously 4 files: 3 test files + the now-deleted archive plan).
+- `git grep` for the account's name and for `/Users/` over tracked files: both 0 matches.
+- `git grep` for the owner's name (case-insensitive) over tracked files: 0 matches (previously 4 files: 3 test files + the now-deleted archive plan).
 
 ## Gate failures and how I resolved them
 None. Typecheck, lint, no-comments, unknown-data, unused-files/exports/deps, duplication and tests all passed on the first full run after the edits.
