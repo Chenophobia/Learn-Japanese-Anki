@@ -1,23 +1,34 @@
 import { useCallback, useEffect, useState } from "react";
 import type { z } from "zod/mini";
-import { readJson } from "./readJson.ts";
-import { useRevalidate } from "./useRevalidate.ts";
+import { ANSWER_LIMIT_MS, readJson } from "./readJson.ts";
 
-export function useAuthedJson<T>(url: string, schema: z.ZodMiniType<T>): T | null {
+type Loaded<T> = { data: T | null; failed: boolean; load: () => void };
+
+async function fetchAuthed<T>(url: string, schema: z.ZodMiniType<T>): Promise<T | null> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(ANSWER_LIMIT_MS) });
+  if (res.status === 401) {
+    window.location.href = "/login";
+    return null;
+  }
+  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+  return readJson(res, schema);
+}
+
+export function useAuthedJson<T>(url: string, schema: z.ZodMiniType<T>): Loaded<T> {
   const [data, setData] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
-    void fetch(url).then((res) => {
-      if (res.status === 401) {
-        window.location.href = "/login";
-        return;
-      }
-      void readJson(res, schema).then(setData);
-    });
+    setFailed(false);
+    void fetchAuthed(url, schema).then(
+      (loaded) => {
+        if (loaded !== null) setData(loaded);
+      },
+      () => setFailed(true),
+    );
   }, [url, schema]);
 
   useEffect(load, [load]);
-  useRevalidate(load);
 
-  return data;
+  return { data, failed, load };
 }

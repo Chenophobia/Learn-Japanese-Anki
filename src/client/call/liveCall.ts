@@ -37,6 +37,10 @@ export async function endActiveCall(): Promise<void> {
   await active?.end("hung-up");
 }
 
+export function callOpen(): boolean {
+  return active !== null;
+}
+
 export function setCallMuted(muted: boolean): void {
   active?.setMuted(muted);
 }
@@ -159,7 +163,9 @@ export function startCall({
     const seconds =
       phase.kind === "live" ? Math.floor((Date.now() - phase.startedAt) / 1000) : null;
     stopMicrophone();
-    const closed = closeSession();
+    const closed = closeSession().finally(() => {
+      if (active === call) active = null;
+    });
     phase = { kind: "over", closed };
     window.clearInterval(ticker);
     window.removeEventListener("pagehide", onPageHide);
@@ -292,7 +298,7 @@ export function startCall({
   document.addEventListener("visibilitychange", onVisibility);
   const ticker = window.setInterval(tick, TICK_MS);
 
-  active = {
+  const call: ActiveCall = {
     end,
     setMuted: (next) => {
       muted = next;
@@ -300,6 +306,7 @@ export function startCall({
       publish();
     },
   };
+  active = call;
   publish();
   void keepScreenAwake();
   void connect().catch(() => end("unavailable"));

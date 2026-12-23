@@ -84,18 +84,23 @@ export class CdpSession {
     await loaded;
   }
 
+  on(method, handler) {
+    if (!this.listeners.has(method)) this.listeners.set(method, new Set());
+    this.listeners.get(method).add(handler);
+    return () => this.listeners.get(method).delete(handler);
+  }
+
   waitForEvent(method, timeoutMs = 10000) {
     return new Promise((resolve, reject) => {
+      const stop = this.on(method, (params) => {
+        clearTimeout(timer);
+        stop();
+        resolve(params);
+      });
       const timer = setTimeout(() => {
-        this.listeners.get(method)?.delete(handler);
+        stop();
         reject(new Error(`timed out waiting for CDP event ${method}`));
       }, timeoutMs);
-      const handler = (params) => {
-        clearTimeout(timer);
-        resolve(params);
-      };
-      if (!this.listeners.has(method)) this.listeners.set(method, new Set());
-      this.listeners.get(method).add(handler);
     });
   }
 

@@ -15,7 +15,9 @@ import {
   monthLabelColumns,
 } from "../../shared/heatmap.ts";
 import { DisclosureChevron } from "../components/DisclosureChevron.tsx";
+import { PageStatus } from "../components/PageStatus.tsx";
 import { useAuthedJson } from "../shell/useAuthedJson.ts";
+import { useRevalidate } from "../shell/useRevalidate.ts";
 
 const WEEKDAY_ROWS = [
   { key: "sun", label: "" },
@@ -327,9 +329,10 @@ function AccuracyChart({ days }: { days: AccuracyDay[] }) {
 }
 
 export function Stats() {
-  const data = useAuthedJson("/api/stats", statsDataSchema);
+  const { data, failed, load } = useAuthedJson("/api/stats", statsDataSchema);
+  useRevalidate(load);
 
-  if (!data) return <p className="text-ink-muted text-sm">Loading…</p>;
+  if (!data) return <PageStatus retry={failed ? load : null} />;
 
   const { stats, chapters } = data;
   const retentionLabel = stats.retention === null ? "—" : `${Math.round(stats.retention * 100)}%`;

@@ -166,7 +166,7 @@ function installProbe() {
 }
 
 export async function withCallApp(context, key, body) {
-  const { cdp, cdpPort, repoRoot, dataDir, user, browser, browserContextId } = context;
+  const { cdp, cdpPort, repoRoot, dataDir, user, browser, browserContextId, serverEnv } = context;
   const standIn = await startStandInOpenai(cdpPort);
   let server;
   let probe;
@@ -176,6 +176,7 @@ export async function withCallApp(context, key, body) {
     server = await startServer(repoRoot, dataDir, port, {
       OPENAI_API_KEY: key,
       OPENAI_BASE_URL: standIn.url,
+      ...serverEnv,
     });
     probe = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
       source: `window.meterFor = ${meterFor}; (${installProbe})();`,
