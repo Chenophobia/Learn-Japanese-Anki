@@ -27,7 +27,7 @@ describe("callInstructions", () => {
   });
 
   it("keeps every word while they fit", () => {
-    assert.ok(callInstructions(["水", "駅", "〜ている"]).endsWith(" 水, 駅, 〜ている,"));
+    assert.match(callInstructions(["水", "駅", "〜ている"]), / 水, 駅, 〜ている,\n/);
   });
 
   it("drops the oldest words, whole, to stay within the service's limit", () => {
@@ -38,6 +38,6 @@ describe("callInstructions", () => {
 
     const kept = text.match(/言葉\d+/g) ?? [];
     assert.deepEqual(kept, words.slice(0, kept.length));
-    assert.ok(text.endsWith(","));
+    assert.match(text, new RegExp(` ${kept.at(-1)},\n`));
   });
 });

@@ -111,6 +111,24 @@ describe("POST /api/talk/call", () => {
     }
   });
 
+  it("puts its rules under the three headings the service's guide asks for", async () => {
+    await call();
+    const { session } = requestSchema.parse(first(standIn.requests).body);
+    const [, backchannel = "", interruption = "", delegation = ""] = session.instructions.split(
+      /^(?:Backchannel|Interruption|Delegation) policy:\n/m,
+    );
+    assert.match(session.instructions, /Backchannel policy:[^]*Interruption policy:[^]*Delegation/);
+    assert.match(backchannel, /\S/);
+    for (const rule of [
+      /Stop speaking at once when the learner talks, even in the middle of a sentence\./,
+      /Listen until they finish\./,
+      /Answer their latest request and do not pick up the old answer again\./,
+    ]) {
+      assert.match(interruption, rule);
+    }
+    assert.equal(delegation, "Never hand work to a backend. Answer everything yourself.");
+  });
+
   it("asks the partner to speak first", async () => {
     await call();
     const { session } = requestSchema.parse(first(standIn.requests).body);
@@ -137,9 +155,23 @@ describe("POST /api/talk/call", () => {
     assert.deepEqual(await call(), { status: 503, reply: { error: "no-key" } });
   });
 
-  it("says so when there is no credit left", async () => {
-    standIn.replyWith(429, { error: { code: "insufficient_quota", type: "insufficient_quota" } });
-    assert.deepEqual(await call(), { status: 402, reply: { error: "no-credit" } });
+  for (const code of [
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "organization_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded",
+    "organization_usage_limit_exceeded",
+  ]) {
+    it(`says there is no credit left for a 429 with ${code}`, async () => {
+      standIn.replyWith(429, { error: { code, type: "invalid_request_error" } });
+      assert.deepEqual(await call(), { status: 402, reply: { error: "no-credit" } });
+    });
+  }
+
+  it("does not call too many requests a lack of credit", async () => {
+    standIn.replyWith(429, { error: { code: "rate_limit_exceeded", type: "requests" } });
+    assert.deepEqual(await call(), { status: 502, reply: { error: "unavailable" } });
   });
 
   it("reports the service as unavailable when it fails", async () => {
