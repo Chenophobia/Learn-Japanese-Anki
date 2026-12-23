@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- One slow network connection, such as a VPN, no longer holds up a Talk call or makes it fail. After 2 seconds the call goes ahead with the network addresses found so far. (LJA-32)
 - A Talk call now sends the voice service your network addresses, so that it can connect. Your partner is told to stop when you talk over it. A reached spend or usage limit shows the no-credit line, and a call the service stops says so. (LJA-31)
 
 ### Changed
