@@ -1,0 +1,54 @@
+docs/runbook.md:66
+  docker compose -f deploy/compose.yml up -d
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/runbook.md:75
+  docker compose up -d --build
+  -> learn-japanese-app
+docs/runbook.md:101
+  docker compose -f deploy/compose.yml up -d
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/runbook.md:111
+  docker compose -f deploy/compose.yml stop app
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/runbook.md:113
+  docker compose -f deploy/compose.yml start app
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/runbook.md:121
+  docker compose -f deploy/compose.yml logs -f app
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/create-a-user.md:27
+  docker compose -f deploy/compose.yml stop
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/create-a-user.md:36
+  docker compose -f deploy/compose.yml run --rm -e CREATE_USER_USERNAME=<username> -e CREATE_USER_PASSWORD='<password>' app npm run create-user
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/create-a-user.md:42
+  docker compose -f deploy/compose.yml start
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/rebuild-the-curriculum.md:27
+  docker compose -f deploy/compose.yml exec app grep -rn '<text from your change>' src/server/seed
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/rebuild-the-curriculum.md:30
+  docker compose -f deploy/compose.yml exec app cat src/server/seed/<file>
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/rebuild-the-curriculum.md:35
+  docker compose -f deploy/compose.yml stop
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/rebuild-the-curriculum.md:47
+  docker compose -f deploy/compose.yml run --rm app npm run reseed
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/rebuild-the-curriculum.md:53
+  docker compose -f deploy/compose.yml run --rm -e RESEED_CONFIRM=yes app npm run reseed
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/rebuild-the-curriculum.md:59
+  docker compose -f deploy/compose.yml start
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/reset-a-password.md:28
+  docker compose -f deploy/compose.yml stop
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/reset-a-password.md:37
+  docker compose -f deploy/compose.yml run --rm -e SET_PASSWORD_USERNAME=<username> -e SET_PASSWORD_PASSWORD='<password>' app npm run set-password
+  -> ghcr.io/<account>/learn-japanese-anki:latest
+docs/how-to/reset-a-password.md:43
+  docker compose -f deploy/compose.yml start
+  -> ghcr.io/<account>/learn-japanese-anki:latest

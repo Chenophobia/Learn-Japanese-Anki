@@ -11,11 +11,12 @@ sources:
   - tools/verify/lib/harness.mjs
   - .env.example
   - Dockerfile
+  - deploy/compose.yml
 ---
 
 # Configuration
 
-Every setting is an environment variable. Docker reads them from `.env` beside `docker-compose.yml`.
+Every setting is an environment variable. The deployed app reads them from `.env` in the folder above `deploy/`, as `deploy/compose.yml` says.
 
 ## The app
 

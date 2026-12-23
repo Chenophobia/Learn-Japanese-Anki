@@ -25,6 +25,8 @@ Browser --HTTPS--> Cloudflare --Tunnel--> cloudflared on the host
 
 Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunnel and nginx settings live on the host, not in this repository. The tunnel's ingress rule for the app points at the port nginx listens on, above the catch-all rule.
 
+On the host, run every command from the folder that holds `deploy/`, `data/` and `.env`. Each Compose command for the deployed app names `deploy/compose.yml`, so it never builds that folder's checkout. Without `-f`, Compose reads `docker-compose.yml` and builds the checkout in that folder, which can be older than the deployed app.
+
 ## Dependencies
 
 - Docker with Compose on the host
@@ -34,7 +36,7 @@ Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunne
 
 ## Settings and secrets
 
-Settings are in `.env` beside `docker-compose.yml` on the host. `.env` is not in git. The names are in [Configuration](reference/configuration.md).
+Settings are in `.env` on the host, in the folder above `deploy/`. `deploy/compose.yml` reads it from there. `.env` is not in git. The names are in [Configuration](reference/configuration.md).
 
 The secrets are `ANTHROPIC_API_KEY`, the key inside `ERROR_DSN` and the tunnel credentials under `~/.cloudflared/` on the host. If you logged in to `ghcr.io`, Docker also keeps that token on the host. Passwords are stored as Argon2 hashes in `app.db`.
 
@@ -63,25 +65,35 @@ mkdir -p data
 cp .env.example .env
 docker compose -f deploy/compose.yml up -d
 sed "s|__REPO__|$PWD|g" deploy/com.chenophobia.learn-japanese.update.plist > ~/Library/LaunchAgents/com.chenophobia.learn-japanese.update.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.chenophobia.learn-japanese.update.plist
 ```
 
-Create `data/` yourself before the first start. The container runs as root, and a folder Compose creates is owned by root.
+Create `data/` yourself before the first start. The container runs as root, and a folder Compose creates is owned by root. Then start the agent, with the second command in [Stop and start the update agent](#stop-and-start-the-update-agent).
 
-To build on the host instead of pulling:
+To build on the host on purpose, first stop the agent, or it puts the registry image back. This command replaces the deployed image with whatever code is in that checkout, and that code runs on the live database. A `run` command in a guide still uses the registry image, not this build.
 
 ```sh
 docker compose up -d --build
 ```
 
+### Stop and start the update agent
+
+A run of the agent also starts a stopped container. Stop the agent before you stop the app, and start it when you are done. Until then, nothing deploys.
+
+Stop it:
+
+```sh
+launchctl bootout gui/$(id -u)/com.chenophobia.learn-japanese.update
+```
+
+Start it:
+
+```sh
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.chenophobia.learn-japanese.update.plist
+```
+
 ## Roll back
 
-1. Stop the agent, so that it does not pull `latest` again.
-
-   ```sh
-   launchctl bootout gui/$(id -u)/com.chenophobia.learn-japanese.update
-   ```
-
+1. Stop the agent, so that it does not pull `latest` again. Use the first command in [Stop and start the update agent](#stop-and-start-the-update-agent).
 1. In `deploy/compose.yml`, change `image:` to an earlier `sha-` tag. The registry keeps only the four images before `latest`. A deleted image can be restored for 30 days, from the Deleted view of the package's versions on GitHub.
 1. Start that image.
 
@@ -93,18 +105,20 @@ docker compose up -d --build
 
 Stop the container, copy the one file, start the container. The database runs in rollback-journal mode, so there are no `-wal` or `-shm` files to copy.
 
+[Stop the update agent](#stop-and-start-the-update-agent) first, and start it again afterwards.
+
 ```sh
-docker compose stop app
+docker compose -f deploy/compose.yml stop app
 cp data/app.db <backup-folder>/
-docker compose start app
+docker compose -f deploy/compose.yml start app
 ```
 
-To restore, stop the container, copy the file back to `data/app.db` and start the container.
+To restore, stop the agent and the container, copy the file back to `data/app.db`, then start both.
 
 ## Logs
 
 ```sh
-docker compose logs -f app
+docker compose -f deploy/compose.yml logs -f app
 ```
 
 Deploys and failed pulls are in `deploy/update.log`.
