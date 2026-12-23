@@ -16,6 +16,11 @@ const FAILURES = {
   down: { status: 500, body: { error: { code: null, type: "server_error", message: "Oops." } } },
 };
 
+const NO_ADDRESS = {
+  status: 400,
+  body: { error: { code: "no_address", type: "invalid_request_error", message: "No address." } },
+};
+
 export function meterFor(context, stream) {
   const analyser = context.createAnalyser();
   analyser.fftSize = 32768;
@@ -133,6 +138,7 @@ export async function startStandInOpenai(cdpPort) {
   const next = { failure: null, delayMs: 0 };
 
   async function answerFor({ session, transport }) {
+    if (!transport.sdp.includes("a=candidate:")) return NO_ADDRESS;
     const failure = FAILURES[next.failure];
     if (failure) return failure;
     const greets = session.input.some((item) => item.role === "developer");
@@ -146,6 +152,7 @@ export async function startStandInOpenai(cdpPort) {
     for await (const chunk of req.setEncoding("utf8")) text += chunk;
     const body = JSON.parse(text);
     requests.push({
+      at: Date.now(),
       method: req.method,
       path: req.url,
       authorization: req.headers.authorization,

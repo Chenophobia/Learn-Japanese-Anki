@@ -105,6 +105,7 @@ async function checkReadyPage({ cdp, log }) {
 
 async function checkConnecting({ cdp, log, shot }, standIn) {
   standIn.next.delayMs = 1500;
+  const pressedAt = Date.now();
   await click(cdp, CALL.start);
   await waitForStatus(cdp, "Connecting…", 1000);
   const controls = (await present(cdp, CALL.mute)) && (await present(cdp, CALL.hangup));
@@ -134,26 +135,94 @@ async function checkConnecting({ cdp, log, shot }, standIn) {
     "done-check 2: one press asks for the microphone, connects, and the partner speaks first",
   );
 
-  const addresses = body.transport.sdp.split("\r\n").filter((l) => l.startsWith("a=candidate:"));
-  assertTrue(addresses.length > 0, "the offer arrived without an address", body.transport.sdp);
-  await log(`LJA-31 1: the offer that reached the service held ${addresses.length} address(es)`);
+  const sentAfter = standIn.requests[0].at - pressedAt;
+  assertTrue(sentAfter < 2000, "an offer with all its addresses waited", sentAfter);
+  await log(`LJA-32 1: gathering complete, the offer left ${sentAfter} ms after the press`);
 }
 
-async function checkSlowGathering({ cdp, log }, standIn) {
+async function pressCall(cdp, standIn, probeFlags) {
   const sessions = standIn.requests.length;
-  await cdp.evalExpr("void (callProbe.stallGathering = true)");
+  await cdp.evalExpr(`void Object.assign(callProbe, ${JSON.stringify(probeFlags)})`);
+  const pressedAt = Date.now();
   await click(cdp, CALL.start);
   await waitForStatus(cdp, "Connecting…", 1000);
-  await sleep(500);
-  await skipTime(cdp, 8000);
-  await sleep(600);
-  assertTrue(await present(cdp, CALL.hangup), "gathering was given up before ten seconds", null);
-  assertTrue(standIn.requests.length === sessions, "an offer left before gathering ended", null);
-  await skipTime(cdp, 2500);
-  await assertEnded(cdp, /could not connect/, "gathering that takes too long");
-  assertTrue(standIn.requests.length === sessions, "an offer left after gathering timed out", null);
+  return { pressedAt, offers: () => standIn.requests.slice(sessions) };
+}
+
+async function hangUpAndReleaseGathering(cdp, label) {
+  await click(cdp, CALL.hangup);
+  await assertEnded(cdp, /^$/, label);
   await cdp.evalExpr("void (callProbe.stallGathering = false)");
-  await log("LJA-31 1: ten seconds without all addresses ends the call, microphone off");
+}
+
+async function checkSlowGathering({ cdp, log, shot }, standIn) {
+  const { pressedAt, offers } = await pressCall(cdp, standIn, { stallGathering: true });
+  await waitForStatus(cdp, "Speaking", 8000);
+  assertTrue(offers().length === 1, "not exactly one offer", offers().length);
+  const waited = offers()[0].at - pressedAt;
+  assertTrue(waited >= 2000 && waited < 4000, "the offer did not leave after 2 seconds", waited);
+  await shot("slow-gathering");
+  await hangUpAndReleaseGathering(cdp, "hung up after a slow start");
+  await log(
+    `LJA-32 2: gathering held open, the offer left after ${waited} ms and the call reached "Speaking"`,
+  );
+}
+
+async function checkLateAddress({ cdp, log }, standIn) {
+  const flags = { stallGathering: true, hideAddresses: true };
+  const { offers } = await pressCall(cdp, standIn, flags);
+  await sleep(3000);
+  assertTrue(offers().length === 0, "an offer left without an address", null);
+  assertTrue(await present(cdp, CALL.hangup), "the call did not wait for an address", null);
+  const shownAt = Date.now();
+  await cdp.evalExpr("callProbe.showAddresses()");
+  await waitForStatus(cdp, "Speaking", 8000);
+  assertTrue(offers().length === 1, "not exactly one offer", offers().length);
+  const took = offers()[0].at - shownAt;
+  assertTrue(took < 1000, "the offer did not leave with the first address", took);
+  await hangUpAndReleaseGathering(cdp, "hung up after a late address");
+  await log(
+    `LJA-32 3: no address after 3 s, nothing sent; the offer left ${took} ms after the first one`,
+  );
+}
+
+async function checkNoAddress({ cdp, log }, standIn) {
+  const { offers } = await pressCall(cdp, standIn, { hideAddresses: true });
+  await sleep(2500);
+  await skipTime(cdp, 5500);
+  await sleep(600);
+  assertTrue(await present(cdp, CALL.hangup), "given up before ten seconds", null);
+  await skipTime(cdp, 2000);
+  await assertEnded(cdp, /could not connect/, "ten seconds without an address");
+  await cdp.evalExpr("callProbe.showAddresses()");
+  await sleep(500);
+  assertTrue(offers().length === 0, "an offer left for a call with no address", null);
+  await log(
+    "LJA-32 3: ten seconds without any address ends the call as unable to connect, microphone off",
+  );
+}
+
+async function checkHangUpWhileGathering({ cdp, log }, standIn) {
+  const { offers } = await pressCall(cdp, standIn, { stallGathering: true });
+  await sleep(500);
+  const hungUpAt = Date.now();
+  await hangUpAndReleaseGathering(cdp, "hung up during the wait");
+  const took = Date.now() - hungUpAt;
+  assertTrue(took < 1000, "hanging up did not end the call at once", took);
+  await sleep(2500);
+  assertTrue(offers().length === 0, "an offer left after hanging up", offers().length);
+  await log(`LJA-32 5: hung up during the wait in ${took} ms, no offer left afterwards`);
+}
+
+async function checkStandInRefusal({ log }, standIn) {
+  const res = await fetch(`${standIn.url}/live/sessions`, {
+    method: "POST",
+    body: JSON.stringify({ session: { input: [] }, transport: { sdp: "v=0\r\n" } }),
+  });
+  assertTrue(res.status === 400, "the stand-in took an offer with no address", res.status);
+  await log(
+    `LJA-32 4: the stand-in refuses an offer with no a=candidate line, status ${res.status}`,
+  );
 }
 
 async function checkServiceEvents({ cdp, log, shot }, standIn) {
@@ -444,6 +513,10 @@ export async function run(context) {
     await shootEverySize(context, "after");
     await checkWhileConnecting(context, standIn);
     await checkSlowGathering(context, standIn);
+    await checkLateAddress(context, standIn);
+    await checkNoAddress(context, standIn);
+    await checkHangUpWhileGathering(context, standIn);
+    await checkStandInRefusal(context, standIn);
     await checkServiceEvents(context, standIn);
     await checkLimits(context, standIn);
     await checkLostConnection(context, standIn);

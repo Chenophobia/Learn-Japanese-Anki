@@ -89,6 +89,14 @@ function installProbe() {
     replies: [],
     errors: [],
     stallGathering: false,
+    hideAddresses: false,
+    peersWithHiddenAddresses: new Set(),
+    showAddresses: () => {
+      probe.hideAddresses = false;
+      for (const peer of probe.peersWithHiddenAddresses) {
+        peer.dispatchEvent(new Event("icecandidate"));
+      }
+    },
     openTracks: () =>
       probe.microphones
         .flatMap((entry) => entry.stream?.getTracks() ?? [])
@@ -103,6 +111,16 @@ function installProbe() {
     configurable: true,
     get() {
       return probe.stallGathering ? "gathering" : gathering.get.call(this);
+    },
+  });
+  const description = Object.getOwnPropertyDescriptor(peers, "localDescription");
+  Object.defineProperty(peers, "localDescription", {
+    configurable: true,
+    get() {
+      const real = description.get.call(this);
+      if (!probe.hideAddresses || !real) return real;
+      probe.peersWithHiddenAddresses.add(this);
+      return { type: real.type, sdp: real.sdp.replace(/a=candidate:.*\r\n/g, "") };
     },
   });
   Date.now = () => now() + probe.skippedMs;
