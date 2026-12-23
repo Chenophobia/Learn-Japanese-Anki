@@ -24,7 +24,8 @@ type Answer = { kind: "answer"; sdp: string } | { kind: "refused"; end: CallEnd 
 
 const TICK_MS = 250;
 const SPEAKING_MS = 1500;
-const GATHERING_TIMEOUT_MS = 10_000;
+const GATHERING_WAIT_MS = 2000;
+const FIRST_ADDRESS_TIMEOUT_MS = 10_000;
 const START_TIMEOUT_MS = 20_000;
 const DISCONNECTED_MS = 5000;
 const CLOSE_WAIT_MS = 1500;
@@ -51,12 +52,20 @@ function playStream(audio: HTMLAudioElement, stream: MediaStream): void {
   void audio.play().catch(() => {});
 }
 
-function addressesGathered(peer: RTCPeerConnection): Promise<void> {
+function offerToSend(peer: RTCPeerConnection): Promise<string> {
   return new Promise((resolve) => {
+    let waitedEnough = false;
     const check = () => {
-      if (peer.iceGatheringState === "complete") resolve();
+      if (!waitedEnough && peer.iceGatheringState !== "complete") return;
+      const sdp = peer.localDescription?.sdp;
+      if (sdp?.includes("a=candidate:")) resolve(sdp);
     };
     peer.addEventListener("icegatheringstatechange", check);
+    peer.addEventListener("icecandidate", check);
+    window.setTimeout(() => {
+      waitedEnough = true;
+      check();
+    }, GATHERING_WAIT_MS);
     check();
   });
 }
@@ -254,11 +263,11 @@ export function startCall({
     for (const track of tracks) peer.addTrack(track, stream);
     await peer.setLocalDescription();
     if (isOver()) return;
-    phase = { kind: "connecting", deadline: Date.now() + GATHERING_TIMEOUT_MS };
-    await addressesGathered(peer);
+    phase = { kind: "connecting", deadline: Date.now() + FIRST_ADDRESS_TIMEOUT_MS };
+    const offer = await offerToSend(peer);
     if (isOver()) return;
     phase = { kind: "connecting", deadline: Date.now() + START_TIMEOUT_MS };
-    const answer = await requestAnswer(peer.localDescription?.sdp ?? "");
+    const answer = await requestAnswer(offer);
     if (isOver()) return;
     if (answer.kind === "refused") {
       void end(answer.end);
