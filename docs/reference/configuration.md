@@ -5,6 +5,7 @@ sources:
   - src/server/main.ts
   - src/server/db/connect.ts
   - src/server/call.ts
+  - src/shared/call.ts
   - scripts/
   - tools/verify/lib/harness.mjs
   - .env.example
@@ -35,6 +36,8 @@ An error report holds the error, its stack, the request method and the path. It 
 | --- | --- | --- |
 | `OPENAI_API_KEY` | unset | Turns on Talk's voice calls, which OpenAI charges at $0.05 a minute. Unset or empty, pressing Call says calls are not set up, and the server sends nothing to OpenAI. |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Where the server opens a call. Tests and browser checks set it to point at a stand-in. |
+
+A call ends after 30 minutes, or after 2 minutes in which nobody speaks. Neither limit is a setting.
 
 ## Operator scripts
 

@@ -87,12 +87,24 @@ function installProbe() {
     microphones: [],
     locks: [],
     replies: [],
+    errors: [],
+    stallGathering: false,
     openTracks: () =>
       probe.microphones
         .flatMap((entry) => entry.stream?.getTracks() ?? [])
         .filter((track) => track.readyState !== "ended").length,
   };
   window.callProbe = probe;
+  window.addEventListener("error", (event) => probe.errors.push(String(event.message)));
+  window.addEventListener("unhandledrejection", (event) => probe.errors.push(String(event.reason)));
+  const peers = RTCPeerConnection.prototype;
+  const gathering = Object.getOwnPropertyDescriptor(peers, "iceGatheringState");
+  Object.defineProperty(peers, "iceGatheringState", {
+    configurable: true,
+    get() {
+      return probe.stallGathering ? "gathering" : gathering.get.call(this);
+    },
+  });
   Date.now = () => now() + probe.skippedMs;
   window.fetch = async (...args) => {
     const res = await realFetch(...args);

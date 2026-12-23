@@ -16,7 +16,7 @@ type ActiveCall = {
 };
 
 type Phase =
-  | { kind: "connecting"; offeredAt: number | null }
+  | { kind: "connecting"; deadline: number | null }
   | { kind: "live"; startedAt: number; lastSpokenAt: number; partnerSpokeAt: number | null }
   | { kind: "over"; closed: Promise<void> };
 
@@ -24,6 +24,7 @@ type Answer = { kind: "answer"; sdp: string } | { kind: "refused"; end: CallEnd 
 
 const TICK_MS = 250;
 const SPEAKING_MS = 1500;
+const GATHERING_TIMEOUT_MS = 10_000;
 const START_TIMEOUT_MS = 20_000;
 const DISCONNECTED_MS = 5000;
 const CLOSE_WAIT_MS = 1500;
@@ -48,6 +49,16 @@ async function openMicrophone(): Promise<MediaStream> {
 function playStream(audio: HTMLAudioElement, stream: MediaStream): void {
   audio.srcObject = stream;
   void audio.play().catch(() => {});
+}
+
+function addressesGathered(peer: RTCPeerConnection): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (peer.iceGatheringState === "complete") resolve();
+    };
+    peer.addEventListener("icegatheringstatechange", check);
+    check();
+  });
 }
 
 async function requestAnswer(sdp: string): Promise<Answer> {
@@ -78,7 +89,7 @@ export function startCall({
 
   const peer = new RTCPeerConnection();
   const channel = peer.createDataChannel("oai-events");
-  let phase: Phase = { kind: "connecting", offeredAt: null };
+  let phase: Phase = { kind: "connecting", deadline: null };
   let tracks: MediaStreamTrack[] = [];
   let muted = false;
   let disconnectedAt: number | null = null;
@@ -177,7 +188,7 @@ export function startCall({
       return;
     }
     if (phase.kind === "connecting") {
-      if (phase.offeredAt !== null && now - phase.offeredAt >= START_TIMEOUT_MS) endBroken();
+      if (phase.deadline !== null && now >= phase.deadline) endBroken();
       return;
     }
     const limit = phase.kind === "live" ? reachedLimit({ now, ...phase }) : null;
@@ -207,6 +218,7 @@ export function startCall({
         return;
       case "session.closed":
         if (event.reason === "expired") void end("time-limit");
+        else if (event.reason === "content") void end("stopped");
         else endBroken();
         return;
       case "session.input_transcript.delta":
@@ -240,11 +252,13 @@ export function startCall({
     }
     applyMute();
     for (const track of tracks) peer.addTrack(track, stream);
-    const offer = await peer.createOffer();
-    await peer.setLocalDescription(offer);
+    await peer.setLocalDescription();
     if (isOver()) return;
-    phase = { kind: "connecting", offeredAt: Date.now() };
-    const answer = await requestAnswer(offer.sdp ?? "");
+    phase = { kind: "connecting", deadline: Date.now() + GATHERING_TIMEOUT_MS };
+    await addressesGathered(peer);
+    if (isOver()) return;
+    phase = { kind: "connecting", deadline: Date.now() + START_TIMEOUT_MS };
+    const answer = await requestAnswer(peer.localDescription?.sdp ?? "");
     if (isOver()) return;
     if (answer.kind === "refused") {
       void end(answer.end);

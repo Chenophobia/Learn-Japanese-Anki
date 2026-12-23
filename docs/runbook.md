@@ -149,8 +149,8 @@ sqlite3 'file:data/app.db?immutable=1' 'select count(*) from users;'
 ### A Talk call that does not connect
 
 - **Symptom:** pressing Call shows that calls are not set up, that there is no credit, or that the call could not connect.
-- **Check:** `docker compose logs app` for lines that start with `talk:`. A missing key leaves no line.
-- **Fix:** set a valid `OPENAI_API_KEY`, add credit, or try again later.
+- **Check:** run `docker compose -f deploy/compose.yml logs app` and look for lines that start with `talk:`. A missing key leaves no line. Neither does a browser that cannot gather its network addresses within 10 seconds, which shows that the call could not connect.
+- **Fix:** set a valid `OPENAI_API_KEY` or try again later. For no credit, add credit or raise the spend or usage limit that the error code names. If no line appears for a call that could not connect, check the network of the device that calls.
 
 ### Every sign-in answers 403
 

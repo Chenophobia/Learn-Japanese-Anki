@@ -7,9 +7,9 @@ const FAILURES = {
     status: 429,
     body: {
       error: {
-        code: "insufficient_quota",
-        type: "insufficient_quota",
-        message: "You exceeded your current quota.",
+        code: "project_spend_limit_exceeded",
+        type: "invalid_request_error",
+        message: "Your project has reached its spend limit.",
       },
     },
   },
@@ -109,6 +109,7 @@ function createPartner() {
     ready: () => sound.resume(),
     answer,
     emit,
+    sendText: (text) => call.channel.send(text),
     speak,
     events: () => call.events,
     level: () => call.level(),

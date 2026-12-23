@@ -61,6 +61,10 @@ describe("parseCallEvent", () => {
   it("ignores an event it does not know", () => {
     assert.equal(parseCallEvent('{"type":"session.usage.updated"}'), null);
   });
+
+  it("ignores a message that is not JSON", () => {
+    assert.equal(parseCallEvent("not json {"), null);
+  });
 });
 
 describe("meansNoCredit", () => {

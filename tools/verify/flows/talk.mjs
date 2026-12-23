@@ -133,6 +133,42 @@ async function checkConnecting({ cdp, log, shot }, standIn) {
   await log(
     "done-check 2: one press asks for the microphone, connects, and the partner speaks first",
   );
+
+  const addresses = body.transport.sdp.split("\r\n").filter((l) => l.startsWith("a=candidate:"));
+  assertTrue(addresses.length > 0, "the offer arrived without an address", body.transport.sdp);
+  await log(`LJA-31 1: the offer that reached the service held ${addresses.length} address(es)`);
+}
+
+async function checkSlowGathering({ cdp, log }, standIn) {
+  const sessions = standIn.requests.length;
+  await cdp.evalExpr("void (callProbe.stallGathering = true)");
+  await click(cdp, CALL.start);
+  await waitForStatus(cdp, "Connecting…", 1000);
+  await sleep(500);
+  await skipTime(cdp, 8000);
+  await sleep(600);
+  assertTrue(await present(cdp, CALL.hangup), "gathering was given up before ten seconds", null);
+  assertTrue(standIn.requests.length === sessions, "an offer left before gathering ended", null);
+  await skipTime(cdp, 2500);
+  await assertEnded(cdp, /could not connect/, "gathering that takes too long");
+  assertTrue(standIn.requests.length === sessions, "an offer left after gathering timed out", null);
+  await cdp.evalExpr("void (callProbe.stallGathering = false)");
+  await log("LJA-31 1: ten seconds without all addresses ends the call, microphone off");
+}
+
+async function checkServiceEvents({ cdp, log, shot }, standIn) {
+  await startCall(cdp);
+  await standIn.partner(`sendText("not json {")`);
+  await sleep(500);
+  const errors = await cdp.evalExpr("callProbe.errors");
+  assertTrue(errors.length === 0, "a message that is not JSON raised an error", errors);
+  assertTrue(await present(cdp, CALL.hangup), "a message that is not JSON ended the call", null);
+  await log("LJA-31 5: a message that is not JSON is ignored, with no error, and the call goes on");
+
+  await standIn.partner(`emit({ type: "session.closed", reason: "content" })`);
+  await assertEnded(cdp, /service stopped the call/, "closed for its content");
+  await shot("stopped-by-service");
+  await log(`LJA-31 4: a call closed for content says "${await textOf(cdp, CALL.line)}"`);
 }
 
 async function checkSoundBothWays({ cdp, log }, standIn) {
@@ -407,6 +443,8 @@ export async function run(context) {
     await checkHangUp(context, standIn);
     await shootEverySize(context, "after");
     await checkWhileConnecting(context, standIn);
+    await checkSlowGathering(context, standIn);
+    await checkServiceEvents(context, standIn);
     await checkLimits(context, standIn);
     await checkLostConnection(context, standIn);
     await checkFailures(context, standIn, setMicrophone);
