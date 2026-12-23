@@ -1,38 +1,30 @@
 # LJA-34 build report
 ## What changed and why
-- The call has an `asking` phase while `getUserMedia` is open. After 500 ms the page says "Allow the microphone
-  to start the call". After 60 s it ends with a line that says how to allow it (`liveCall.ts`).
-- `microphoneEnd` gives refused, none found and in use their own lines. Any other cause says it did not start. With no `navigator.mediaDevices`, the page says to open it in Chrome, Edge or Safari.
-  Status and end lines use `text-balance`, so no single word is left on a line.
-
+- Talk: an `asking` phase while `getUserMedia` is open. After 500 ms the page asks to allow the microphone,
+  after 60 s it ends and says how. Refused, none found, in use and no `mediaDevices` each have a line.
+- Cards (second try): PR #27 failed on a flashcard, not on Talk. At 320x568 a two-line meaning ran 15px past
+  the card. The fault is on `main`; random dealing and CI's wider fonts made it show by chance.
+  `compact` screens now use smaller card padding and no gaps on the answer side.
 ## Removed or simplified
-- The `null` connecting deadline and its check, and a repeated deadline assignment. In the `talk` flow the
-  refused-microphone check moved out of the service-failure check.
-
+- The `null` connecting deadline and its check. The refused-microphone check moved in the `talk` flow.
+  (An earlier note said a repeated deadline assignment was removed. It was only moved.)
 ## Proof
-- Red first: on the old code `talk` failed, the question line never showed.
-  - Question line after about 525 ms. With permission given: "Connecting…", "Listening", "Speaking".
-  - Hang up and the 60 s end both switch off a microphone that is granted afterwards.
-  - `responsive-talk`: every line fits at 6 sizes in both themes, controls at least 44 by 44.
-- A second agent's read-only review found no correctness bug. Screenshots: `.verify-evidence/responsive-talk-<state>-<size>-<theme>.png`.
-
-## Merge with main (LJA-33)
-- One conflict, `CHANGELOG.md`: both lines kept. The code merged cleanly.
-- The page's own reload waits for an open call, and the microphone question counts as one. The `update` flow
-  now checks that. No red run for it: main has no microphone question to hold.
-- On the merged tree `npm run gates` ends `gates: ok` and all 19 flows pass (check-result-1 of this try).
-
+- Talk, red first: on the old code the question line never showed. Now the `talk` flow covers points 1 to 6 and
+  `responsive-talk` fits every line at 6 sizes in both themes.
+- Cards, red first (check-result-2): `card content spills past its border at 320x568`, card 133px, text 371-424
+  against a bottom of 409. The flow now walks all 20 practice cards there with a two-line meaning.
+- Green (check-result-3): `drive: 19 flow(s) passed`. `npm run gates`: 1104 passed, `gates: ok`.
+- Pictures for the owner, in `.verify-evidence/`: `before-two-line-meaning.png` and
+  `responsive-cards-iphone-se-portrait-two-line-meaning.png` (the meaning is a test string).
 ## Gate failures and refusals
-- Typecheck: a two-literal tag did not narrow in `Talk.tsx`. `asking` became its own union member.
-- check-result-2 failed on two faults in my test code (status order, oldest held request answered). Fixed.
-- Two shell commands were refused (compound `sed`, command substitution). I used plain tools instead.
-
+- First try: a two-literal tag did not narrow in `Talk.tsx` (own union member now), and two test-code faults.
+- This try: no gate failure. The suggested wait line was refused (command substitution), so I wrote the request
+  file and waited with a plain loop. Two measuring lines of mine were also refused; I used a script file.
 ## Not verified
-- No real Safari, iPhone, Edge or Firefox, and no real permission prompt: the test page holds the request open.
-  A granted microphone that takes over 500 ms to open will show the line briefly.
-  No real missing or busy device or in-app browser. The test throws those errors.
-- Not changed, found in review: with WebRTC switched off, `new RTCPeerConnection()` throws after the
-  microphone was asked for, and no line shows. This predates the ticket.
+- CI's Linux fonts: the fix has 7px to spare on a Mac and line heights do not depend on the font.
+- A meaning of three lines would still scroll. The longest seeded vocabulary meaning (27 letters) needs two.
+- No real Safari, iPhone, Edge or Firefox, no real permission prompt, no real missing or busy microphone.
+- Not changed, predates the ticket: with WebRTC off, `new RTCPeerConnection()` throws and no line shows.
 ## For the documentation writer
-- Talk asks for the microphone on screen, gives up after 60 s, and names five microphone problems.
-  `CHANGELOG.md` and `rationale.md` already say so. The runbook's Talk section may list the lines.
+- On small phones the card's answer side is tighter, so a two-line meaning shows whole. `CHANGELOG.md` may want
+  a line. The Talk lines are already there; the runbook's Talk section may list them.
