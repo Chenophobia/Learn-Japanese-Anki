@@ -171,6 +171,27 @@ describe("the auth guard", () => {
   });
 });
 
+describe("an address under /api/ that the app does not have", () => {
+  const unknown = ["/api/talk/config", "/api/", "/api/login"];
+
+  async function assertNotFound(path: string, cookie: string) {
+    const res = await fetch(`${base}${path}`, { headers: { cookie }, redirect: "manual" });
+    assert.strictEqual(res.status, 404, path);
+    assert.match(String(res.headers.get("content-type")), /application\/json/, path);
+    assert.deepStrictEqual(await res.json(), { error: "Not found" }, path);
+  }
+
+  it("answers 404 to a signed-out visitor, not a redirect to the login page", async () => {
+    for (const path of unknown) await assertNotFound(path, "");
+  });
+
+  it("answers 404 to a signed-in visitor, not the app's page", async () => {
+    const user = await seedUser("api-404", "pw-123456");
+    const session = await createSession(db, user.id, false);
+    for (const path of unknown) await assertNotFound(path, sessionCookie(session.id));
+  });
+});
+
 describe("POST /api/login", () => {
   it("rejects a wrong password but preserves the typed username", async () => {
     await seedUser("login-wrong-pw", "right-password");

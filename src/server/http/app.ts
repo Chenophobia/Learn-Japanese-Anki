@@ -304,8 +304,7 @@ async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerRe
     await handleLogout(config, req, res);
     return;
   }
-  res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-  res.end("Not found");
+  sendText(res, 404, "Not found");
 }
 
 function sendAsset(res: ServerResponse, req: IncomingMessage, asset: Asset) {
@@ -326,30 +325,12 @@ function sendAsset(res: ServerResponse, req: IncomingMessage, asset: Asset) {
   res.end(asset.body.subarray(range.start, range.end + 1));
 }
 
-async function handleGetApi(
-  config: AppConfig,
-  req: IncomingMessage,
-  res: ServerResponse,
-  url: URL,
-): Promise<boolean> {
-  if (url.pathname === "/api/map") {
-    await handleMap(config, req, res);
-    return true;
-  }
-  if (url.pathname === "/api/study") {
-    await handleStudy(config, req, res);
-    return true;
-  }
-  if (url.pathname === "/api/stats") {
-    await handleStats(config, req, res);
-    return true;
-  }
-  if (url.pathname === "/api/practice") {
-    await handlePractice(config, req, res);
-    return true;
-  }
-  return false;
-}
+const API_GET_ROUTES = new Map([
+  ["/api/map", handleMap],
+  ["/api/study", handleStudy],
+  ["/api/stats", handleStats],
+  ["/api/practice", handlePractice],
+]);
 
 export async function handle(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://localhost");
@@ -358,12 +339,14 @@ export async function handle(config: AppConfig, req: IncomingMessage, res: Serve
     await handlePost(config, req, res, url);
     return;
   }
-  if (req.method === "GET" && (await handleGetApi(config, req, res, url))) {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    sendText(res, 404, "Not found");
     return;
   }
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Not found");
+  if (url.pathname.startsWith("/api/")) {
+    const route = API_GET_ROUTES.get(url.pathname);
+    if (route) await route(config, req, res);
+    else sendJson(res, 404, { error: "Not found" });
     return;
   }
 

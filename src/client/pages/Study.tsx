@@ -5,11 +5,13 @@ import { useCardAudioPanel } from "../audio/useCardAudioPanel.tsx";
 import { AutoPlayToggle } from "../components/AutoPlayToggle.tsx";
 import { BottomActionBar } from "../components/BottomActionBar.tsx";
 import { CardStack } from "../components/CardStack.tsx";
+import { PageStatus } from "../components/PageStatus.tsx";
 import { RollingNumber } from "../components/RollingNumber.tsx";
 import { ShowAnswerButton } from "../components/ShowAnswerButton.tsx";
+import { activityFlags } from "../shell/activity-flags.ts";
 import { readJson } from "../shell/readJson.ts";
-import { revalidationFlags } from "../shell/revalidation-flags.ts";
 import { navigateOnClick } from "../shell/router.ts";
+import { useAuthedJson } from "../shell/useAuthedJson.ts";
 import { useCardReveal } from "../shell/useCardReveal.ts";
 import { useRevalidate } from "../shell/useRevalidate.ts";
 
@@ -68,26 +70,14 @@ function EmptyState({ data }: { data: StudyData }) {
 }
 
 export function Study() {
-  const [data, setData] = useState<StudyData | null>(null);
+  const { data, failed, load } = useAuthedJson("/api/study", studyDataSchema);
+  useRevalidate(load);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rateButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const submittingRef = useRef(false);
   const [autoPlaySound, toggleAutoPlaySound] = useAutoPlaySound();
   const { play, playButton, voiceCredit } = useCardAudioPanel(data?.item ?? null);
-
-  const load = useCallback(() => {
-    void fetch("/api/study").then((res) => {
-      if (res.status === 401) {
-        window.location.href = "/login";
-        return;
-      }
-      void readJson(res, studyDataSchema).then(setData);
-    });
-  }, []);
-
-  useEffect(load, [load]);
-  useRevalidate(load);
 
   const handleRatingKey = useCallback(
     (event: KeyboardEvent) => {
@@ -106,9 +96,9 @@ export function Study() {
   });
 
   useEffect(() => {
-    revalidationFlags.answerRevealed = revealed;
+    activityFlags.answerRevealed = revealed;
     return () => {
-      revalidationFlags.answerRevealed = false;
+      activityFlags.answerRevealed = false;
     };
   }, [revealed]);
 
@@ -118,7 +108,7 @@ export function Study() {
       submittingRef.current = true;
       setSubmitting(true);
       setError(null);
-      revalidationFlags.ratingInFlight = true;
+      activityFlags.ratingInFlight = true;
       try {
         const res = await fetch("/api/study/rate", {
           method: "POST",
@@ -136,13 +126,13 @@ export function Study() {
       } finally {
         submittingRef.current = false;
         setSubmitting(false);
-        revalidationFlags.ratingInFlight = false;
+        activityFlags.ratingInFlight = false;
       }
     },
     [load],
   );
 
-  if (!data) return <p className="text-ink-muted text-sm">Loading…</p>;
+  if (!data) return <PageStatus retry={failed ? load : null} />;
 
   if (!data.item) return <EmptyState data={data} />;
 

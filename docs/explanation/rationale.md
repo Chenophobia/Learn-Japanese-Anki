@@ -48,6 +48,16 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **The guard keeps the query string** when it sends someone to sign in, so `/stats?x=1` comes back intact.
 - **Passwords come from environment variables** in the operator scripts so they never land in shell history. Check for the success line, not the exit code: piping through `tail` once hid a failed creation.
 
+## New versions and failed loads
+
+- **A page finds a new version by comparing the `/assets/` names in `/` with its own.** Each name carries a hash of the file's content and `/` is never cached, so no separate version number has to be kept in step. A release that leaves those files unchanged reloads nothing. Under `vite` there are no such names, so nothing reloads.
+- **After waiting for a call, a rating, a shown answer or Practice, the page asks again before it reloads.** The wait can last minutes, and a reload without a network would replace a working page with the browser's error.
+- **`sessionStorage` holds the version the page last reloaded for**, so a difference that survives the reload cannot make it loop.
+- **Only a check that finds a new version replaces one that is waiting.** A later check that fails or hangs leaves the waiting one alone. If the second ask after the wait fails, nothing reloads until the next page change or return.
+- **Practice holds the reload while a deck is in play, turned card or not.** A reload would deal a new deck and reset the score.
+- **Practice does not load its cards again when the page comes to the front.** New data would shuffle a new deck in the middle of a round.
+- **An address under `/api/` that does not exist answers 404 before anyone is asked to sign in.** An old page once took the app's own page for its data and waited for ever.
+
 ## Study page
 
 - **The server re-derives the expected card before accepting a rating.** A second tab or a slow submit would otherwise rate the wrong card. A mismatch is a 409, and the client reloads its data either way.
