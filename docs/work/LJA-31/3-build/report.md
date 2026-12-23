@@ -12,7 +12,7 @@
 `createOffer()` and the `offer` variable; `offeredAt` (one `deadline` now); the no-words early return.
 
 ## Proof
-- Before the fix: 9 new tests failed, and the `talk` check failed with "the offer arrived without an address".
+- Before the fix: 9 new or updated tests failed, and the `talk` check failed with "the offer arrived without an address".
 - `npm run gates`: `gates: ok`, 1100 tests, 0 failures. `npm run docs`: ok.
 - `talk`: "LJA-31 1: the offer that reached the service held 24 address(es)", PASS.
 - Full check: `drive: 18 flow(s) passed` (`.verify-evidence/check-result-3.txt`).
