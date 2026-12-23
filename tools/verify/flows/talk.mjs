@@ -1,616 +1,426 @@
-import { CdpSession, sleep, waitFor } from "../lib/cdp.mjs";
-import { clearDevice, setDevice } from "../lib/devices.mjs";
-import { findFreePort, openIsolatedTab, startServer, stopServer } from "../lib/harness.mjs";
 import {
-  REVIEW_WITH_CORRECTIONS,
-  REVIEW_WITH_NOTHING_TO_CORRECT,
-  startStandInClaude,
-} from "../lib/stand-in-claude.mjs";
-import { startStandInVoicevox } from "../lib/stand-in-voicevox.mjs";
-import { startStandInWhisper } from "../lib/stand-in-whisper.mjs";
+  assertTrue,
+  CALL,
+  click,
+  ensureTheme,
+  FAKE_KEY,
+  openTalk,
+  present,
+  skipTime,
+  THEMES,
+  textOf,
+  waitForPresent,
+  waitForStatus,
+  withCallApp,
+} from "../lib/call.mjs";
+import { sleep, waitFor } from "../lib/cdp.mjs";
+import { clearDevice, setDevice } from "../lib/devices.mjs";
 
-const STARTER = '[data-testid="talk-starter"]';
-const PARTNER_TURN = '[data-testid="talk-turn"][data-role="partner"]';
-const USER_TURN = '[data-testid="talk-turn"][data-role="user"]';
-const SEND = '[data-testid="talk-send"]';
-const STOP = '[data-testid="talk-stop"]';
-const NEW_TALK = '[data-testid="talk-new"]';
-const INPUT = '[data-testid="talk-input"]';
-const MIC = '[data-testid="talk-mic"]';
-const ERROR = '[data-testid="talk-error"]';
-const NOT_SET_UP = '[data-testid="talk-not-set-up"]';
-const END_REVIEW = '[data-testid="talk-end-review"]';
-const REVIEW = '[data-testid="talk-review"]';
-const REVIEW_CORRECTION = '[data-testid="talk-review-correction"]';
-const REVIEW_NO_CORRECTIONS = '[data-testid="talk-review-no-corrections"]';
-const REVIEW_ENCOURAGEMENT = '[data-testid="talk-review-encouragement"]';
-const SOUND_TOGGLE = 'button[aria-label^="Automatic sound"]';
-const PLAY_SOUND = 'button[aria-label="Play sound"]';
-const SPEAKING = '[data-testid="talk-sentence"][data-speaking="true"]';
+const SHOT_SIZES = [
+  { width: 390, height: 844 },
+  { width: 1180, height: 820 },
+];
+const LOUD = 0.01;
+const QUIET = 0.001;
+const SIGN_OUT = 'header button[aria-label="Sign out"]';
+const LEARNER_SPOKE = `emit({ type: "session.input_transcript.delta", delta: "はい" })`;
 
-const EXPECTED_SENTENCES = ["いらっしゃいませ。", "こちらへどうぞ。", "何になさいますか。"];
-
-function setReactValue(selector, value) {
-  return `(() => {
-    const el = document.querySelector(${JSON.stringify(selector)});
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-    setter.call(el, ${JSON.stringify(value)});
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  })()`;
-}
-
-function countOf(selector) {
-  return `document.querySelectorAll(${JSON.stringify(selector)}).length`;
-}
-
-function elementExpr(selector) {
-  return `document.querySelector(${JSON.stringify(selector)})`;
-}
-
-function click(cdp, selector) {
-  return cdp.clickOn(elementExpr(selector));
-}
-
-function present(cdp, selector) {
-  return cdp.evalExpr(`!!document.querySelector(${JSON.stringify(selector)})`);
-}
-
-function synthRequests(voicevox) {
-  return voicevox.requests.filter((req) => req.path === "/synthesis");
-}
-
-function spokenTexts(voicevox) {
-  return voicevox.requests.filter((req) => req.path === "/audio_query").map((req) => req.text);
-}
-
-async function voiceCreditShown(cdp) {
-  return cdp.evalExpr(
-    `[...document.querySelectorAll("p")].some((p) => p.textContent.includes("Voice: VOICEVOX"))`,
-  );
-}
-
-async function waitForCount(cdp, selector, atLeast, label) {
-  return waitFor(async () => ((await cdp.evalExpr(countOf(selector))) >= atLeast ? true : null), {
-    label,
-  });
-}
-
-async function waitForStreamingDone(cdp, label) {
-  await waitFor(() => cdp.evalExpr(`!document.querySelector(${JSON.stringify(STOP)})`), { label });
-}
-
-function centerOf(cdp, selector) {
-  return cdp.evalExpr(`
-    (() => {
-      const el = document.querySelector(${JSON.stringify(selector)});
-      if (!el) throw new Error("element not found for hold");
-      const r = el.getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    })()
-  `);
-}
-
-function attrOf(cdp, selector, attr) {
-  return cdp.evalExpr(
-    `document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(attr)})`,
-  );
-}
-
-function textOf(cdp, selector) {
-  return cdp.evalExpr(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ""`);
-}
-
-async function startTalk(cdp, base, user, topic) {
-  await signIn(cdp, base, user);
-  await cdp.navigate(`${base}/talk`);
-  await waitForCount(cdp, STARTER, 6, "six starters shown");
-  await click(cdp, `[data-testid="talk-starter"][data-topic="${topic}"]`);
-  await waitForCount(cdp, PARTNER_TURN, 1, "partner speaks first");
-  await waitForStreamingDone(cdp, "the opening line finished streaming");
-}
-
-async function signIn(cdp, base, user) {
-  await cdp.navigate(`${base}/login`);
-  await waitFor(() => cdp.evalExpr(`!!document.querySelector('input[name="username"]')`), {
-    label: "login form rendered",
-  });
-  await cdp.evalExpr(setReactValue('input[name="username"]', user.username));
-  await cdp.evalExpr(setReactValue('input[name="password"]', user.password));
-  await cdp.evalExpr(`document.querySelector("form").requestSubmit()`);
-  await waitFor(async () => ((await cdp.evalExpr("location.pathname")) === "/" ? true : null), {
-    label: "signed in, landed on /",
-  });
-}
-
-async function assertHeaderFitsNarrow(cdp, log, shot, label) {
-  await setDevice(cdp, { width: 320, height: 800 });
-  const fit = await waitFor(
-    () =>
-      cdp.evalExpr(`
-        (() => {
-          const nav = document.querySelector("header nav");
-          if (!nav) return null;
-          return { scrollWidth: nav.scrollWidth, clientWidth: document.documentElement.clientWidth };
-        })()
-      `),
-    { label: "header rendered at 320px" },
-  );
-  if (fit.scrollWidth > fit.clientWidth) {
-    throw new Error(`header overflows at 320px: ${JSON.stringify(fit)}`);
+async function shootEverySize({ cdp, shot }, label) {
+  for (const theme of THEMES) {
+    await ensureTheme(cdp, theme);
+    for (const size of SHOT_SIZES) {
+      await setDevice(cdp, size);
+      await sleep(250);
+      await shot(`${label}-${size.width}x${size.height}-${theme}`);
+    }
   }
-  const hasTalkLink = await cdp.evalExpr(`!!document.querySelector('header a[href="/talk"]')`);
-  const hasThemeToggle = await cdp.evalExpr(
-    `!!document.querySelector('button[aria-label*="theme"]')`,
-  );
-  const hasSignOut = await cdp.evalExpr(
-    `!!document.querySelector('button[aria-label="Sign out"]')`,
-  );
-  if (!hasTalkLink || !hasThemeToggle || !hasSignOut) {
-    throw new Error(
-      `header missing an element at 320px: talk=${hasTalkLink} theme=${hasThemeToggle} signOut=${hasSignOut}`,
-    );
-  }
-  await log(`step 1 (320px, ${label}): header fits on one line with Talk, theme toggle, Sign out`);
-  await shot(`${label}-320px`);
   await clearDevice(cdp);
 }
 
-async function assertSpeaksInOrderWhileStreaming(cdp, log, shot, voicevox, standIn) {
-  await waitFor(() => (synthRequests(voicevox).length >= 1 ? true : null), {
-    label: "a sentence is sent for speech while the reply is still arriving",
-    timeoutMs: 8000,
-  });
-  const firstSynthAt = synthRequests(voicevox)[0].at;
+function openTracks(cdp) {
+  return cdp.evalExpr("callProbe.openTracks()");
+}
 
-  const speaking = await waitFor(
-    () => cdp.evalExpr(`document.querySelector(${JSON.stringify(SPEAKING)})?.textContent ?? null`),
-    { label: "the sentence being spoken is marked in the text", timeoutMs: 8000 },
+async function partnerGotClose(standIn) {
+  const events = await standIn.partner("events()");
+  return events.some((event) => event.type === "session.close");
+}
+
+async function waitForLevel(read, isWanted, label) {
+  return waitFor(
+    async () => {
+      const level = await read();
+      return isWanted(level) ? { level } : null;
+    },
+    { label, timeoutMs: 8000 },
   );
-  await shot("04-speaking-sentence-marked");
+}
 
-  await waitForStreamingDone(cdp, "the opening line finished streaming");
-  await waitFor(() => (synthRequests(voicevox).length >= EXPECTED_SENTENCES.length ? true : null), {
-    label: "every sentence of the opening reply was sent for speech",
-    timeoutMs: 8000,
+async function startCall(cdp) {
+  await click(cdp, CALL.start);
+  await waitForStatus(cdp, "Speaking");
+}
+
+async function assertEnded(cdp, line, label) {
+  await waitForPresent(cdp, CALL.start, `${label}: the Call button is back`, 30000);
+  await waitFor(async () => line.test(await textOf(cdp, CALL.line)), {
+    label: `${label}: its own line is shown`,
   });
-  const claudeFinishedAt = standIn.finishedAt();
-  if (claudeFinishedAt === 0 || firstSynthAt >= claudeFinishedAt) {
-    throw new Error(
-      `first /synthesis (${firstSynthAt}) did not precede the end of the NDJSON stream (${claudeFinishedAt})`,
-    );
-  }
-  const texts = spokenTexts(voicevox).slice(0, EXPECTED_SENTENCES.length);
-  for (let i = 0; i < EXPECTED_SENTENCES.length; i++) {
-    if (texts[i] !== EXPECTED_SENTENCES[i]) {
-      throw new Error(
-        `sentences were not spoken in order: expected ${JSON.stringify(EXPECTED_SENTENCES)}, got ${JSON.stringify(texts)}`,
-      );
-    }
-  }
+  assertTrue((await openTracks(cdp)) === 0, `${label}: the microphone is still on`, null);
+  assertTrue(!(await present(cdp, CALL.hangup)), `${label}: Hang up is still shown`, null);
+}
+
+async function assertKeyHidden(cdp, log) {
+  const leaks = await cdp.evalExpr(`
+    (async () => {
+      const files = [...document.querySelectorAll("script[src], link[href]")].map((el) => el.src || el.href);
+      const page = await (await fetch(location.href)).text();
+      const loaded = await Promise.all(files.map(async (url) => (await fetch(url)).text()));
+      const replies = await Promise.all(callProbe.replies);
+      const texts = [document.documentElement.outerHTML, page, ...loaded, ...replies];
+      return {
+        scripts: document.querySelectorAll("script[src]").length,
+        replies: replies.length,
+        leaks: texts.filter((text) => text.includes(${JSON.stringify(FAKE_KEY)})).length,
+      };
+    })()
+  `);
+  assertTrue(leaks.scripts > 0 && leaks.replies > 0, "nothing was searched for the key", leaks);
+  assertTrue(leaks.leaks === 0, "the key reached the browser", leaks);
+  await log(`done-check 8: no page, script or reply holds the key ${JSON.stringify(leaks)}`);
+}
+
+async function checkReadyPage({ cdp, log }) {
+  const page = await cdp.evalExpr(`({
+    buttons: [...document.querySelectorAll("main button")].map((el) => el.textContent),
+    fields: document.querySelectorAll("main input, main textarea, main select, main a").length,
+  })`);
+  assertTrue(
+    page.buttons.join() === "Call" && page.fields === 0,
+    "the page offers more than one Call button",
+    page,
+  );
+  await log("done-check 1: /talk shows one Call button and nothing to choose or type");
+}
+
+async function checkConnecting({ cdp, log, shot }, standIn) {
+  standIn.next.delayMs = 1500;
+  await click(cdp, CALL.start);
+  await waitForStatus(cdp, "Connecting…", 1000);
+  const controls = (await present(cdp, CALL.mute)) && (await present(cdp, CALL.hangup));
+  assertTrue(controls, "Mute and Hang up are not shown while connecting", null);
+  await shot("connecting");
+  await waitForStatus(cdp, "Speaking");
+  standIn.next.delayMs = 0;
+
+  const asked = await cdp.evalExpr(
+    "callProbe.microphones.map(({ constraints, pressed }) => ({ constraints, pressed }))",
+  );
+  assertTrue(asked.length === 1 && asked[0].pressed, "the microphone was not asked once", asked);
+  assertTrue(asked[0].constraints.audio.echoCancellation === true, "no echo cancellation", asked);
+
+  assertTrue(standIn.requests.length === 1, "not exactly one session", standIn.requests.length);
+  const { method, path, authorization, body } = standIn.requests[0];
+  assertTrue(
+    method === "POST" &&
+      path === "/v1/live/sessions" &&
+      authorization === `Bearer ${FAKE_KEY}` &&
+      body.session.model === "gpt-live-1.2" &&
+      body.session.audio.output.voice === "harema",
+    "the wrong session was asked for",
+    { method, path, body },
+  );
   await log(
-    `step 1/2: the reply's sentences were requested in order ${JSON.stringify(texts)} while it was still arriving (first /synthesis at ${firstSynthAt}, stream ended at ${claudeFinishedAt})`,
+    "done-check 2: one press asks for the microphone, connects, and the partner speaks first",
   );
-  await log(`step 3: the spoken sentence "${speaking}" was marked in the text`);
 }
 
-async function assertReplayButton(cdp, log, voicevox) {
-  voicevox.requests.length = 0;
-  await waitForCount(cdp, PLAY_SOUND, 1, "a speaker button sits beside the partner line");
-  await click(cdp, PLAY_SOUND);
-  await waitFor(() => (synthRequests(voicevox).length >= EXPECTED_SENTENCES.length ? true : null), {
-    label: "the speaker button speaks the whole line again",
-    timeoutMs: 8000,
+async function checkSoundBothWays({ cdp, log }, standIn) {
+  await cdp.evalExpr(
+    `void (window.partnerLevel = meterFor(new AudioContext(), document.querySelector(${JSON.stringify(CALL.audio)}).srcObject))`,
+    { userGesture: true },
+  );
+  const partner = await waitForLevel(
+    () => cdp.evalExpr("partnerLevel()"),
+    (level) => level > LOUD,
+    "the partner's sound reaches the page",
+  );
+  const paused = await cdp.evalExpr(`document.querySelector(${JSON.stringify(CALL.audio)}).paused`);
+  assertTrue(!paused, "the partner's sound is not playing", paused);
+
+  const microphone = await cdp.evalExpr(`
+    callProbe.microphones[0].stream.getAudioTracks().map(({ readyState, enabled }) => ({ readyState, enabled }))
+  `);
+  const open = microphone.length === 1 && microphone[0].readyState === "live";
+  assertTrue(open && microphone[0].enabled, "the microphone closed while the partner speaks", {
+    microphone,
   });
-  const texts = spokenTexts(voicevox).slice(0, EXPECTED_SENTENCES.length);
-  for (let i = 0; i < EXPECTED_SENTENCES.length; i++) {
-    if (texts[i] !== EXPECTED_SENTENCES[i]) {
-      throw new Error(`replay spoke the wrong order: ${JSON.stringify(texts)}`);
-    }
-  }
-  await log("step 6: the speaker button beside a partner line speaks that line again, in order");
+  const talkedOver = await standIn.partner("level()");
+  await log(
+    `done-check 3: the partner is heard (level ${partner.level.toFixed(3)}) with the microphone open (level at the partner ${talkedOver.toFixed(3)})`,
+  );
+
+  await waitForStatus(cdp, "Listening");
+  const learner = await waitForLevel(
+    () => standIn.partner("level()"),
+    (level) => level > LOUD,
+    "the learner's sound reaches the partner",
+  );
+  await log(`done-check 3: the learner is heard with no press (level ${learner.level.toFixed(3)})`);
+
+  await standIn.partner(LEARNER_SPOKE);
+  await standIn.partner("speak(1000)");
+  await waitForStatus(cdp, "Speaking");
+  await waitForStatus(cdp, "Listening");
+  await log("done-check 2: the partner answers a second turn with no press");
 }
 
-async function assertSoundOffMakesNoRequest(cdp, log, voicevox) {
-  await click(cdp, SOUND_TOGGLE);
-  const offLabel = await cdp.evalExpr(
-    `document.querySelector(${JSON.stringify(SOUND_TOGGLE)})?.getAttribute("aria-label")`,
-  );
-  if (offLabel !== "Automatic sound: off") {
-    throw new Error(`sound toggle did not switch off, got ${offLabel}`);
-  }
-  voicevox.requests.length = 0;
-  await cdp.evalExpr(setReactValue(INPUT, "こんにちは"));
-  await click(cdp, SEND);
-  await waitForCount(cdp, USER_TURN, 1, "the typed line appears at once");
-  await waitForStreamingDone(cdp, "the reply with sound off finished streaming");
-  await sleep(600);
-  const synths = synthRequests(voicevox).length;
-  if (synths !== 0) {
-    throw new Error(`sound off still asked for speech: ${synths} /synthesis requests`);
-  }
-  if (await present(cdp, PLAY_SOUND)) {
-    throw new Error("a speaker button was offered with sound off");
-  }
-  await log("step 4: with sound off no speech request is made and no speaker button is shown");
-}
-
-async function assertStopEmptiesQueue(cdp, log, voicevox) {
-  await click(cdp, SOUND_TOGGLE);
-  const onLabel = await cdp.evalExpr(
-    `document.querySelector(${JSON.stringify(SOUND_TOGGLE)})?.getAttribute("aria-label")`,
-  );
-  if (onLabel !== "Automatic sound: on") {
-    throw new Error(`sound toggle did not switch back on, got ${onLabel}`);
-  }
-  voicevox.requests.length = 0;
-  await cdp.evalExpr(setReactValue(INPUT, "元気です、ありがとう"));
-  await click(cdp, SEND);
-  await waitFor(() => cdp.evalExpr(`!!document.querySelector(${JSON.stringify(STOP)})`), {
-    label: "Stop button shown while a reply streams",
-  });
-  await waitFor(() => (synthRequests(voicevox).length >= 1 ? true : null), {
-    label: "the first sentence is on its way before stopping",
-    timeoutMs: 8000,
-  });
-  await click(cdp, STOP);
-  await waitForStreamingDone(cdp, "streaming stopped after clicking Stop");
-  await sleep(150);
-  const afterStop = synthRequests(voicevox).length;
+async function checkMute({ cdp, log }, standIn) {
+  const isQuiet = (level) => level < QUIET;
+  await click(cdp, CALL.mute);
+  await waitForStatus(cdp, "Muted");
+  await waitForLevel(() => standIn.partner("level()"), isQuiet, "mute silences the learner");
   await sleep(1500);
-  const settled = synthRequests(voicevox).length;
-  if (settled !== afterStop) {
-    throw new Error(
-      `Stop did not empty the queue: /synthesis grew from ${afterStop} to ${settled} after Stop`,
-    );
-  }
-  if (settled >= EXPECTED_SENTENCES.length) {
-    throw new Error(
-      `Stop was clicked too late to prove anything was dropped: ${settled} sentences already spoken`,
-    );
-  }
-  await log(
-    `step 5: Stop dropped the rest of the queue (${afterStop} sentence(s) dispatched, none after)`,
+  const still = await standIn.partner("level()");
+  assertTrue(isQuiet(still), "sound got through while muted", still);
+  assertTrue((await textOf(cdp, CALL.mute)) === "Unmute", "the button does not say Unmute", null);
+
+  await click(cdp, CALL.mute);
+  await waitForStatus(cdp, "Listening");
+  await waitForLevel(
+    () => standIn.partner("level()"),
+    (level) => level > LOUD,
+    "unmute sends the learner's sound again",
   );
+  await log("done-check 3: Mute stops the learner's sound and Unmute sends it again");
 }
 
-async function assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user) {
-  const standIn = await startStandInClaude(REVIEW_WITH_CORRECTIONS);
-  const voicevox = await startStandInVoicevox();
-  const port = await findFreePort();
-  const server = await startServer(repoRoot, dataDir, port, {
-    ANTHROPIC_API_KEY: "fake-verify-key",
-    ANTHROPIC_BASE_URL: standIn.url,
-    VOICEVOX_URL: voicevox.url,
-    VOICEVOX_SPEAKER: String(voicevox.speakerId),
+async function checkEventsDuringCall({ cdp, log }, standIn) {
+  await standIn.partner(
+    `emit({ type: "session.delegation.created", delegation: { id: "del_1", type: "delegation", target: "client" } })`,
+  );
+  const reply = await waitFor(
+    async () => {
+      const events = await standIn.partner("events()");
+      return events.find((event) => event.type === "session.instructions.append") ?? null;
+    },
+    { label: "the app answers a handed-over task" },
+  );
+  assertTrue(
+    reply.delegation_id === "del_1" && reply.content.length > 0,
+    "the handed-over task was not given back",
+    reply,
+  );
+  await log("the partner's hand-over is answered with: do it yourself");
+
+  await standIn.partner(`emit({ type: "session.usage.updated" })`);
+  await standIn.partner(`emit({ type: "error", error: { code: "unknown_parameter" } })`);
+  await sleep(500);
+  assertTrue(await present(cdp, CALL.hangup), "a harmless event ended the call", null);
+}
+
+async function checkAwakeAndQuiet({ cdp, log }) {
+  const { asked, held, otherSounds } = await cdp.evalExpr(`({
+    asked: callProbe.locks.map((entry) => entry.type),
+    held: callProbe.locks.some((entry) => entry.lock && !entry.lock.released),
+    otherSounds: [...document.querySelectorAll("audio")].filter(
+      (el) => !el.matches(${JSON.stringify(CALL.audio)}) && !el.paused,
+    ).length,
+  })`);
+  assertTrue(asked.includes("screen"), "the screen was not asked to stay awake", asked);
+  assertTrue(otherSounds === 0, "a card sound plays during the call", otherSounds);
+  await log(`done-check 9: the screen is asked to stay awake (held: ${held}), no card sound plays`);
+}
+
+async function checkHangUp({ cdp, log }, standIn) {
+  const time = await textOf(cdp, CALL.time);
+  assertTrue(/^\d+:\d\d$/.test(time) && time !== "0:00", "no minutes and seconds", time);
+  const pressedAt = Date.now();
+  await click(cdp, CALL.hangup);
+  await waitFor(async () => (await openTracks(cdp)) === 0 && (await partnerGotClose(standIn)), {
+    label: "hanging up closes the session and the microphone",
+    timeoutMs: 2000,
+    intervalMs: 25,
   });
-  try {
-    const base = `http://127.0.0.1:${port}`;
-    await signIn(cdp, base, user);
-    await cdp.navigate(`${base}/talk`);
-
-    await waitForCount(cdp, STARTER, 6, "six starters shown");
-    await log("step 2: six starters offered");
-    await shot("02-starters-desktop");
-    await assertHeaderFitsNarrow(cdp, log, shot, "02-starters");
-
-    voicevox.requests.length = 0;
-    await click(cdp, '[data-testid="talk-starter"][data-topic="restaurant"]');
-    await waitForCount(cdp, PARTNER_TURN, 1, "partner speaks first");
-    if (!(await present(cdp, SOUND_TOGGLE))) {
-      throw new Error("the sound on/off toggle is missing while speech is configured");
-    }
-    await assertSpeaksInOrderWhileStreaming(cdp, log, shot, voicevox, standIn);
-    if (!(await voiceCreditShown(cdp))) {
-      throw new Error("the VOICEVOX voice credit was not shown");
-    }
-    await log("step 8: /talk shows the credit 'Voice: VOICEVOX — <name>' while a voice is in use");
-    await shot("03-in-progress-desktop");
-    await assertHeaderFitsNarrow(cdp, log, shot, "03-in-progress");
-
-    await assertReplayButton(cdp, log, voicevox);
-    await assertSoundOffMakesNoRequest(cdp, log, voicevox);
-    await assertStopEmptiesQueue(cdp, log, voicevox);
-
-    await click(cdp, END_REVIEW);
-    await waitForCount(cdp, REVIEW, 1, "the review appears");
-    await waitForCount(cdp, REVIEW_CORRECTION, 1, "the stand-in's correction appears");
-    const encouragement = await cdp.evalExpr(
-      `document.querySelector(${JSON.stringify(REVIEW_ENCOURAGEMENT)})?.textContent ?? ""`,
-    );
-    if (encouragement.length === 0) {
-      throw new Error("expected an encouraging sentence in the review");
-    }
-    await log("end-and-review step 2: ending a two-line talk shows the stand-in's corrections");
-    await shot("05-review-desktop");
-    await assertHeaderFitsNarrow(cdp, log, shot, "05-review");
-
-    await click(cdp, NEW_TALK);
-    await waitForCount(cdp, STARTER, 6, "New talk returns to the starters");
-    await log("step 5: New talk clears the conversation and returns to the starters");
-  } finally {
-    await stopServer(server);
-    await voicevox.close();
-    await standIn.close();
-  }
+  await waitForPresent(cdp, CALL.start, "the Call button is back");
+  const took = Date.now() - pressedAt;
+  assertTrue(took <= 2000, "hanging up took more than two seconds", took);
+  const length = await textOf(cdp, CALL.length);
+  assertTrue(/^Call ended\. It lasted \d+:\d\d\.$/.test(length), "no call length", length);
+  assertTrue(!(await present(cdp, CALL.line)), "hanging up needs no reason", null);
+  const stillAwake = await cdp.evalExpr(
+    "callProbe.locks.some((entry) => entry.lock && !entry.lock.released)",
+  );
+  assertTrue(!stillAwake, "the screen is still kept awake after the call", stillAwake);
+  await log(`done-check 5: hung up in ${took} ms, session closed, microphone off, "${length}"`);
 }
 
-async function assertSpeechDisabled(cdp, log, shot, repoRoot, dataDir, user) {
-  const standIn = await startStandInClaude();
-  const port = await findFreePort();
-  const server = await startServer(repoRoot, dataDir, port, {
-    ANTHROPIC_API_KEY: "fake-verify-key",
-    ANTHROPIC_BASE_URL: standIn.url,
+async function checkWhileConnecting({ cdp, log }, standIn) {
+  standIn.next.delayMs = 1500;
+  await click(cdp, CALL.start);
+  await waitForStatus(cdp, "Connecting…", 1000);
+  await click(cdp, CALL.hangup);
+  await assertEnded(cdp, /^$/, "hung up while connecting");
+  assertTrue(!(await present(cdp, CALL.length)), "a call that never started has a length", null);
+  await sleep(2500);
+  await assertEnded(cdp, /^$/, "the late answer to a call already hung up");
+
+  await click(cdp, CALL.start);
+  await waitForStatus(cdp, "Connecting…", 1000);
+  await click(cdp, CALL.mute);
+  await waitForStatus(cdp, "Speaking");
+  await waitForStatus(cdp, "Muted");
+  await waitForLevel(
+    () => standIn.partner("level()"),
+    (level) => level < QUIET,
+    "Mute pressed while connecting holds once connected",
+  );
+  standIn.next.delayMs = 0;
+  await click(cdp, CALL.hangup);
+  await assertEnded(cdp, /^$/, "hung up while muted");
+  await log("Hang up and Mute both work while the call is still connecting");
+}
+
+async function checkLimits({ cdp, log }, standIn) {
+  await startCall(cdp);
+  for (let step = 0; step < 16; step++) {
+    await skipTime(cdp, 110_000);
+    await standIn.partner(LEARNER_SPOKE);
+    await sleep(150);
+  }
+  await waitFor(async () => /^29:\d\d$/.test(await textOf(cdp, CALL.time)), {
+    label: "the call is still on after 29 minutes of talking",
   });
-  try {
-    const base = `http://127.0.0.1:${port}`;
-    await signIn(cdp, base, user);
-    await cdp.navigate(`${base}/talk`);
-    await waitForCount(cdp, STARTER, 6, "starters still offered with speech off");
-    await click(cdp, '[data-testid="talk-starter"][data-topic="restaurant"]');
-    await waitForCount(cdp, PARTNER_TURN, 1, "partner still speaks with speech off");
-    await waitForStreamingDone(cdp, "the opening line finished streaming with speech off");
+  await skipTime(cdp, 60_000);
+  await assertEnded(cdp, /30 minutes/, "the time limit");
+  const length = await textOf(cdp, CALL.length);
+  assertTrue(/It lasted 30:\d\d\./.test(length), "the wrong length after 30 minutes", length);
+  await log("done-check 6: a call ends by itself after 30 minutes and says why");
 
-    if (await present(cdp, SOUND_TOGGLE)) {
-      throw new Error("a sound toggle was shown even though VOICEVOX_URL is unset");
-    }
-    if (await present(cdp, PLAY_SOUND)) {
-      throw new Error("a speaker button was shown even though VOICEVOX_URL is unset");
-    }
-    if (await present(cdp, SPEAKING)) {
-      throw new Error("a sentence was marked as speaking even though VOICEVOX_URL is unset");
-    }
-    if (await voiceCreditShown(cdp)) {
-      throw new Error("a voice credit was shown even though VOICEVOX_URL is unset");
-    }
-    await log(
-      "step 9: with VOICEVOX_URL unset, /talk shows no sound controls and the typed talk works as in LJA-19",
-    );
-    await shot("05-speech-disabled");
-  } finally {
-    await stopServer(server);
-    await standIn.close();
-  }
+  await startCall(cdp);
+  await waitForStatus(cdp, "Listening");
+  await skipTime(cdp, 100_000);
+  await sleep(600);
+  assertTrue(await present(cdp, CALL.hangup), "silence ended the call too early", null);
+  await skipTime(cdp, 25_000);
+  await assertEnded(cdp, /2 minutes/, "the silence limit");
+  await log("done-check 6: a call ends by itself after 2 minutes of silence and says why");
 }
 
-async function assertNotSetUp(cdp, log, shot, repoRoot, dataDir, user) {
-  const port = await findFreePort();
-  const server = await startServer(repoRoot, dataDir, port, { ANTHROPIC_API_KEY: "" });
-  try {
-    const base = `http://127.0.0.1:${port}`;
-    await signIn(cdp, base, user);
-    await cdp.navigate(`${base}/talk`);
-    await waitFor(() => cdp.evalExpr(`!!document.querySelector(${JSON.stringify(NOT_SET_UP)})`), {
-      label: '"not set up" message shown',
-    });
-    const starterCount = await cdp.evalExpr(countOf(STARTER));
-    if (starterCount !== 0) {
-      throw new Error(`expected no starters when disabled, found ${starterCount}`);
-    }
-    if (await present(cdp, SOUND_TOGGLE)) {
-      throw new Error("a sound toggle was shown on the not-set-up screen");
-    }
-    if (await voiceCreditShown(cdp)) {
-      throw new Error("a voice credit was shown on the not-set-up screen");
-    }
-    await log(
-      'step 9: with no ANTHROPIC_API_KEY, /talk shows the "not set up" message and no sound controls',
-    );
-    await shot("01-not-set-up-desktop");
-    await assertHeaderFitsNarrow(cdp, log, shot, "01-not-set-up");
-  } finally {
-    await stopServer(server);
+async function checkLostConnection({ cdp, log, shot }, standIn) {
+  for (const how of ["closeChannel()", "vanish()"]) {
+    await startCall(cdp);
+    const requestsBefore = standIn.requests.length;
+    await standIn.partner(how);
+    await assertEnded(cdp, /connection was lost/, `lost by ${how}`);
+    await sleep(2000);
+    assertTrue(standIn.requests.length === requestsBefore, "the app called again by itself", how);
   }
+  await shot("lost");
+  await log("done-check 6: a lost connection says so, offers Call, and never calls by itself");
 }
 
-async function assertNothingToCorrect(cdp, log, shot, repoRoot, dataDir, user) {
-  const standIn = await startStandInClaude(REVIEW_WITH_NOTHING_TO_CORRECT);
-  const port = await findFreePort();
-  const server = await startServer(repoRoot, dataDir, port, {
-    ANTHROPIC_API_KEY: "fake-verify-key",
-    ANTHROPIC_BASE_URL: standIn.url,
+async function checkFailures({ cdp, log, shot }, standIn, setMicrophone) {
+  const requestsBefore = standIn.requests.length;
+  await setMicrophone("denied");
+  await click(cdp, CALL.start);
+  await assertEnded(cdp, /microphone is blocked/, "a refused microphone");
+  assertTrue(standIn.requests.length === requestsBefore, "a session without a microphone", null);
+  await shot("microphone-refused");
+  await setMicrophone("granted");
+
+  for (const [failure, line] of [
+    ["no-credit", /no credit/],
+    ["down", /could not connect/],
+  ]) {
+    standIn.next.failure = failure;
+    const sessions = standIn.requests.length;
+    await click(cdp, CALL.start);
+    await assertEnded(cdp, line, failure);
+    assertTrue(standIn.requests.length === sessions + 1, `${failure}: not asked once`, null);
+    await shot(failure);
+  }
+  standIn.next.failure = null;
+  await log("done-check 7: a refused microphone, no credit and a service that is down say so");
+}
+
+async function checkSignedOutEndpoint({ log }, base) {
+  const res = await fetch(`${base}/api/talk/call`, { method: "POST", headers: { origin: base } });
+  const caching = res.headers.get("cache-control");
+  assertTrue(res.status === 401 && caching === "no-store", "signed out", [res.status, caching]);
+  await log("done-check 8: signed out, the call endpoint answers 401 with no-store");
+}
+
+async function openTracksAtPagehide(cdp) {
+  return cdp.evalExpr(`sessionStorage.getItem("openTracksAtPagehide")`);
+}
+
+async function checkLeaving({ cdp, log }, standIn, base) {
+  await startCall(cdp);
+  await click(cdp, 'header nav a[href="/study"]');
+  await waitFor(async () => (await openTracks(cdp)) === 0 && (await partnerGotClose(standIn)), {
+    label: "leaving the page closes the session and the microphone",
+    timeoutMs: 2000,
   });
-  try {
-    const base = `http://127.0.0.1:${port}`;
-    await signIn(cdp, base, user);
-    await cdp.navigate(`${base}/talk`);
+  await log("done-check 5: leaving the page ends the call");
 
-    await waitForCount(cdp, STARTER, 6, "six starters shown");
-    await click(cdp, '[data-testid="talk-starter"][data-topic="free"]');
-    await waitForCount(cdp, PARTNER_TURN, 1, "partner speaks first");
-    await waitForStreamingDone(cdp, "the opening line finished streaming");
+  await openTalk(cdp, base);
+  await cdp.evalExpr("sessionStorage.clear()");
+  await startCall(cdp);
+  const sessions = standIn.requests.length;
+  const loaded = cdp.waitForEvent("Page.loadEventFired");
+  await cdp.send("Page.reload");
+  await loaded;
+  await waitForPresent(cdp, CALL.start, "the Call button after a reload");
+  assertTrue((await openTracksAtPagehide(cdp)) === "0", "a reload left the microphone on", null);
+  await waitFor(
+    async () => (await partnerGotClose(standIn)) || !(await standIn.partner("connected()")),
+    { label: "a reload ends the session", timeoutMs: 20000 },
+  );
+  assertTrue(standIn.requests.length === sessions, "a reload called again by itself", null);
+  await log("done-check 5: reloading the page ends the call");
 
-    await cdp.evalExpr(setReactValue(INPUT, "こんにちは"));
-    await click(cdp, SEND);
-    await waitForCount(cdp, USER_TURN, 1, "the first user line appears");
-    await waitForStreamingDone(cdp, "the first reply finished streaming");
-
-    await cdp.evalExpr(setReactValue(INPUT, "げんきです"));
-    await click(cdp, SEND);
-    await waitForCount(cdp, USER_TURN, 2, "the second user line appears");
-    await waitForStreamingDone(cdp, "the second reply finished streaming");
-
-    await click(cdp, END_REVIEW);
-    await waitForCount(cdp, REVIEW_NO_CORRECTIONS, 1, "the nothing-to-correct message appears");
-    await log("end-and-review step 3: a talk with no mistakes says so plainly");
-    await shot("06-review-nothing-to-correct-desktop");
-    await assertHeaderFitsNarrow(cdp, log, shot, "06-review-nothing-to-correct");
-  } finally {
-    await stopServer(server);
-    await standIn.close();
-  }
-}
-
-async function assertVoiceFlow(cdp, log, shot, repoRoot, dataDir, user, browser, browserContextId) {
-  const claude = await startStandInClaude();
-  const voicevox = await startStandInVoicevox();
-  const whisper = await startStandInWhisper();
-  const port = await findFreePort();
-  const server = await startServer(repoRoot, dataDir, port, {
-    ANTHROPIC_API_KEY: "fake-verify-key",
-    ANTHROPIC_BASE_URL: claude.url,
-    VOICEVOX_URL: voicevox.url,
-    VOICEVOX_SPEAKER: String(voicevox.speakerId),
-    WHISPER_URL: whisper.url,
+  await cdp.evalExpr("sessionStorage.clear()");
+  await startCall(cdp);
+  await click(cdp, SIGN_OUT);
+  await waitForPresent(cdp, 'input[name="username"]', "signed out, back at the login form");
+  assertTrue(await partnerGotClose(standIn), "signing out did not close the session", null);
+  await waitFor(async () => (await openTracksAtPagehide(cdp)) === "0", {
+    label: "signing out turned the microphone off",
   });
-  try {
-    const base = `http://127.0.0.1:${port}`;
-    await browser.send("Browser.setPermission", {
-      permission: { name: "microphone" },
-      setting: "granted",
-      origin: base,
-      browserContextId,
-    });
-    await startTalk(cdp, base, user, "restaurant");
-
-    await waitFor(() => (synthRequests(voicevox).length >= 1 ? true : null), {
-      label: "the opening line is sent for speech",
-      timeoutMs: 8000,
-    });
-    const beforeMicPress = synthRequests(voicevox).length;
-
-    const point = await centerOf(cdp, MIC);
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mousePressed",
-      x: point.x,
-      y: point.y,
-      button: "left",
-      clickCount: 1,
-    });
-    await waitFor(
-      async () => ((await attrOf(cdp, MIC, "data-recording")) === "true" ? true : null),
-      {
-        label: "the mic shows it is recording while held",
-      },
-    );
-    await waitFor(async () => ((await present(cdp, SPEAKING)) ? null : true), {
-      label: "pressing the mic stops the partner's speech",
-    });
-    await sleep(300);
-    const afterMicPress = synthRequests(voicevox).length;
-    if (afterMicPress !== beforeMicPress) {
-      throw new Error(
-        `pressing the mic should stop speech, not request more of it: ${beforeMicPress} -> ${afterMicPress}`,
-      );
-    }
-    await log("step 6: pressing the mic stops the partner's speech that was playing (LJA-20)");
-
-    const liveLabel = await textOf(cdp, MIC);
-    if (!/\d/.test(liveLabel)) {
-      throw new Error(`expected the live mic button to show elapsed seconds, found "${liveLabel}"`);
-    }
-    await log("step 1: holding the mic records and shows a live indicator with elapsed seconds");
-    await shot("04-mic-recording");
-    await sleep(1000);
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mouseReleased",
-      x: point.x,
-      y: point.y,
-      button: "left",
-      clickCount: 1,
-    });
-
-    await waitFor(async () => ((await textOf(cdp, MIC)).includes("Listening") ? true : null), {
-      label: "the page shows a listening state while transcribing",
-    });
-    await log("step 3: releasing shows a short listening state while the clip is transcribed");
-    await shot("05-mic-listening");
-
-    await waitForCount(cdp, USER_TURN, 1, "the spoken line is added as the user's line");
-    const spoken = await textOf(cdp, USER_TURN);
-    if (!spoken.includes(whisper.text)) {
-      throw new Error(`expected the spoken line "${whisper.text}", found "${spoken}"`);
-    }
-    await waitForCount(cdp, PARTNER_TURN, 2, "the partner replies to the spoken line");
-    await waitForStreamingDone(cdp, "the reply to the spoken line finished streaming");
-    await log("step 2: the transcribed line is sent to the partner and the partner replies");
-    await shot("06-mic-sent");
-  } finally {
-    await stopServer(server);
-    await whisper.close();
-    await voicevox.close();
-    await claude.close();
-  }
+  await log("done-check 5: signing out ends the call");
 }
 
-async function assertMicRefused(
-  cdp,
-  log,
-  shot,
-  repoRoot,
-  dataDir,
-  user,
-  browser,
-  browserContextId,
-) {
-  const claude = await startStandInClaude();
-  const whisper = await startStandInWhisper();
-  const port = await findFreePort();
-  const server = await startServer(repoRoot, dataDir, port, {
-    ANTHROPIC_API_KEY: "fake-verify-key",
-    ANTHROPIC_BASE_URL: claude.url,
-    WHISPER_URL: whisper.url,
+export async function run(context) {
+  const { cdp, log, shot } = context;
+  await log("no real OpenAI was called: a stand-in answers the connection from a second tab");
+
+  await withCallApp(context, FAKE_KEY, async ({ base, standIn, setMicrophone }) => {
+    await checkReadyPage(context);
+    await shootEverySize(context, "before");
+    await checkConnecting(context, standIn);
+    await checkSoundBothWays(context, standIn);
+    await checkMute(context, standIn);
+    await checkEventsDuringCall(context, standIn);
+    await checkAwakeAndQuiet(context);
+    await shootEverySize(context, "during");
+    await checkHangUp(context, standIn);
+    await shootEverySize(context, "after");
+    await checkWhileConnecting(context, standIn);
+    await checkLimits(context, standIn);
+    await checkLostConnection(context, standIn);
+    await checkFailures(context, standIn, setMicrophone);
+    await assertKeyHidden(cdp, log);
+    await checkSignedOutEndpoint(context, base);
+    await checkLeaving(context, standIn, base);
   });
-  try {
-    const base = `http://127.0.0.1:${port}`;
-    await browser.send("Browser.setPermission", {
-      permission: { name: "microphone" },
-      setting: "denied",
-      origin: base,
-      browserContextId,
-    });
-    await startTalk(cdp, base, user, "free");
 
-    await cdp.clickOn(`document.querySelector(${JSON.stringify(MIC)})`);
-    await waitFor(
-      async () => ((await textOf(cdp, ERROR)).toLowerCase().includes("microphone") ? true : null),
-      { label: "a one-line microphone error is shown when permission is refused" },
-    );
-    await log("step 7: a refused microphone shows a one-line message");
-    await shot("07-mic-refused");
-
-    await cdp.evalExpr(setReactValue(INPUT, "こんにちは"));
-    const sendDisabled = await cdp.evalExpr(
-      `document.querySelector(${JSON.stringify(SEND)})?.disabled ?? true`,
-    );
-    if (sendDisabled) throw new Error("Send should be usable after a refused microphone");
-    await log("step 7: typing still works after the microphone is refused");
-  } finally {
-    await stopServer(server);
-    await whisper.close();
-    await claude.close();
-  }
-}
-
-async function runIsolated(cdpPort, body) {
-  const tab = await openIsolatedTab(cdpPort, CdpSession);
-  const freshCdp = new CdpSession(tab.webSocketDebuggerUrl);
-  await freshCdp.connect();
-  await freshCdp.send("Page.enable");
-  await freshCdp.send("Runtime.enable");
-  try {
-    await body(freshCdp, tab.browser, tab.browserContextId);
-  } finally {
-    freshCdp.close();
-    await tab.close();
-  }
-}
-
-export async function run({ cdp, log, shot, cdpPort, repoRoot, dataDir, user }) {
-  await assertTalkFlow(cdp, log, shot, repoRoot, dataDir, user);
-  await runIsolated(cdpPort, (freshCdp, browser, browserContextId) =>
-    assertVoiceFlow(freshCdp, log, shot, repoRoot, dataDir, user, browser, browserContextId),
-  );
-  await runIsolated(cdpPort, (freshCdp) =>
-    assertSpeechDisabled(freshCdp, log, shot, repoRoot, dataDir, user),
-  );
-  await runIsolated(cdpPort, (freshCdp) =>
-    assertNotSetUp(freshCdp, log, shot, repoRoot, dataDir, user),
-  );
-  await runIsolated(cdpPort, (freshCdp) =>
-    assertNothingToCorrect(freshCdp, log, shot, repoRoot, dataDir, user),
-  );
-  await runIsolated(cdpPort, (freshCdp, browser, browserContextId) =>
-    assertMicRefused(freshCdp, log, shot, repoRoot, dataDir, user, browser, browserContextId),
-  );
+  await withCallApp(context, "", async ({ standIn }) => {
+    await click(cdp, CALL.start);
+    await waitForPresent(cdp, CALL.line, "the no-key line");
+    await assertEnded(cdp, /not set up on this server/, "no key");
+    assertTrue(standIn.requests.length === 0, "a session was asked for without a key", null);
+    await shot("no-key");
+    await log("done-check 7: with no key on the server, the page says so");
+  });
 }

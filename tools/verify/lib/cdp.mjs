@@ -99,9 +99,10 @@ export class CdpSession {
     });
   }
 
-  async evalExpr(expression) {
+  async evalExpr(expression, { userGesture = false } = {}) {
     const result = await this.send("Runtime.evaluate", {
       expression,
+      userGesture,
       returnByValue: true,
       awaitPromise: true,
     });

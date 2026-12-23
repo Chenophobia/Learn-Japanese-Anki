@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Talk is now a live voice call: press Call and speak, and your partner answers out loud in Japanese. The typed chat and review are gone. (LJA-29)
 - On a phone held sideways, the flashcard on Study and Practice now fits fully inside its border instead of spilling onto the lines around it, and a long example sentence scrolls inside the card instead of being cut off. Talk's text box and Sign in's button and "Keep me signed in" row are now comfortable to tap at every screen size. (LJA-27)
 - On a phone or iPad, every button, toggle and checkbox outside the Talk tab is now comfortable to tap, the five page names in the top menu are evenly spaced, and below 640px wide the theme toggle and sign out share one "More options" menu so everything still fits. (LJA-26)
 - On an iPhone or iPad, in either orientation, Talk now works like a messaging app. The conversation fills the screen and scrolls itself to the newest line, and the text box, the microphone button and Send stay pinned to the bottom edge. Holding the microphone while a thumb drifts no longer stops recording, typing no longer zooms the page, and End and review and New talk now fit a narrow screen. (LJA-25)

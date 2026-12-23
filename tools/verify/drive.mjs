@@ -62,7 +62,8 @@ async function runFlow(name, context) {
   const shot = (label) => cdp.screenshot(join(evidenceDir, `${name}-${label}.png`));
   try {
     const flow = await import(pathToFileURL(join(flowsDir, `${name}.mjs`)).href);
-    await flow.run({ ...context, cdp, log, shot });
+    const { browser, browserContextId } = tab;
+    await flow.run({ ...context, cdp, browser, browserContextId, log, shot });
     await log("PASS");
     return true;
   } catch (err) {

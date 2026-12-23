@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { describe, it } from "node:test";
-import { fetchAudioQuery } from "../../src/server/voicevox.ts";
-import { portOf } from "../server/http/serve.ts";
+import { fetchAudioQuery } from "../../../scripts/audio/voicevox.ts";
+import { portOf } from "../../server/http/serve.ts";
 
 async function withEngine<T>(body: string, run: (base: string) => Promise<T>): Promise<T> {
   const server = createServer((req, res) => {

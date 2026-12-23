@@ -22,9 +22,9 @@ flowchart LR
   operator[Operator on the host] -->|scripts, app stopped| db[(data/app.db)]
   app --> db
   app -.->|unexpected errors, optional| tracker[Error tracker]
-  app -.->|Talk replies, optional| claude[Anthropic API]
-  app -.->|Talk voice clips, optional| whisper[Whisper server]
-  app -.->|Talk speech, optional| voicevox[VOICEVOX engine]
+  app -.->|opens Talk calls, optional| openai[OpenAI live API]
+  learner <-.->|Talk sound over WebRTC| openai
+  operator -.->|npm run audio| voicevox[VOICEVOX engine]
 ```
 
 ## Parts
@@ -47,10 +47,10 @@ flowchart LR
 | `src/server/auth/` | Passwords, sessions, the sign-in guard, the same-origin check. |
 | `src/server/db/` | The connection, the Drizzle schema and row helpers. |
 | `src/server/seed/` | The curriculum: chapters, units and cards. |
-| `src/server/queue.ts`, `scheduler.ts`, `stats.ts`, `practice.ts`, `progress.ts`, `talk.ts`, `whisper.ts`, `voicevox.ts` | What to study next, FSRS scheduling, statistics, practice decks, map progress, the Talk partner, voice clip transcription, the VOICEVOX engine client for its speech. |
+| `src/server/queue.ts`, `scheduler.ts`, `stats.ts`, `practice.ts`, `progress.ts`, `call.ts` | What to study next, FSRS scheduling, statistics, practice decks, map progress, opening a Talk call with its partner's instructions. |
 | `src/shared/` | Pure logic and the `zod/mini` schemas both sides use. |
-| `src/client/` | The React app: `pages/`, `components/`, `shell/` and `audio/`. Vite builds it into `build/client`. |
-| `scripts/` | Operator scripts, the gates and the documentation check. |
+| `src/client/` | The React app: `pages/`, `components/`, `shell/`, `audio/` and `call/`, which runs a Talk call in the browser. Vite builds it into `build/client`. |
+| `scripts/` | Operator scripts, card recording in `audio/`, the gates and the documentation check. |
 | `drizzle/` | The one migration the database opens with. |
 | `tools/verify/` | The browser drive, one flow file per feature. |
 | `deploy/` | The pull-based deployment for the Mac mini. |
@@ -61,7 +61,7 @@ flowchart LR
 - Code carries no comments. Reasons live in [Why the code is the way it is](explanation/rationale.md).
 - The schema and the migration in `drizzle/` do not change, because the live database opens with them.
 - One process at a time touches `app.db`. Operator scripts run with the app stopped.
-- Data from outside is `unknown` until a schema in `src/shared/` parses it.
+- Data from outside is `unknown` until a schema parses it. Shared schemas live in `src/shared/`.
 - Days are UTC days. The daily cap on new cards and the streak both roll over at UTC midnight.
 - `deploy/`, the Dockerfile's runtime layout and `data/` are off limits to agents.
 
@@ -70,7 +70,7 @@ flowchart LR
 - **Data:** one SQLite file in rollback-journal mode with `synchronous = FULL`, a five-second busy timeout and foreign keys on.
 - **Sign-in:** a random 32-byte session id in an http-only cookie, looked up on the server. Every page except `/login` needs one.
 - **Errors:** an unexpected server error is posted to `ERROR_DSN` when that is set. Nothing is sent otherwise.
-- **Validation:** request bodies and responses are parsed with the schemas in `src/shared/api.ts`, `src/shared/cards.ts` and `src/shared/talk.ts`.
+- **Validation:** request bodies and responses are parsed with the schemas in `src/shared/api.ts`, `src/shared/cards.ts` and `src/shared/call.ts`.
 - **Testing:** unit tests under `test/` use a migrated in-memory database from `test/support/test-db.ts`. The browser drive covers each feature on the running app.
 
 ## Deployment

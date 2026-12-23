@@ -1,0 +1,77 @@
+import { z } from "zod/mini";
+
+const CALL_MINUTES = 30;
+const SILENCE_MINUTES = 2;
+const MINUTE_MS = 60_000;
+
+export const callRequestSchema = z.object({ sdp: z.string().check(z.minLength(1)) });
+
+export const callAnswerSchema = z.object({ sdp: z.string() });
+export type CallAnswer = z.infer<typeof callAnswerSchema>;
+
+export const callFailureSchema = z.object({
+  error: z.enum(["no-key", "no-credit", "unavailable"]),
+});
+export type CallFailure = z.infer<typeof callFailureSchema>["error"];
+
+export type CallEnd = CallFailure | "hung-up" | "time-limit" | "silence" | "lost" | "mic-refused";
+
+export const CALL_END_LINES: Record<CallEnd, string | null> = {
+  "hung-up": null,
+  "time-limit": `A call ends after ${CALL_MINUTES} minutes.`,
+  silence: `Nobody spoke for ${SILENCE_MINUTES} minutes, so the call ended.`,
+  lost: "The connection was lost.",
+  "mic-refused": "The microphone is blocked. Allow it for this site, then call again.",
+  "no-key": "Calls are not set up on this server.",
+  "no-credit": "There is no credit left for calls.",
+  unavailable: "The call could not connect. The service may be down, so try again later.",
+};
+
+export type CallState =
+  | { kind: "ready" }
+  | { kind: "connecting"; muted: boolean }
+  | { kind: "live"; muted: boolean; speaking: boolean; seconds: number }
+  | { kind: "over"; end: CallEnd; seconds: number | null };
+
+export function reachedLimit(call: {
+  now: number;
+  startedAt: number;
+  lastSpokenAt: number;
+}): "time-limit" | "silence" | null {
+  if (call.now - call.startedAt >= CALL_MINUTES * MINUTE_MS) return "time-limit";
+  if (call.now - call.lastSpokenAt >= SILENCE_MINUTES * MINUTE_MS) return "silence";
+  return null;
+}
+
+export function formatCallTime(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+const serviceErrorSchema = z.object({
+  code: z.nullish(z.string()),
+  type: z.nullish(z.string()),
+});
+
+export const serviceFailureSchema = z.object({ error: serviceErrorSchema });
+
+export function meansNoCredit(error: z.infer<typeof serviceErrorSchema>): boolean {
+  return error.code === "insufficient_quota" || error.type === "insufficient_quota";
+}
+
+const callEventSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("session.started") }),
+  z.object({ type: z.literal("session.closed"), reason: z.nullish(z.string()) }),
+  z.object({ type: z.literal("session.input_transcript.delta") }),
+  z.object({ type: z.literal("session.output_transcript.delta") }),
+  z.object({
+    type: z.literal("session.delegation.created"),
+    delegation: z.object({ id: z.string() }),
+  }),
+  z.object({ type: z.literal("error"), error: serviceErrorSchema }),
+]);
+export type CallEvent = z.infer<typeof callEventSchema>;
+
+export function parseCallEvent(text: string): CallEvent | null {
+  const raw: unknown = JSON.parse(text);
+  return callEventSchema.safeParse(raw).data ?? null;
+}

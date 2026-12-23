@@ -20,9 +20,8 @@ export function preload(url: string): HTMLAudioElement {
   return el;
 }
 
-export function play(url: string, onEnded?: () => void): void {
+export function play(url: string): void {
   const el = preload(url);
-  el.onended = onEnded ?? null;
   el.currentTime = 0;
   void el.play().catch(() => {});
 }

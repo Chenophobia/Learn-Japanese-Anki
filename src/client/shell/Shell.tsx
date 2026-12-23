@@ -5,15 +5,7 @@ import { emitRevalidate } from "./revalidate-bus.ts";
 import { revalidationFlags } from "./revalidation-flags.ts";
 import { useRevalidate } from "./useRevalidate.ts";
 
-export function Shell({
-  path,
-  children,
-  fullHeight,
-}: {
-  path: string;
-  children: ReactNode;
-  fullHeight?: boolean;
-}) {
+export function Shell({ path, children }: { path: string; children: ReactNode }) {
   const wasHidden = useRef(false);
   const [revalidateCount, setRevalidateCount] = useState(0);
   useRevalidate(useCallback(() => setRevalidateCount((count) => count + 1), []));
@@ -53,20 +45,6 @@ export function Shell({
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
-
-  if (fullHeight) {
-    return (
-      <div className="flex h-dvh flex-col">
-        <Header path={path} />
-        <main className="mx-auto flex w-full max-w-3xl flex-1 min-h-0 flex-col overflow-y-auto px-4 pt-4 sm:px-6 sm:pt-6">
-          {children}
-        </main>
-        <span data-testid="revalidate-count" className="sr-only">
-          {revalidateCount}
-        </span>
-      </div>
-    );
-  }
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
