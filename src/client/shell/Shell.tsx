@@ -1,8 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { shouldRevalidate } from "../../shared/revalidate.ts";
+import { activityFlags } from "./activity-flags.ts";
 import { Header } from "./Header.tsx";
 import { emitRevalidate } from "./revalidate-bus.ts";
-import { revalidationFlags } from "./revalidation-flags.ts";
 import { useRevalidate } from "./useRevalidate.ts";
 
 export function Shell({ path, children }: { path: string; children: ReactNode }) {
@@ -16,8 +16,8 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
         !shouldRevalidate({
           restoredFromBfcache,
           wasHidden: wasHidden.current,
-          ratingInFlight: revalidationFlags.ratingInFlight,
-          answerRevealed: revalidationFlags.answerRevealed,
+          ratingInFlight: activityFlags.ratingInFlight,
+          answerRevealed: activityFlags.answerRevealed,
         })
       ) {
         return;

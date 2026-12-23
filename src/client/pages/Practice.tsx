@@ -23,18 +23,22 @@ import { BottomActionBar } from "../components/BottomActionBar.tsx";
 import { CardStack } from "../components/CardStack.tsx";
 import { ListeningRound } from "../components/ListeningRound.tsx";
 import { type ModeOption, ModeSwitch } from "../components/ModeSwitch.tsx";
+import { PageStatus } from "../components/PageStatus.tsx";
 import { SentenceRound } from "../components/SentenceRound.tsx";
 import { ShowAnswerButton } from "../components/ShowAnswerButton.tsx";
 import { TopicPicker } from "../components/TopicPicker.tsx";
 import { WeakSpotsToggle } from "../components/WeakSpotsToggle.tsx";
+import { activityFlags } from "../shell/activity-flags.ts";
 import { isActivatableTarget } from "../shell/keyboard.ts";
-import { readJson } from "../shell/readJson.ts";
 import { navigateOnClick } from "../shell/router.ts";
+import { useAuthedJson } from "../shell/useAuthedJson.ts";
 import { useCardReveal } from "../shell/useCardReveal.ts";
 
 const STORAGE_KEY = "learn-japanese:practice-topics";
 
 type PracticeMode = "cards" | "listening" | "sentences";
+
+type PracticeChoice = { topicIds: number[]; weakSpotsOn: boolean; mode: PracticeMode };
 
 const MODE_OPTIONS: readonly ModeOption<PracticeMode>[] = [
   { value: "cards", label: "Cards" },
@@ -58,11 +62,16 @@ function readStoredTopicIds(): number[] {
   return parseTopicSelection(window.localStorage.getItem(STORAGE_KEY) ?? "");
 }
 
-function persistPracticeState(
-  topicIds: readonly number[],
-  weakSpotsOn: boolean,
-  mode: PracticeMode,
-): void {
+function readPracticeChoice(chapters: PracticeData["chapters"]): PracticeChoice {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    topicIds: resolveTopicSelection(params, chapters, readStoredTopicIds()),
+    weakSpotsOn: params.get("weak") === "1",
+    mode: modeFromParam(params.get("mode")),
+  };
+}
+
+function persistPracticeChoice({ topicIds, weakSpotsOn, mode }: PracticeChoice): void {
   const encoded = encodeTopicSelection(topicIds);
   window.localStorage.setItem(STORAGE_KEY, encoded);
   const url = new URL(window.location.href);
@@ -74,10 +83,6 @@ function persistPracticeState(
   if (modeParam) url.searchParams.set("mode", modeParam);
   else url.searchParams.delete("mode");
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
-}
-
-function Loading() {
-  return <p className="text-ink-muted text-sm">Loading…</p>;
 }
 
 function NoPracticeYet() {
@@ -273,9 +278,9 @@ function ListeningBody({
   onWrong: () => void;
   onBackToCards: () => void;
 }) {
-  if (!manifest) return <Loading />;
+  if (!manifest) return <PageStatus retry={null} />;
   if (listeningIds.length === 0) return <NothingToHear onBackToCards={onBackToCards} />;
-  if (!currentItem) return <Loading />;
+  if (!currentItem) return <PageStatus retry={null} />;
   return (
     <>
       <p className="text-ink-muted mb-3 text-sm">{audibleLine(listeningIds.length)}</p>
@@ -309,7 +314,7 @@ function SentenceBody({
 }) {
   if (sentences.length === 0) return <NoSentences />;
   const current = sentences.find((sentence) => sentence.cardId === currentId) ?? null;
-  if (!current) return <Loading />;
+  if (!current) return <PageStatus retry={null} />;
   return (
     <>
       <p className="text-ink-muted mb-3 text-sm">{sentenceCountLine(sentences.length)}</p>
@@ -327,81 +332,54 @@ function SentenceBody({
 }
 
 export function Practice() {
-  const [data, setData] = useState<PracticeData | null>(null);
-  const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
-  const [weakSpotsOn, setWeakSpotsOn] = useState(false);
-  const [mode, setMode] = useState<PracticeMode>("cards");
+  const { data, failed, load } = useAuthedJson("/api/practice", practiceDataSchema);
+  const manifest = useAudioManifest();
+
+  if (!data) return <PageStatus retry={failed ? load : null} />;
+  if (data.chapters.length === 0) return <NoPracticeYet />;
+  return <PracticeSession data={data} manifest={manifest} />;
+}
+
+function PracticeSession({
+  data,
+  manifest,
+}: {
+  data: PracticeData;
+  manifest: AudioManifest | null;
+}) {
+  const [choice, setChoice] = useState(() => readPracticeChoice(data.chapters));
+  const { topicIds: selectedIds, weakSpotsOn, mode } = choice;
   const [turn, setTurn] = useState(0);
   const [deckState, setDeckState] = useState<{ currentId: number; queue: number[] } | null>(null);
   const [autoPlaySound, toggleAutoPlaySound] = useAutoPlaySound();
-  const manifest = useAudioManifest();
+
+  useEffect(() => persistPracticeChoice(choice), [choice]);
 
   useEffect(() => {
-    void fetch("/api/practice").then((res) => {
-      if (res.status === 401) {
-        window.location.href = "/login";
-        return;
-      }
-      void readJson(res, practiceDataSchema).then((loaded) => {
-        const params = new URLSearchParams(window.location.search);
-        const initialTopics = resolveTopicSelection(params, loaded.chapters, readStoredTopicIds());
-        const initialWeak = params.get("weak") === "1";
-        const initialMode = modeFromParam(params.get("mode"));
-        persistPracticeState(initialTopics, initialWeak, initialMode);
-        setData(loaded);
-        setSelectedIds(initialTopics);
-        setWeakSpotsOn(initialWeak);
-        setMode(initialMode);
-      });
-    });
-  }, []);
+    activityFlags.practiceRunning = deckState !== null;
+    return () => {
+      activityFlags.practiceRunning = false;
+    };
+  }, [deckState]);
 
-  const selectTopics = useCallback(
-    (ids: number[]) => {
-      persistPracticeState(ids, weakSpotsOn, mode);
-      setSelectedIds(ids);
-    },
-    [weakSpotsOn, mode],
-  );
+  function change(changed: Partial<PracticeChoice>) {
+    setChoice((before) => ({ ...before, ...changed }));
+  }
 
-  const setWeakSpots = useCallback(
-    (on: boolean) => {
-      if (selectedIds) persistPracticeState(selectedIds, on, mode);
-      setWeakSpotsOn(on);
-    },
-    [selectedIds, mode],
-  );
-
-  const toggleWeakSpots = useCallback(() => {
-    setWeakSpots(!weakSpotsOn);
-  }, [setWeakSpots, weakSpotsOn]);
-
-  const changeMode = useCallback(
-    (nextMode: PracticeMode) => {
-      if (selectedIds) persistPracticeState(selectedIds, weakSpotsOn, nextMode);
-      setMode(nextMode);
-    },
-    [selectedIds, weakSpotsOn],
-  );
-
-  const topicCardIds = useMemo(
-    () => (data && selectedIds ? selectedCardIds(data.cards, selectedIds) : []),
-    [data, selectedIds],
-  );
+  const topicCardIds = useMemo(() => selectedCardIds(data.cards, selectedIds), [data, selectedIds]);
 
   const cardIds = useMemo(
-    () => (data && selectedIds ? cardsInPlay(data.cards, selectedIds, weakSpotsOn) : []),
+    () => cardsInPlay(data.cards, selectedIds, weakSpotsOn),
     [data, selectedIds, weakSpotsOn],
   );
 
   const listeningIds = useMemo(
-    () =>
-      mode === "listening" && data && manifest ? listeningPool(data.cards, manifest, cardIds) : [],
+    () => (mode === "listening" && manifest ? listeningPool(data.cards, manifest, cardIds) : []),
     [mode, data, manifest, cardIds],
   );
 
   const sentenceItems = useMemo(
-    () => (mode === "sentences" && data ? sentencePool(data.cards, cardIds) : []),
+    () => (mode === "sentences" ? sentencePool(data.cards, cardIds) : []),
     [mode, data, cardIds],
   );
 
@@ -433,7 +411,7 @@ export function Practice() {
   }, [activePool]);
 
   const currentItem = useMemo(
-    () => (deckState ? (data?.cards.find((c) => c.cardId === deckState.currentId) ?? null) : null),
+    () => (deckState ? (data.cards.find((c) => c.cardId === deckState.currentId) ?? null) : null),
     [deckState, data],
   );
 
@@ -458,16 +436,12 @@ export function Practice() {
     onAfterReveal,
   });
 
-  if (!data || !selectedIds) return <Loading />;
-
-  if (data.chapters.length === 0) return <NoPracticeYet />;
-
   let body: ReactNode;
   let showingPracticeRound = false;
   if (topicCardIds.length === 0) {
     body = <ChooseATopic />;
   } else if (weakSpotsOn && cardIds.length === 0) {
-    body = <NoWeakSpots onTurnOff={() => setWeakSpots(false)} />;
+    body = <NoWeakSpots onTurnOff={() => change({ weakSpotsOn: false })} />;
   } else if (mode === "listening") {
     body = (
       <ListeningBody
@@ -478,7 +452,7 @@ export function Practice() {
         turn={turn}
         onCorrect={next}
         onWrong={againSoon}
-        onBackToCards={() => changeMode("cards")}
+        onBackToCards={() => change({ mode: "cards" })}
       />
     );
   } else if (mode === "sentences") {
@@ -493,7 +467,7 @@ export function Practice() {
       />
     );
   } else if (!currentItem) {
-    body = <Loading />;
+    body = <PageStatus retry={null} />;
   } else {
     showingPracticeRound = true;
     body = (
@@ -517,14 +491,25 @@ export function Practice() {
     <>
       <div className="short:flex short:items-start short:gap-3">
         <div className="compact:mb-0 mb-3 short:shrink-0">
-          <ModeSwitch value={mode} options={MODE_OPTIONS} onChange={changeMode} />
+          <ModeSwitch
+            value={mode}
+            options={MODE_OPTIONS}
+            onChange={(next) => change({ mode: next })}
+          />
         </div>
         <div className="flex items-start gap-3 short:contents">
           <div className="min-w-0 flex-1">
-            <TopicPicker chapters={data.chapters} selected={selectedIds} onChange={selectTopics} />
+            <TopicPicker
+              chapters={data.chapters}
+              selected={selectedIds}
+              onChange={(topicIds) => change({ topicIds })}
+            />
           </div>
           <div className="compact:pt-0 shrink-0 pt-4">
-            <WeakSpotsToggle on={weakSpotsOn} onToggle={toggleWeakSpots} />
+            <WeakSpotsToggle
+              on={weakSpotsOn}
+              onToggle={() => change({ weakSpotsOn: !weakSpotsOn })}
+            />
           </div>
         </div>
         {showingPracticeRound && (

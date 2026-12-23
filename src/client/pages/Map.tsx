@@ -1,10 +1,12 @@
 import { Fragment } from "react";
 import { type ChapterProgress, mapDataSchema, type UnitProgress } from "../../shared/api.ts";
 import { DisclosureChevron } from "../components/DisclosureChevron.tsx";
+import { PageStatus } from "../components/PageStatus.tsx";
 import { ProgressBar } from "../components/ProgressBar.tsx";
 import { RollingNumber } from "../components/RollingNumber.tsx";
 import { navigateOnClick } from "../shell/router.ts";
 import { useAuthedJson } from "../shell/useAuthedJson.ts";
+import { useRevalidate } from "../shell/useRevalidate.ts";
 
 const TRACK_LABELS: Record<ChapterProgress["kind"], string> = {
   kana: "Alphabet",
@@ -90,9 +92,10 @@ function UnitRow({
 }
 
 export function CourseMap() {
-  const data = useAuthedJson("/api/map", mapDataSchema);
+  const { data, failed, load } = useAuthedJson("/api/map", mapDataSchema);
+  useRevalidate(load);
 
-  if (!data) return <p className="text-ink-muted text-sm">Loading…</p>;
+  if (!data) return <PageStatus retry={failed ? load : null} />;
 
   const { chapters, counts } = data;
   const currentChapterId = chapters.find((chapter) =>

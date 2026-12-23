@@ -17,7 +17,11 @@
 - After 60 s in `asking` the call ends as `mic-unanswered`.
 - `microphoneEnd(error)` in `shared/call.ts` maps the browser's error name to an ending through a table.
   An unlisted name gets its own "did not start" line, not a false "blocked".
-- No `navigator.mediaDevices`: `startCall` ends at once as `no-media`, before it creates anything.
+- No `navigator.mediaDevices`: `startCall` ends at once as `no-media-devices`, before it creates anything.
+
+## Merging main (LJA-33, the page reloads itself)
+- It waits while `callOpen()` is true. That is set on the press, so the microphone question is covered.
+- One conflict, `CHANGELOG.md`: both lines stay. One added check in `tools/verify/flows/update.mjs`.
 
 ## Removed or simplified
 - The `null` deadline and its null check in `tick`.
