@@ -35,9 +35,9 @@ $ node tools/verify/drive.mjs all
 [map] PASS
 [practice] step 1: a fresh user sees "Nothing to practice yet" with a link to /study
 [practice] step 2: the picker lists 3 learned topics under their chapters, each with 2 cards
-[practice] step 3: practice cycled through all 6 cards more than once, shuffled, no immediate repeat (["イ","あ","が","ア","ぎ","い","あ","ア","ぎ","が","い","イ","ぎ"])
-[practice] step 4: "Again soon" on "が" brought it back within six turns
-[practice] step 5a: practice cycled through all 4 cards more than once, shuffled, no immediate repeat (["い","ア","イ","あ","ア","い","あ","イ","あ"])
+[practice] step 3: practice cycled through all 6 cards more than once, shuffled, no immediate repeat (["が","い","イ","ア","ぎ","あ","ア","あ","ぎ","が","い","イ","あ"])
+[practice] step 4: "Again soon" on "ア" brought it back within six turns
+[practice] step 5a: practice cycled through all 4 cards more than once, shuffled, no immediate repeat (["あ","ア","イ","い","イ","ア","い","あ","イ"])
 [practice] step 5: unchecking "Dakuten & handakuten" immediately left 4 cards from 2 topics, and its cards never appeared
 [practice] step 5b: the two-topic choice is carried in the address and survives a reload
 [practice] step 6: at 320px the header fits, Practice is current, and the picker opens without sideways scroll
@@ -50,11 +50,11 @@ $ node tools/verify/drive.mjs all
 [practice-listening] step 2: desktop shows four choices, the "10 cards can be heard" count line, and hides the Japanese until the user answers
 [practice-listening] desktop: a wrong pick stayed at 0 of 1 right
 [practice-listening] step 3: later questions keep playing their recordings on their own too
-[practice-listening] desktop: a correct pick moved the score to 1 of 2 right
+[practice-listening] desktop: a correct pick moved the score to 1 of 5 right
 [practice-listening] step 2: mobile shows four choices, the "10 cards can be heard" count line, and hides the Japanese until the user answers
 [practice-listening] mobile: a wrong pick stayed at 0 of 1 right
 [practice-listening] step 3: later questions keep playing their recordings on their own too
-[practice-listening] mobile: a correct pick moved the score to 1 of 13 right
+[practice-listening] mobile: a correct pick moved the score to 1 of 7 right
 [practice-listening] step 9: user_cards and review_logs were unchanged by Listening ({"userCards":20,"reviewLogs":4})
 [practice-listening] PASS
 [practice-sentences] step 1: a Cards/Listening/Sentences switch is present and Sentences sets mode=sentences in the URL
@@ -190,7 +190,7 @@ $ node tools/verify/drive.mjs all
 [stats] PASS
 [study] step 1: unit "Base 46" shows a New pill and the first card face up (お), counts {"due":0,"newAvailable":9}
 [study] step 3: pressing "1" before the answer is shown does nothing
-[study] step 2: clicking "Show answer" flips the card; the front face is inert and aria-hidden; buttons Again/Hard/Good/Easy show intervals 1m,6m,10m,10d
+[study] step 2: clicking "Show answer" flips the card; the front face is inert and aria-hidden; buttons Again/Hard/Good/Easy show intervals 1m,6m,10m,8d
 [study] step 3: a rating key inside a text field, with a modifier, or on key repeat does nothing
 [study] step 3/4: rating "3" (Good) by keyboard advanced to the next card, counts now {"due":0,"newAvailable":8}
 [study] step 4: clicking a rating button twice in the same tick records exactly one review
@@ -201,21 +201,21 @@ $ node tools/verify/drive.mjs all
 [talk] no real OpenAI was called: a stand-in answers the connection from a second tab
 [talk] done-check 1: /talk shows one Call button and nothing to choose or type
 [talk] done-check 2: one press asks for the microphone, connects, and the partner speaks first
-[talk] LJA-32 1: gathering complete, the offer left 171 ms after the press
-[talk] done-check 3: the partner is heard (level 0.072) with the microphone open (level at the partner 0.001)
-[talk] done-check 3: the learner is heard with no press (level 0.076)
+[talk] LJA-32 1: gathering complete, the offer left 182 ms after the press
+[talk] done-check 3: the partner is heard (level 0.072) with the microphone open (level at the partner 0.002)
+[talk] done-check 3: the learner is heard with no press (level 0.079)
 [talk] done-check 2: the partner answers a second turn with no press
 [talk] done-check 3: Mute stops the learner's sound and Unmute sends it again
 [talk] the partner's hand-over is answered with: do it yourself
 [talk] done-check 9: the screen is asked to stay awake (held: true), no card sound plays
-[talk] done-check 5: hung up in 7 ms, session closed, microphone off, "Call ended. It lasted 0:12."
+[talk] done-check 5: hung up in 10 ms, session closed, microphone off, "Call ended. It lasted 0:11."
 [talk] Hang up and Mute both work while the call is still connecting
-[talk] LJA-32 2: gathering held open, the offer left after 2047 ms and the call reached "Speaking"
-[talk] LJA-32 3: no address after 3 s, nothing sent; the offer left 2 ms after the first one
+[talk] LJA-32 2: gathering held open, the offer left after 2058 ms and the call reached "Speaking"
+[talk] LJA-32 3: no address after 3 s, nothing sent; the offer left 7 ms after the first one
 [talk] LJA-32 3: ten seconds without any address ends the call as unable to connect, microphone off
-[talk] LJA-32 5: hung up during the wait in 16 ms, no offer left afterwards
+[talk] LJA-32 5: hung up during the wait in 12 ms, no offer left afterwards
 [talk] LJA-32 4: the stand-in refuses an offer with no a=candidate line, status 400
-[talk] LJA-34 1 and 2: the question line showed after 517 ms, then "Connecting…"
+[talk] LJA-34 1 and 2: the question line showed after 526 ms, then "Connecting…"
 [talk] LJA-34 2: with permission given the statuses were ["Connecting…","Listening","Speaking"]
 [talk] LJA-34 6: Hang up works during the question, and a later grant is switched off
 [talk] LJA-34 3: after 60 s the page says "The microphone was not allowed. Press Call again and choose Allow when your browser asks."
@@ -237,6 +237,48 @@ $ node tools/verify/drive.mjs all
 [talk] done-check 5: signing out ends the call
 [talk] done-check 7: with no key on the server, the page says so
 [talk] PASS
-drive: 18 flow(s) passed
+[update] point 6: / with /api/map answering 404: the line and Try again, which brings the page back
+[update] point 6: / with /api/map answering a web page: the line and Try again, which brings the page back
+[update] point 6: / with /api/map without a network: the line and Try again, which brings the page back
+[update] point 6: / with /api/map answering another shape: the line and Try again, which brings the page back
+[update] point 6: /study with /api/study answering 404: the line and Try again, which brings the page back
+[update] point 6: /study with /api/study answering a web page: the line and Try again, which brings the page back
+[update] point 6: /study with /api/study without a network: the line and Try again, which brings the page back
+[update] point 6: /study with /api/study answering another shape: the line and Try again, which brings the page back
+[update] point 6: /practice with /api/practice answering 404: the line and Try again, which brings the page back
+[update] point 6: /practice with /api/practice answering a web page: the line and Try again, which brings the page back
+[update] point 6: /practice with /api/practice without a network: the line and Try again, which brings the page back
+[update] point 6: /practice with /api/practice answering another shape: the line and Try again, which brings the page back
+[update] point 6: /stats with /api/stats answering 404: the line and Try again, which brings the page back
+[update] point 6: /stats with /api/stats answering a web page: the line and Try again, which brings the page back
+[update] point 6: /stats with /api/stats without a network: the line and Try again, which brings the page back
+[update] point 6: /stats with /api/stats answering another shape: the line and Try again, which brings the page back
+[update] point 6: an address that never answers ends in the line too, after 15 s
+[update] point 6: what is already on the page stays when a later load fails
+[update] point 7: 320x568 light: fits, button 115.984375x48
+[update] point 7: 390x844 light: fits, button 115.984375x48
+[update] point 7: 844x390 light: fits, button 115.984375x48
+[update] point 7: 820x1180 light: fits, button 115.984375x48
+[update] point 7: 1180x820 light: fits, button 115.984375x48
+[update] point 7: 320x568 dark: fits, button 115.984375x48
+[update] point 7: 390x844 dark: fits, button 115.984375x48
+[update] point 7: 844x390 dark: fits, button 115.984375x48
+[update] point 7: 820x1180 dark: fits, button 115.984375x48
+[update] point 7: 1180x820 dark: fits, button 115.984375x48
+[update] point 4: an untouched page asked nothing in 5000 ms
+[update] point 4: the same version reloads nothing, on the front and on another page
+[update] point 1: coming to the front loads the new version at /stats in 54 ms
+[update] point 1: going to Study loads the new version at /study in 54 ms
+[update] point 2: a shown answer and its rating hold it; then it moves in 113 ms
+[update] point 2: a rating still on its way after leaving Study is kept, then it moves
+[update] point 2: it asks again after waiting, so it never reloads without a network
+[update] point 2: a practice round holds it; leaving Practice moves in 51 ms
+[update] point 1: going to Practice loads the new version at /practice in 62 ms
+[update] point 2: a call holds it, asking, connecting and live; hanging up moves in 104 ms
+[update] point 3: a difference that survives the reload causes exactly one reload
+[update] point 3: the version after that is loaded again
+[update] point 6: an answer of 401 still leads to the login page
+[update] PASS
+drive: 19 flow(s) passed
 
 exit 0
