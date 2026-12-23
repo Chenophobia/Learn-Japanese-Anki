@@ -18,6 +18,16 @@ const PARTNER_GUIDE = [
   "Keep your turns short: one or two sentences, usually ending in an easy question.",
   "When the learner speaks English, says they don't understand, or seems stuck, explain briefly in English and then go back to Japanese.",
   "When the learner makes a mistake, correct it by saying the line back correctly, then carry on.",
+].join("\n");
+
+const POLICIES = [
+  "Backchannel policy:",
+  "While the learner is talking, stay quiet apart from a short はい or うん now and then.",
+  "Interruption policy:",
+  "Stop speaking at once when the learner talks, even in the middle of a sentence.",
+  "Listen until they finish.",
+  "Answer their latest request and do not pick up the old answer again.",
+  "Delegation policy:",
   "Never hand work to a backend. Answer everything yourself.",
 ].join("\n");
 
@@ -49,16 +59,15 @@ export function studiedWords(db: Db, userId: number): string[] {
 }
 
 export function callInstructions(words: readonly string[]): string {
-  if (words.length === 0) return PARTNER_GUIDE;
-  let text = `${PARTNER_GUIDE}\n${WORDS_HEADING}`;
-  let bytes = Buffer.byteLength(text);
+  let text = words.length === 0 ? PARTNER_GUIDE : `${PARTNER_GUIDE}\n${WORDS_HEADING}`;
+  let bytes = Buffer.byteLength(`${text}\n${POLICIES}`);
   for (const word of words) {
     const entry = ` ${word},`;
     bytes += Buffer.byteLength(entry);
     if (bytes > MAX_INSTRUCTION_BYTES) break;
     text += entry;
   }
-  return text;
+  return `${text}\n${POLICIES}`;
 }
 
 function sessionRequest(sdp: string, words: readonly string[]) {

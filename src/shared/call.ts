@@ -14,13 +14,21 @@ export const callFailureSchema = z.object({
 });
 export type CallFailure = z.infer<typeof callFailureSchema>["error"];
 
-export type CallEnd = CallFailure | "hung-up" | "time-limit" | "silence" | "lost" | "mic-refused";
+export type CallEnd =
+  | CallFailure
+  | "hung-up"
+  | "time-limit"
+  | "silence"
+  | "lost"
+  | "stopped"
+  | "mic-refused";
 
 export const CALL_END_LINES: Record<CallEnd, string | null> = {
   "hung-up": null,
   "time-limit": `A call ends after ${CALL_MINUTES} minutes.`,
   silence: `Nobody spoke for ${SILENCE_MINUTES} minutes, so the call ended.`,
   lost: "The connection was lost.",
+  stopped: "The call service stopped the call.",
   "mic-refused": "The microphone is blocked. Allow it for this site, then call again.",
   "no-key": "Calls are not set up on this server.",
   "no-credit": "There is no credit left for calls.",
@@ -54,8 +62,17 @@ const serviceErrorSchema = z.object({
 
 export const serviceFailureSchema = z.object({ error: serviceErrorSchema });
 
+const NO_CREDIT_CODES = new Set([
+  "insufficient_quota",
+  "credit_balance_exhausted",
+  "organization_spend_limit_exceeded",
+  "project_spend_limit_exceeded",
+  "api_key_spend_limit_exceeded",
+  "organization_usage_limit_exceeded",
+]);
+
 export function meansNoCredit(error: z.infer<typeof serviceErrorSchema>): boolean {
-  return error.code === "insufficient_quota" || error.type === "insufficient_quota";
+  return NO_CREDIT_CODES.has(error.code ?? "") || error.type === "insufficient_quota";
 }
 
 const callEventSchema = z.discriminatedUnion("type", [
@@ -72,6 +89,10 @@ const callEventSchema = z.discriminatedUnion("type", [
 export type CallEvent = z.infer<typeof callEventSchema>;
 
 export function parseCallEvent(text: string): CallEvent | null {
-  const raw: unknown = JSON.parse(text);
-  return callEventSchema.safeParse(raw).data ?? null;
+  try {
+    const raw: unknown = JSON.parse(text);
+    return callEventSchema.safeParse(raw).data ?? null;
+  } catch {
+    return null;
+  }
 }

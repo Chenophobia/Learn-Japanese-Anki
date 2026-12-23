@@ -90,7 +90,9 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **The browser talks to OpenAI directly; the server only opens the call.** The server swaps the browser's connection offer for an answer, so the key stays on the server and no sound passes through it. Nothing about a call is stored, and a failure logs only its status and error code, because the service's messages can repeat part of the key.
 - **Everything that ends a call goes through one `end(reason)` in `liveCall.ts`.** It turns the microphone off first and only then says goodbye to the service, and it does nothing the second time. A microphone that is granted after the call has ended is turned off at once.
 - **Pressing Call asks for the microphone and plays an empty stream in the same step.** An iPhone allows both only from a tap, and the partner's sound arrives seconds later, when the tap no longer counts.
-- **The 20 seconds a call gets to connect start after the microphone is allowed**, so reading the browser's question does not use them up.
+- **The offer is sent only after the browser has gathered all its addresses**, because the service is given one description and no addresses afterwards. Gathering gets 10 seconds.
+- **The 20 seconds a call gets to connect start when the offer is sent**, so neither reading the browser's question nor gathering uses them up.
+- **The studied words sit before the three policy headings.** The service's prompting guide asks for those headings, and words placed after them would read as part of the last policy.
 - **One timer checks every limit against the clock.** Browsers slow timers down on a hidden page, so counting ticks would let a call run past its limit.
 - **The studied words are cut by bytes, not tokens.** The service allows 16,384 tokens and no token is smaller than a byte, so 16,384 bytes always fit without a tokenizer. The most recently reviewed words come first, so the oldest are dropped.
 - **A task the partner hands over is handed straight back.** Leaving `delegation` out of the session still lets the model hand work to the app, and it would then wait for an answer that never comes.

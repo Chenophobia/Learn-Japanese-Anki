@@ -117,7 +117,10 @@ describe("POST /api/talk/call", () => {
     const [, backchannel = "", interruption = "", delegation = ""] = session.instructions.split(
       /^(?:Backchannel|Interruption|Delegation) policy:\n/m,
     );
-    assert.match(session.instructions, /Backchannel policy:[^]*Interruption policy:[^]*Delegation/);
+    assert.match(
+      session.instructions,
+      /Backchannel policy:[\s\S]*Interruption policy:[\s\S]*Delegation/,
+    );
     assert.match(backchannel, /\S/);
     for (const rule of [
       /Stop speaking at once when the learner talks, even in the middle of a sentence\./,
