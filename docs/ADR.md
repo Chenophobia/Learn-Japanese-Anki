@@ -2,6 +2,16 @@
 
 What each merged ticket did, newest first.
 
+## LJA-34: Talk says when it is waiting for the microphone
+
+Merged: 2026-12-23 · Short name: Microphone hint in Talk · Version: fix · Pull request: #27
+
+When the browser still needs your permission for the microphone, Talk now says so instead of only showing "Connecting…".
+
+- Talk asks you to allow the microphone after half a second without an answer, gives up after 60 seconds, and switches off a microphone that is allowed later.
+- Each microphone problem has its own line with what to do, and an unknown cause says that the microphone did not start instead of calling it blocked.
+- On small phones the cards have tighter spacing, so a meaning that needs two lines can be read whole without smaller text.
+
 ## LJA-33: A page that was left open moves to the new version by itself
 
 Merged: 2026-12-23 · Short name: Open pages update themselves · Version: fix · Pull request: #28

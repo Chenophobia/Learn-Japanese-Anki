@@ -21,7 +21,12 @@ export type CallEnd =
   | "silence"
   | "lost"
   | "stopped"
-  | "mic-refused";
+  | "mic-refused"
+  | "mic-missing"
+  | "mic-busy"
+  | "mic-failed"
+  | "mic-unanswered"
+  | "no-media-devices";
 
 export const CALL_END_LINES: Record<CallEnd, string | null> = {
   "hung-up": null,
@@ -30,13 +35,32 @@ export const CALL_END_LINES: Record<CallEnd, string | null> = {
   lost: "The connection was lost.",
   stopped: "The call service stopped the call.",
   "mic-refused": "The microphone is blocked. Allow it for this site, then call again.",
+  "mic-missing": "No microphone was found. Connect one, then call again.",
+  "mic-busy": "Another program is using the microphone. Close it, then call again.",
+  "mic-failed": "The microphone did not start. Check that it works, then call again.",
+  "mic-unanswered":
+    "The microphone was not allowed. Press Call again and choose Allow when your browser asks.",
+  "no-media-devices":
+    "This browser cannot use a microphone here. Open this page in Chrome, Edge or Safari.",
   "no-key": "Calls are not set up on this server.",
   "no-credit": "There is no credit left for calls.",
   unavailable: "The call could not connect. The service may be down, so try again later.",
 };
 
+const MICROPHONE_ENDS = new Map<string, CallEnd>([
+  ["NotAllowedError", "mic-refused"],
+  ["NotFoundError", "mic-missing"],
+  ["NotReadableError", "mic-busy"],
+]);
+
+export function microphoneEnd(error: unknown): CallEnd {
+  const name = error instanceof Error ? error.name : "";
+  return MICROPHONE_ENDS.get(name) ?? "mic-failed";
+}
+
 export type CallState =
   | { kind: "ready" }
+  | { kind: "asking"; muted: boolean }
   | { kind: "connecting"; muted: boolean }
   | { kind: "live"; muted: boolean; speaking: boolean; seconds: number }
   | { kind: "over"; end: CallEnd; seconds: number | null };

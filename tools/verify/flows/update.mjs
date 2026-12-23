@@ -9,6 +9,7 @@ import { reviewLogs, users } from "../../../src/server/db/schema.ts";
 import { nextQueueItem, recordReview } from "../../../src/server/queue.ts";
 import { Rating } from "../../../src/server/scheduler.ts";
 import {
+  ASKING,
   assertTrue,
   CALL,
   click,
@@ -397,10 +398,14 @@ async function checkPracticeHolds(context) {
 async function checkCallHolds(context, standIn) {
   const { cdp, app, log } = context;
   await openTalk(cdp, app.base);
-  await cdp.evalExpr("void (callProbe.hideAddresses = true)");
+  await cdp.evalExpr("void (callProbe.hideAddresses = callProbe.holdMicrophone = true)");
   await click(cdp, CALL.start);
-  await waitForStatus(cdp, "Connecting…");
+  await waitForStatus(cdp, ASKING);
   const next = await deploy(app);
+  await comeToFront(cdp);
+  await assertStays(context, "an unanswered microphone question");
+  await cdp.evalExpr("callProbe.answerMicrophone()");
+  await waitForStatus(cdp, "Connecting…");
   await comeToFront(cdp);
   await assertStays(context, "a call that connects");
   await waitForStatus(cdp, "Connecting…");
@@ -422,7 +427,7 @@ async function checkCallHolds(context, standIn) {
     "the call was cut off before its goodbye",
     events,
   );
-  await log(`point 2: a call holds it, connecting and live; hanging up moves in ${moved}`);
+  await log(`point 2: a call holds it, asking, connecting and live; hanging up moves in ${moved}`);
 }
 
 async function checkNoLoop(context) {

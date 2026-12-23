@@ -1,4 +1,5 @@
 import {
+  ASKING,
   assertTrue,
   CALL,
   click,
@@ -112,6 +113,39 @@ async function checkEverySize({ cdp, log, shot }, stateName, required, beforeEac
   );
 }
 
+async function checkMicrophoneLines(context) {
+  const { cdp } = context;
+  const press = async () => {
+    await cdp.evalExpr("void (callProbe.holdMicrophone = true)");
+    await click(cdp, CALL.start);
+    await waitForStatus(cdp, ASKING, 1000);
+  };
+  const ended = async (stateName) => {
+    await waitForPresent(cdp, CALL.line, `the ${stateName} line`);
+    await checkEverySize(context, stateName, [CALL.start, CALL.line]);
+  };
+
+  await press();
+  await checkEverySize(context, "asking", [CALL.status, CALL.time, CALL.mute, CALL.hangup]);
+  await skipTime(cdp, 60_000);
+  await ended("unanswered");
+
+  for (const [name, stateName] of [
+    ["NotAllowedError", "refused"],
+    ["NotFoundError", "not-found"],
+    ["NotReadableError", "in-use"],
+    ["AbortError", "not-started"],
+  ]) {
+    await press();
+    await cdp.evalExpr(`callProbe.failMicrophone("${name}")`);
+    await ended(stateName);
+  }
+
+  await cdp.evalExpr("void (callProbe.noMediaDevices = true)");
+  await click(cdp, CALL.start);
+  await ended("no-media-devices");
+}
+
 export async function run(context) {
   const { cdp, log } = context;
   await log("no real OpenAI was called: a stand-in answers the connection from a second tab");
@@ -128,5 +162,6 @@ export async function run(context) {
     await skipTime(cdp, 125_000);
     await waitForPresent(cdp, CALL.line, "the call ended by itself");
     await checkEverySize(context, "after", [CALL.start, CALL.length, CALL.line]);
+    await checkMicrophoneLines(context);
   });
 }

@@ -6,7 +6,7 @@ import { ReadingLine } from "./ReadingLine.tsx";
 const FACE =
   "col-start-1 row-start-1 flex min-h-11 flex-col items-center gap-6 " +
   "[justify-content:safe_center] short:gap-2 overflow-y-auto rounded-2xl border border-hairline " +
-  "bg-surface p-[clamp(0.5rem,2.5dvh,2.5rem)] text-center " +
+  "bg-surface p-[clamp(0.5rem,2.5dvh,2.5rem)] compact:p-2 text-center " +
   "[backface-visibility:hidden] [-webkit-backface-visibility:hidden]";
 
 export function FrontFace({ faces }: { faces: CardFaces }) {
@@ -167,7 +167,7 @@ export function StudyCard({
           inert={!revealed}
           aria-hidden={!revealed}
         >
-          <div className="max-w-md space-y-2">
+          <div className="compact:space-y-0 max-w-md space-y-2">
             <BackFace faces={faces} audio={audio} />
             {extraBack}
           </div>

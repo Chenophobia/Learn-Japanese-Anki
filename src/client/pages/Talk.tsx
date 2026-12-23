@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { CALL_END_LINES, type CallState, formatCallTime } from "../../shared/call.ts";
 import { endActiveCall, setCallMuted, startCall } from "../call/liveCall.ts";
 
-type CallOn = Extract<CallState, { kind: "connecting" | "live" }>;
+type CallOn = Exclude<CallState, { kind: "ready" | "over" }>;
 type CallOver = Extract<CallState, { kind: "over" }>;
 
 const CALL_BUTTON =
   "focus-visible:ring-accent focus-visible:ring-offset-paper short:min-h-12 min-h-16 rounded-lg px-4 text-lg font-medium transition-[opacity,transform] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97]";
 
 function statusOf(state: CallOn): string {
+  if (state.kind === "asking") return "Allow the microphone to start the call";
   if (state.kind === "connecting") return "Connecting…";
   if (state.speaking) return "Speaking";
   return state.muted ? "Muted" : "Listening";
@@ -18,7 +19,11 @@ function OnCall({ state }: { state: CallOn }) {
   return (
     <>
       <div>
-        <p data-testid="call-status" aria-live="polite" className="text-ink text-2xl font-medium">
+        <p
+          data-testid="call-status"
+          aria-live="polite"
+          className="text-ink text-2xl font-medium text-balance"
+        >
           {statusOf(state)}
         </p>
         <p data-testid="call-time" className="text-ink-muted text-xl tabular-nums">
@@ -50,7 +55,7 @@ function OnCall({ state }: { state: CallOn }) {
 function CallSummary({ state }: { state: CallOver }) {
   const line = CALL_END_LINES[state.end];
   return (
-    <div role="status" className="text-ink">
+    <div role="status" className="text-ink text-balance">
       {state.seconds !== null && (
         <p data-testid="call-length">Call ended. It lasted {formatCallTime(state.seconds)}.</p>
       )}
@@ -79,7 +84,7 @@ export function Talk() {
       <h1 className="text-ink text-2xl font-semibold">Talk</h1>
       <p className="text-ink-muted mt-1 text-sm">Call your partner and talk in Japanese.</p>
       <div className="short:gap-3 short:py-2 flex flex-1 flex-col items-center justify-center gap-8 py-6 text-center">
-        {state.kind === "connecting" || state.kind === "live" ? (
+        {state.kind !== "ready" && state.kind !== "over" ? (
           <OnCall state={state} />
         ) : (
           <>

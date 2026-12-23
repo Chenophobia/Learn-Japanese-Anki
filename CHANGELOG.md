@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Talk now asks you to allow the microphone instead of waiting on "Connecting…", and gives up after 60 seconds without an answer. A missing microphone, one another program is using, one that does not start and a browser that offers none each show their own line with what to do. On a 320px-wide phone, a card meaning that wraps to two lines now stays inside the card. (LJA-34)
 - A page you left open now loads a new version by itself when you come back to it or change page. It waits for a call, a rating, a shown Study answer or a Practice round. A page opened before this release needs one last reload by hand. Map, Study, Practice and Stats now offer Try again when they cannot load, instead of showing Loading for ever. (LJA-33)
 - One slow network connection, such as a VPN, no longer holds up a Talk call or makes it fail. After 2 seconds the call goes ahead with the network addresses found so far. (LJA-32)
 - A Talk call now sends the voice service your network addresses, so that it can connect. Your partner is told to stop when you talk over it. A reached spend or usage limit shows the no-credit line, and a call the service stops says so. (LJA-31)

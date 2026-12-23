@@ -5,6 +5,7 @@ import {
   callAnswerSchema,
   callFailureSchema,
   meansNoCredit,
+  microphoneEnd,
   parseCallEvent,
   reachedLimit,
 } from "../../shared/call.ts";
@@ -16,7 +17,8 @@ type ActiveCall = {
 };
 
 type Phase =
-  | { kind: "connecting"; deadline: number | null }
+  | { kind: "asking"; pressedAt: number }
+  | { kind: "connecting"; deadline: number }
   | { kind: "live"; startedAt: number; lastSpokenAt: number; partnerSpokeAt: number | null }
   | { kind: "over"; closed: Promise<void> };
 
@@ -24,6 +26,8 @@ type Answer = { kind: "answer"; sdp: string } | { kind: "refused"; end: CallEnd 
 
 const TICK_MS = 250;
 const SPEAKING_MS = 1500;
+const QUESTION_LINE_AFTER_MS = 500;
+const ANSWER_WAIT_MS = 60_000;
 const GATHERING_WAIT_MS = 2000;
 const FIRST_ADDRESS_TIMEOUT_MS = 10_000;
 const START_TIMEOUT_MS = 20_000;
@@ -97,12 +101,17 @@ export function startCall({
 }): void {
   void endActiveCall();
 
+  if (!navigator.mediaDevices) {
+    onState({ kind: "over", end: "no-media-devices", seconds: null });
+    return;
+  }
+
   const microphone = openMicrophone();
   playStream(audio, new MediaStream());
 
   const peer = new RTCPeerConnection();
   const channel = peer.createDataChannel("oai-events");
-  let phase: Phase = { kind: "connecting", deadline: null };
+  let phase: Phase = { kind: "asking", pressedAt: Date.now() };
   let tracks: MediaStreamTrack[] = [];
   let muted = false;
   let disconnectedAt: number | null = null;
@@ -113,18 +122,27 @@ export function startCall({
     return phase.kind === "over";
   }
 
+  function stateAt(now: number, current: Exclude<Phase, { kind: "over" }>): CallState {
+    switch (current.kind) {
+      case "asking": {
+        const unanswered = now - current.pressedAt >= QUESTION_LINE_AFTER_MS;
+        return { kind: unanswered ? "asking" : "connecting", muted };
+      }
+      case "connecting":
+        return { kind: "connecting", muted };
+      case "live":
+        return {
+          kind: "live",
+          muted,
+          speaking: current.partnerSpokeAt !== null && now - current.partnerSpokeAt < SPEAKING_MS,
+          seconds: Math.floor((now - current.startedAt) / 1000),
+        };
+    }
+  }
+
   function publish(): void {
     if (phase.kind === "over") return;
-    const now = Date.now();
-    const state: CallState =
-      phase.kind === "connecting"
-        ? { kind: "connecting", muted }
-        : {
-            kind: "live",
-            muted,
-            speaking: phase.partnerSpokeAt !== null && now - phase.partnerSpokeAt < SPEAKING_MS,
-            seconds: Math.floor((now - phase.startedAt) / 1000),
-          };
+    const state = stateAt(Date.now(), phase);
     const key = JSON.stringify(state);
     if (key === published) return;
     published = key;
@@ -202,8 +220,13 @@ export function startCall({
       endBroken();
       return;
     }
+    if (phase.kind === "asking") {
+      if (now - phase.pressedAt >= ANSWER_WAIT_MS) void end("mic-unanswered");
+      else publish();
+      return;
+    }
     if (phase.kind === "connecting") {
-      if (phase.deadline !== null && now >= phase.deadline) endBroken();
+      if (now >= phase.deadline) endBroken();
       return;
     }
     const limit = phase.kind === "live" ? reachedLimit({ now, ...phase }) : null;
@@ -255,21 +278,22 @@ export function startCall({
   }
 
   async function connect(): Promise<void> {
-    const stream = await microphone.catch(() => null);
-    if (stream === null) {
-      void end("mic-refused");
-      return;
-    }
+    const stream = await microphone.catch((error: unknown) => {
+      void end(microphoneEnd(error));
+      return null;
+    });
+    if (stream === null) return;
     tracks = stream.getTracks();
     if (isOver()) {
       stopMicrophone();
       return;
     }
+    phase = { kind: "connecting", deadline: Date.now() + FIRST_ADDRESS_TIMEOUT_MS };
+    publish();
     applyMute();
     for (const track of tracks) peer.addTrack(track, stream);
     await peer.setLocalDescription();
     if (isOver()) return;
-    phase = { kind: "connecting", deadline: Date.now() + FIRST_ADDRESS_TIMEOUT_MS };
     const offer = await offerToSend(peer);
     if (isOver()) return;
     phase = { kind: "connecting", deadline: Date.now() + START_TIMEOUT_MS };
