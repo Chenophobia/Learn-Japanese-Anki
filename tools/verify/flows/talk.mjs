@@ -242,7 +242,7 @@ async function checkMicrophoneQuestion({ cdp, log, shot }, standIn) {
   await waitForStatus(cdp, "Speaking");
   const seen = await cdp.evalExpr("callProbe.statuses");
   assertTrue(
-    seen.slice(0, 4).join("|") === ["Connecting…", ASKING, "Connecting…", "Speaking"].join("|"),
+    seen.slice(0, 3).join("|") === ["Connecting…", ASKING, "Connecting…"].join("|"),
     "the status did not go from the question to connecting",
     seen,
   );

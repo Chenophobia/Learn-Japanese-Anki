@@ -4,6 +4,7 @@ import {
   CALL_END_LINES,
   formatCallTime,
   meansNoCredit,
+  microphoneEnd,
   parseCallEvent,
   reachedLimit,
 } from "../../src/shared/call.ts";
@@ -26,6 +27,21 @@ describe("reachedLimit", () => {
       reachedLimit({ now: 5 * MINUTE, startedAt: 0, lastSpokenAt: 3 * MINUTE }),
       "silence",
     );
+  });
+});
+
+describe("microphoneEnd", () => {
+  it("gives each cause the browser names its own ending", () => {
+    const names = ["NotAllowedError", "NotFoundError", "NotReadableError"];
+    assert.deepEqual(
+      names.map((name) => microphoneEnd(new DOMException("", name))),
+      ["mic-refused", "mic-missing", "mic-busy"],
+    );
+  });
+
+  it("does not call a microphone blocked when the cause is something else", () => {
+    assert.equal(microphoneEnd(new DOMException("", "AbortError")), "mic-failed");
+    assert.equal(microphoneEnd("broken"), "mic-failed");
   });
 });
 

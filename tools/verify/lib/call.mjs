@@ -96,8 +96,8 @@ function installProbe() {
     noMediaDevices: false,
     held: [],
     statuses: [],
-    answerMicrophone: () => probe.held.shift().answer(),
-    failMicrophone: (name) => probe.held.shift().fail(new DOMException("held", name)),
+    answerMicrophone: () => probe.held.pop().answer(),
+    failMicrophone: (name) => probe.held.pop().fail(new DOMException("held", name)),
     peersWithHiddenAddresses: new Set(),
     showAddresses: () => {
       probe.hideAddresses = false;
