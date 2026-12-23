@@ -67,4 +67,4 @@ Sign in and open the map. It shows the changed chapters and units, with no progr
 
 ## If it fails
 
-Stop the app, copy the backup over `data/app.db` and start the app. The database is back to where it was before the confirmed run. Then start the update agent.
+[Stop the update agent](../runbook.md#stop-and-start-the-update-agent) and the app, copy the backup over `data/app.db`, then start both. The database is back to where it was before the confirmed run.

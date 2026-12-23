@@ -27,7 +27,7 @@ Add an account to the deployed app. There is no sign-up page, so this is the onl
    docker compose -f deploy/compose.yml stop
    ```
 
-1. Run the script with the username and password in the environment. This keeps the password out of the shell history.
+1. Run the script with the username and password in the environment. Your shell history can keep this command, password included.
 
    ```sh
    docker compose -f deploy/compose.yml run --rm \

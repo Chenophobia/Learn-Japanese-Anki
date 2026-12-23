@@ -25,7 +25,7 @@ Browser --HTTPS--> Cloudflare --Tunnel--> cloudflared on the host
 
 Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunnel and nginx settings live on the host, not in this repository. The tunnel's ingress rule for the app points at the port nginx listens on, above the catch-all rule.
 
-On the host, run every command from the folder that holds `deploy/`, `data/` and `.env`. Each Compose command names `deploy/compose.yml`, so it uses the registry image. Without `-f`, Compose reads `docker-compose.yml` and builds the checkout in that folder, which can be older than the deployed app.
+On the host, run every command from the folder that holds `deploy/`, `data/` and `.env`. Each Compose command for the deployed app names `deploy/compose.yml`, so it never builds that folder's checkout. Without `-f`, Compose reads `docker-compose.yml` and builds the checkout in that folder, which can be older than the deployed app.
 
 ## Dependencies
 
@@ -69,7 +69,7 @@ sed "s|__REPO__|$PWD|g" deploy/com.chenophobia.learn-japanese.update.plist > ~/L
 
 Create `data/` yourself before the first start. The container runs as root, and a folder Compose creates is owned by root. Then start the agent, with the second command in [Stop and start the update agent](#stop-and-start-the-update-agent).
 
-To build on the host on purpose, first stop the agent, or it puts the registry image back. This command replaces the deployed image with whatever code is in that checkout, and that code runs on the live database. The other commands on these pages still use the registry image.
+To build on the host on purpose, first stop the agent, or it puts the registry image back. This command replaces the deployed image with whatever code is in that checkout, and that code runs on the live database. A `run` command in a guide still uses the registry image, not this build.
 
 ```sh
 docker compose up -d --build
