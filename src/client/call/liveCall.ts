@@ -1,0 +1,283 @@
+import {
+  type CallEnd,
+  type CallEvent,
+  type CallState,
+  callAnswerSchema,
+  callFailureSchema,
+  meansNoCredit,
+  parseCallEvent,
+  reachedLimit,
+} from "../../shared/call.ts";
+import { readJson } from "../shell/readJson.ts";
+
+type ActiveCall = {
+  end: (reason: CallEnd) => Promise<void>;
+  setMuted: (muted: boolean) => void;
+};
+
+type Phase =
+  | { kind: "connecting"; offeredAt: number | null }
+  | { kind: "live"; startedAt: number; lastSpokenAt: number; partnerSpokeAt: number | null }
+  | { kind: "over"; closed: Promise<void> };
+
+type Answer = { kind: "answer"; sdp: string } | { kind: "refused"; end: CallEnd };
+
+const TICK_MS = 250;
+const SPEAKING_MS = 1500;
+const START_TIMEOUT_MS = 20_000;
+const DISCONNECTED_MS = 5000;
+const CLOSE_WAIT_MS = 1500;
+const ANSWER_YOURSELF = "Do not hand this over. Answer the learner yourself, right now.";
+
+let active: ActiveCall | null = null;
+
+export async function endActiveCall(): Promise<void> {
+  await active?.end("hung-up");
+}
+
+export function setCallMuted(muted: boolean): void {
+  active?.setMuted(muted);
+}
+
+async function openMicrophone(): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+}
+
+function playStream(audio: HTMLAudioElement, stream: MediaStream): void {
+  audio.srcObject = stream;
+  void audio.play().catch(() => {});
+}
+
+async function requestAnswer(sdp: string): Promise<Answer> {
+  const res = await fetch("/api/talk/call", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ sdp }),
+  });
+  if (res.status === 401) {
+    window.location.href = "/login";
+    return { kind: "refused", end: "hung-up" };
+  }
+  if (!res.ok) return { kind: "refused", end: (await readJson(res, callFailureSchema)).error };
+  return { kind: "answer", sdp: (await readJson(res, callAnswerSchema)).sdp };
+}
+
+export function startCall({
+  audio,
+  onState,
+}: {
+  audio: HTMLAudioElement;
+  onState: (state: CallState) => void;
+}): void {
+  void endActiveCall();
+
+  const microphone = openMicrophone();
+  playStream(audio, new MediaStream());
+
+  const peer = new RTCPeerConnection();
+  const channel = peer.createDataChannel("oai-events");
+  let phase: Phase = { kind: "connecting", offeredAt: null };
+  let tracks: MediaStreamTrack[] = [];
+  let muted = false;
+  let disconnectedAt: number | null = null;
+  let screenLock: WakeLockSentinel | null = null;
+  let published = "";
+
+  function isOver(): boolean {
+    return phase.kind === "over";
+  }
+
+  function publish(): void {
+    if (phase.kind === "over") return;
+    const now = Date.now();
+    const state: CallState =
+      phase.kind === "connecting"
+        ? { kind: "connecting", muted }
+        : {
+            kind: "live",
+            muted,
+            speaking: phase.partnerSpokeAt !== null && now - phase.partnerSpokeAt < SPEAKING_MS,
+            seconds: Math.floor((now - phase.startedAt) / 1000),
+          };
+    const key = JSON.stringify(state);
+    if (key === published) return;
+    published = key;
+    onState(state);
+  }
+
+  function send(event: object): void {
+    if (channel.readyState === "open") channel.send(JSON.stringify(event));
+  }
+
+  async function closeSession(): Promise<void> {
+    if (channel.readyState === "open") {
+      const closed = new Promise<void>((resolve) => {
+        channel.addEventListener("close", () => resolve());
+        channel.addEventListener("message", (message) => {
+          if (parseCallEvent(String(message.data))?.type === "session.closed") resolve();
+        });
+        window.setTimeout(resolve, CLOSE_WAIT_MS);
+      });
+      send({ type: "session.close" });
+      await closed;
+    }
+    peer.close();
+  }
+
+  function applyMute(): void {
+    for (const track of tracks) track.enabled = !muted;
+  }
+
+  function stopMicrophone(): void {
+    for (const track of tracks) track.stop();
+  }
+
+  function end(reason: CallEnd): Promise<void> {
+    if (phase.kind === "over") return phase.closed;
+    const seconds =
+      phase.kind === "live" ? Math.floor((Date.now() - phase.startedAt) / 1000) : null;
+    stopMicrophone();
+    const closed = closeSession();
+    phase = { kind: "over", closed };
+    window.clearInterval(ticker);
+    window.removeEventListener("pagehide", onPageHide);
+    document.removeEventListener("visibilitychange", onVisibility);
+    void screenLock?.release();
+    audio.pause();
+    audio.srcObject = null;
+    onState({ kind: "over", end: reason, seconds });
+    return closed;
+  }
+
+  function endBroken(): void {
+    void end(phase.kind === "live" ? "lost" : "unavailable");
+  }
+
+  function onPageHide(): void {
+    void end("hung-up");
+  }
+
+  async function keepScreenAwake(): Promise<void> {
+    if (!("wakeLock" in navigator)) return;
+    const lock = await navigator.wakeLock.request("screen").catch(() => null);
+    if (isOver()) await lock?.release();
+    else screenLock = lock;
+  }
+
+  function onVisibility(): void {
+    if (document.visibilityState === "visible") void keepScreenAwake();
+  }
+
+  function tick(): void {
+    const now = Date.now();
+    if (disconnectedAt !== null && now - disconnectedAt >= DISCONNECTED_MS) {
+      endBroken();
+      return;
+    }
+    if (phase.kind === "connecting") {
+      if (phase.offeredAt !== null && now - phase.offeredAt >= START_TIMEOUT_MS) endBroken();
+      return;
+    }
+    const limit = phase.kind === "live" ? reachedLimit({ now, ...phase }) : null;
+    if (limit === null) publish();
+    else void end(limit);
+  }
+
+  function begin(): void {
+    if (phase.kind !== "connecting") return;
+    const now = Date.now();
+    phase = { kind: "live", startedAt: now, lastSpokenAt: now, partnerSpokeAt: null };
+    publish();
+  }
+
+  function heard(speaker: "learner" | "partner"): void {
+    if (phase.kind !== "live") return;
+    const now = Date.now();
+    phase.lastSpokenAt = now;
+    if (speaker === "partner") phase.partnerSpokeAt = now;
+    publish();
+  }
+
+  function receive(event: CallEvent): void {
+    switch (event.type) {
+      case "session.started":
+        begin();
+        return;
+      case "session.closed":
+        if (event.reason === "expired") void end("time-limit");
+        else endBroken();
+        return;
+      case "session.input_transcript.delta":
+        heard("learner");
+        return;
+      case "session.output_transcript.delta":
+        heard("partner");
+        return;
+      case "session.delegation.created":
+        send({
+          type: "session.instructions.append",
+          delegation_id: event.delegation.id,
+          content: ANSWER_YOURSELF,
+        });
+        return;
+      case "error":
+        if (meansNoCredit(event.error)) void end("no-credit");
+    }
+  }
+
+  async function connect(): Promise<void> {
+    const stream = await microphone.catch(() => null);
+    if (stream === null) {
+      void end("mic-refused");
+      return;
+    }
+    tracks = stream.getTracks();
+    if (isOver()) {
+      stopMicrophone();
+      return;
+    }
+    applyMute();
+    for (const track of tracks) peer.addTrack(track, stream);
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    if (isOver()) return;
+    phase = { kind: "connecting", offeredAt: Date.now() };
+    const answer = await requestAnswer(offer.sdp ?? "");
+    if (isOver()) return;
+    if (answer.kind === "refused") {
+      void end(answer.end);
+      return;
+    }
+    await peer.setRemoteDescription({ type: "answer", sdp: answer.sdp });
+  }
+
+  peer.addEventListener("track", (event) => {
+    if (!isOver()) playStream(audio, event.streams[0] ?? new MediaStream([event.track]));
+  });
+  peer.addEventListener("connectionstatechange", () => {
+    disconnectedAt = peer.connectionState === "disconnected" ? Date.now() : null;
+    if (peer.connectionState === "failed") endBroken();
+  });
+  channel.addEventListener("close", endBroken);
+  channel.addEventListener("message", (message) => {
+    const event = isOver() ? null : parseCallEvent(String(message.data));
+    if (event !== null) receive(event);
+  });
+  window.addEventListener("pagehide", onPageHide);
+  document.addEventListener("visibilitychange", onVisibility);
+  const ticker = window.setInterval(tick, TICK_MS);
+
+  active = {
+    end,
+    setMuted: (next) => {
+      muted = next;
+      applyMute();
+      publish();
+    },
+  };
+  publish();
+  void keepScreenAwake();
+  void connect().catch(() => end("unavailable"));
+}

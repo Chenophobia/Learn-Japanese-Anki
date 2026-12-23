@@ -1,4 +1,5 @@
 import { redirectSchema } from "../../shared/api.ts";
+import { endActiveCall } from "../call/liveCall.ts";
 import { readJson } from "./readJson.ts";
 import { navigateOnClick } from "./router.ts";
 import { applyTheme, readTheme, ThemeToggle } from "./ThemeToggle.tsx";
@@ -12,6 +13,7 @@ const LINKS: ReadonlyArray<{ href: string; label: string }> = [
 ];
 
 async function signOut() {
+  await endActiveCall();
   const res = await fetch("/logout", { method: "POST" });
   window.location.href = (await readJson(res, redirectSchema)).redirectTo;
 }

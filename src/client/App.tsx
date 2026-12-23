@@ -33,9 +33,5 @@ export function App() {
 
   if (path === "/login") return <Login />;
 
-  return (
-    <Shell path={path} fullHeight={path === "/talk"}>
-      {pageFor(path)}
-    </Shell>
-  );
+  return <Shell path={path}>{pageFor(path)}</Shell>;
 }

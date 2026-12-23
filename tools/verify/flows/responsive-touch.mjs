@@ -484,27 +484,6 @@ async function checkLoginAtAllSizes(cdp, baseUrl, shot) {
   }
 }
 
-async function checkTalkAudioControls(cdp, baseUrl) {
-  await cdp.navigate(`${baseUrl}/talk`);
-  await waitForHeader(cdp);
-  const hasToggle = await cdp.evalExpr(
-    `!!document.querySelector('button[aria-label^="Automatic sound"]')`,
-  );
-  if (hasToggle) {
-    const result = await touchTargetOk(cdp, 'button[aria-label^="Automatic sound"]');
-    if (!result.ok)
-      throw new Error(`/talk automatic sound toggle below 44x44: ${JSON.stringify(result.detail)}`);
-  }
-  const hasSpeaker = await cdp.evalExpr(
-    `!!document.querySelector('button[aria-label="Play sound"]')`,
-  );
-  if (hasSpeaker) {
-    const result = await touchTargetOk(cdp, 'button[aria-label="Play sound"]');
-    if (!result.ok)
-      throw new Error(`/talk speaker button below 44x44: ${JSON.stringify(result.detail)}`);
-  }
-}
-
 export async function run({ cdp, log, shot, baseUrl, dataDir }) {
   await seedStudiedUser(dataDir);
   await signIn(cdp, baseUrl);
@@ -533,9 +512,6 @@ export async function run({ cdp, log, shot, baseUrl, dataDir }) {
       await waitForHeader(cdp);
     }
   }
-
-  await checkTalkAudioControls(cdp, baseUrl);
-  await log("step 2: the automatic sound toggle and speaker buttons meet 44x44 on /talk too");
 
   for (const width of SPACING_WIDTHS) {
     const shouldShot = [320, 375, 430].includes(width) ? `top-menu-${width}` : null;

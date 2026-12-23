@@ -4,21 +4,8 @@ import { join } from "node:path";
 import { Rating } from "ts-fsrs";
 import { z } from "zod/mini";
 import type { MapData, PracticeData, StatsData, StudyData } from "../../shared/api.ts";
+import { type CallAnswer, type CallFailure, callRequestSchema } from "../../shared/call.ts";
 import { parseCardFaces } from "../../shared/cards.ts";
-import {
-  TALK_REVIEW_MIN_USER_LINES,
-  TALK_SPEECH_MAX_CHARS,
-  type TalkConfigData,
-  type TalkStreamEvent,
-  type TalkTopicId,
-  type TalkTranscribeResponse,
-  talkHistoryValid,
-  talkReplyRequestSchema,
-  talkReviewRequestSchema,
-  talkSpeechRequestSchema,
-  talkStartRequestSchema,
-  talkTopicById,
-} from "../../shared/talk.ts";
 import { routeForSession } from "../auth/guard.ts";
 import { originAllowed } from "../auth/origin.ts";
 import { verifyPassword } from "../auth/password.ts";
@@ -31,25 +18,14 @@ import {
   validateSession,
 } from "../auth/session.ts";
 import { getUserByUsername } from "../auth/users.ts";
+import { openCall, studiedWords } from "../call.ts";
 import type { Db } from "../db/connect.ts";
 import { practiceCards, practiceTopics } from "../practice.ts";
 import { chapterProgress } from "../progress.ts";
 import { currentUnitId, nextDueTime, nextQueueItem, queueCounts, recordReview } from "../queue.ts";
 import { previewRatings } from "../scheduler.ts";
 import { userStats } from "../stats.ts";
-import {
-  knownWords,
-  recordTalkTurn,
-  speechEnabled,
-  streamTalkReply,
-  synthesizeSentence,
-  talkEnabled,
-  talkReview,
-  talkTurnAllowed,
-  talkVoiceName,
-} from "../talk.ts";
 import { utcDayStart } from "../utc-day.ts";
-import { MAX_CLIP_BYTES, transcribe, whisperUrl } from "../whisper.ts";
 import {
   clearedSessionCookieHeader,
   parseCookies,
@@ -64,6 +40,13 @@ import { type Asset, parseRange, readAsset } from "./static.ts";
 type AppConfig = { clientDir: string; db: Db };
 
 const MAX_BODY_BYTES = 8192;
+const MAX_CALL_BODY_BYTES = 65_536;
+
+const CALL_FAILURE_STATUS: Record<CallFailure, number> = {
+  "no-key": 503,
+  "no-credit": 402,
+  unavailable: 502,
+};
 
 const loginBodySchema = z.object({
   username: z.string(),
@@ -78,7 +61,7 @@ const rateBodySchema = z.object({
   rating: z.literal([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy]),
 });
 
-async function readBodyBytes(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+async function readJsonBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -87,11 +70,7 @@ async function readBodyBytes(req: IncomingMessage, maxBytes: number): Promise<Bu
     if (size > maxBytes) throw new Error("body too large");
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks);
-}
-
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
-  const text = (await readBodyBytes(req, MAX_BODY_BYTES)).toString("utf8");
+  const text = Buffer.concat(chunks).toString("utf8");
   if (!text) return {};
   const body: unknown = JSON.parse(text);
   return body;
@@ -258,182 +237,22 @@ async function handleRate(config: AppConfig, req: IncomingMessage, res: ServerRe
   sendJson(res, 200, { ok: true });
 }
 
-async function handleTalkConfig(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
-  const user = await requireUser(config, req, res);
-  if (!user) return;
-  sendJson(res, 200, {
-    enabled: talkEnabled(),
-    speechEnabled: speechEnabled(),
-    voice: await talkVoiceName(),
-    transcribeEnabled: Boolean(whisperUrl()),
-  } satisfies TalkConfigData);
-}
-
-async function handleTalkSpeech(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+async function handleCall(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   if (rejectCrossOrigin(req, res)) return;
   const user = await requireUser(config, req, res);
   if (!user) return;
-  const parsed = talkSpeechRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
-  if (!parsed.success) {
+  const body = await readJsonBody(req, MAX_CALL_BODY_BYTES).catch(() => undefined);
+  const offer = callRequestSchema.safeParse(body);
+  if (!offer.success) {
     sendJson(res, 400, { error: "Malformed request." });
     return;
   }
-  if (parsed.data.text.length > TALK_SPEECH_MAX_CHARS) {
-    sendJson(res, 400, { error: "That line is too long to speak." });
+  const outcome = await openCall(offer.data.sdp, studiedWords(config.db, user.id));
+  if (outcome.kind === "answer") {
+    sendJson(res, 200, { sdp: outcome.sdp } satisfies CallAnswer);
     return;
   }
-  if (!speechEnabled()) {
-    sendJson(res, 503, { error: "Speech is not set up on this server." });
-    return;
-  }
-  const audio = await synthesizeSentence(parsed.data.text);
-  if (audio === null) {
-    sendJson(res, 502, { error: "The voice is unavailable right now." });
-    return;
-  }
-  res.writeHead(200, { "content-type": "audio/wav", "cache-control": "no-store" });
-  res.end(audio);
-}
-
-async function respondWithTalkStream(
-  req: IncomingMessage,
-  res: ServerResponse,
-  makeStream: (signal: AbortSignal) => AsyncGenerator<TalkStreamEvent>,
-) {
-  const controller = new AbortController();
-  req.on("close", () => controller.abort());
-  res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
-  try {
-    for await (const event of makeStream(controller.signal)) {
-      res.write(`${JSON.stringify(event)}\n`);
-    }
-  } finally {
-    res.end();
-  }
-}
-
-async function requireTalkUser(
-  config: AppConfig,
-  req: IncomingMessage,
-  res: ServerResponse,
-): Promise<{ id: number; username: string } | null> {
-  if (rejectCrossOrigin(req, res)) return null;
-  const user = await requireUser(config, req, res);
-  if (!user) return null;
-  if (!talkEnabled()) {
-    sendJson(res, 503, { error: "Talk is not set up on this server." });
-    return null;
-  }
-  return user;
-}
-
-async function handleTalkStart(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
-  const user = await requireTalkUser(config, req, res);
-  if (!user) return;
-  const parsed = talkStartRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
-  if (!parsed.success) {
-    sendJson(res, 400, { error: "Malformed request." });
-    return;
-  }
-  const topic = talkTopicById(parsed.data.topic);
-  const words = knownWords(config.db, user.id);
-  await respondWithTalkStream(req, res, (signal) =>
-    streamTalkReply({ topic, knownWords: words, history: [], signal }),
-  );
-}
-
-function talkTurnBudget(
-  config: AppConfig,
-  res: ServerResponse,
-  user: { id: number },
-  topicId: TalkTopicId,
-) {
-  const now = new Date();
-  if (!talkTurnAllowed(user.id, now)) {
-    sendJson(res, 429, { error: "You've reached today's limit for Talk." });
-    return null;
-  }
-  recordTalkTurn(user.id, now);
-  return { topic: talkTopicById(topicId), words: knownWords(config.db, user.id) };
-}
-
-async function handleTalkReply(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
-  const user = await requireTalkUser(config, req, res);
-  if (!user) return;
-  const parsed = talkReplyRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
-  if (!parsed.success) {
-    sendJson(res, 400, { error: "Malformed request." });
-    return;
-  }
-  const { topic: topicId, history, message } = parsed.data;
-  const lines = [...history.map((turn) => turn.text), message];
-  if (!talkHistoryValid(lines)) {
-    sendJson(res, 400, { error: "That talk has gone past its limit." });
-    return;
-  }
-  const budget = talkTurnBudget(config, res, user, topicId);
-  if (!budget) return;
-  await respondWithTalkStream(req, res, (signal) =>
-    streamTalkReply({ topic: budget.topic, knownWords: budget.words, history, message, signal }),
-  );
-}
-
-async function handleTalkReview(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
-  const user = await requireTalkUser(config, req, res);
-  if (!user) return;
-  const parsed = talkReviewRequestSchema.safeParse(await readJsonBody(req).catch(() => undefined));
-  if (!parsed.success) {
-    sendJson(res, 400, { error: "Malformed request." });
-    return;
-  }
-  const { topic: topicId, history } = parsed.data;
-  const userLines = history.filter((turn) => turn.role === "user").length;
-  if (
-    !talkHistoryValid(history.map((turn) => turn.text)) ||
-    userLines < TALK_REVIEW_MIN_USER_LINES
-  ) {
-    sendJson(res, 400, { error: "That talk can't be reviewed yet." });
-    return;
-  }
-  const budget = talkTurnBudget(config, res, user, topicId);
-  if (!budget) return;
-  const outcome = await talkReview({ topic: budget.topic, knownWords: budget.words, history });
-  if (outcome.kind === "error") {
-    sendJson(res, 502, { error: "Something went wrong preparing your review." });
-    return;
-  }
-  sendJson(res, 200, outcome.review);
-}
-
-async function handleTalkTranscribe(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
-  if (rejectCrossOrigin(req, res)) return;
-  const user = await requireUser(config, req, res);
-  if (!user) return;
-  const url = whisperUrl();
-  if (url === undefined) {
-    sendJson(res, 404, { error: "Talk transcription is not set up on this server." });
-    return;
-  }
-  let bytes: Buffer;
-  try {
-    bytes = await readBodyBytes(req, MAX_CLIP_BYTES);
-  } catch (error) {
-    if (error instanceof Error && error.message === "body too large") {
-      sendJson(res, 413, { error: "That clip is too large." });
-      return;
-    }
-    throw error;
-  }
-  const result = await transcribe({
-    url,
-    bytes,
-    contentType: req.headers["content-type"] ?? "application/octet-stream",
-  });
-  if (!result.ok) {
-    sendJson(res, 502, { error: "Could not reach the voice service." });
-    return;
-  }
-  sendJson(res, 200, { text: result.text } satisfies TalkTranscribeResponse);
+  sendJson(res, CALL_FAILURE_STATUS[outcome.kind], { error: outcome.kind });
 }
 
 async function handleLogout(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
@@ -477,24 +296,8 @@ async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerRe
     await handleRate(config, req, res);
     return;
   }
-  if (url.pathname === "/api/talk/start") {
-    await handleTalkStart(config, req, res);
-    return;
-  }
-  if (url.pathname === "/api/talk/reply") {
-    await handleTalkReply(config, req, res);
-    return;
-  }
-  if (url.pathname === "/api/talk/transcribe") {
-    await handleTalkTranscribe(config, req, res);
-    return;
-  }
-  if (url.pathname === "/api/talk/review") {
-    await handleTalkReview(config, req, res);
-    return;
-  }
-  if (url.pathname === "/api/talk/speech") {
-    await handleTalkSpeech(config, req, res);
+  if (url.pathname === "/api/talk/call") {
+    await handleCall(config, req, res);
     return;
   }
   if (url.pathname === "/logout") {
@@ -543,10 +346,6 @@ async function handleGetApi(
   }
   if (url.pathname === "/api/practice") {
     await handlePractice(config, req, res);
-    return true;
-  }
-  if (url.pathname === "/api/talk/config") {
-    await handleTalkConfig(config, req, res);
     return true;
   }
   return false;
