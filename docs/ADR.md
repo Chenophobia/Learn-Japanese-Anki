@@ -4,7 +4,7 @@ What each merged ticket did, newest first.
 
 ## LJA-33: A page that was left open moves to the new version by itself
 
-Merged: 2026-12-23 · Short name: Open pages update themselves · Version: fix
+Merged: 2026-12-23 · Short name: Open pages update themselves · Version: fix · Pull request: #28
 
 A page you left open notices that a new version has gone live and loads it by itself, instead of showing "Loading…" for ever.
 
