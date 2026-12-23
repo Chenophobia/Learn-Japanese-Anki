@@ -30,12 +30,15 @@ Cloudflare ends TLS. The hops on the host are plain HTTP on localhost. The tunne
 - The image `ghcr.io/chenophobia/learn-japanese-anki`, built by CI
 - `cloudflared` and nginx on the host, for the public address
 - An error tracker that accepts Sentry reports, only when `ERROR_DSN` is set
+- An OpenAI key with credit, only for Talk
 
 ## Settings and secrets
 
 Settings are in `.env` beside `docker-compose.yml` on the host. `.env` is not in git. The names are in [Configuration](reference/configuration.md).
 
-The only secrets are the key inside `ERROR_DSN` and the tunnel credentials under `~/.cloudflared/` on the host. Passwords are stored as Argon2 hashes in `app.db`.
+The only secrets are `OPENAI_API_KEY`, the key inside `ERROR_DSN` and the tunnel credentials under `~/.cloudflared/` on the host. Passwords are stored as Argon2 hashes in `app.db`.
+
+To turn on Talk, set `OPENAI_API_KEY` in `.env`, then run `docker compose -f deploy/compose.yml up -d`.
 
 ## Run locally
 
@@ -123,6 +126,12 @@ sqlite3 'file:data/app.db?immutable=1' 'select count(*) from users;'
 - **Symptom:** a new user cannot sign in, though the create command seemed to succeed.
 - **Check:** the output of the command has no `Created user` line.
 - **Fix:** run [Create a user](how-to/create-a-user.md) again and read the output, not the exit code.
+
+### A Talk call that does not connect
+
+- **Symptom:** pressing Call shows that calls are not set up, that there is no credit, or that the call could not connect.
+- **Check:** `docker compose logs app` for lines that start with `talk:`. A missing key leaves no line.
+- **Fix:** set a valid `OPENAI_API_KEY`, add credit, or try again later.
 
 ### A curriculum edit that changes nothing
 
