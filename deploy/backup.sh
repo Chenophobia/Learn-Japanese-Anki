@@ -13,7 +13,8 @@ umask 077
 mkdir -p backups
 trap 'docker compose -f deploy/compose.yml start app' EXIT
 docker compose -f deploy/compose.yml stop app
-sqlite3 -bail "file:data/app.db?mode=rw" ".backup 'backups/app-$(date +%Y%m%d-%H%M%S)-before-$version.db'"
+copy="backups/app-$(date +%Y%m%d-%H%M%S)-before-$version.db"
+sqlite3 -bail "file:data/app.db?mode=rw" ".backup '$copy'" || { rm -f "$copy"; exit 1; }
 
 ls -t backups/app-*.db | tail -n +6 | while read -r old; do
   rm -f "$old"
