@@ -1,5 +1,6 @@
-# Pull-based deployment: runs the image CI publishes to GHCR instead of
-# building from source on the host. The root docker-compose.yml (build: .)
+# Runs the image CI publishes to GHCR instead of building from source on the
+# host. put-live.sh writes the released version's IMAGE_TAG to deploy/.env; a
+# host without that file runs the newest release. The root docker-compose.yml (build: .)
 # remains the build-from-source fallback.
 #
 # Paths are relative to this file, so ../data and ../.env are the same data
@@ -8,7 +9,7 @@
 name: learn-japanese
 services:
   app:
-    image: ghcr.io/chenophobia/learn-japanese-anki:latest
+    image: ghcr.io/chenophobia/learn-japanese-anki:${IMAGE_TAG:-latest}
     container_name: learn-japanese
     ports:
       - '127.0.0.1:3001:3001'

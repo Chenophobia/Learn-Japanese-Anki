@@ -2,8 +2,8 @@ node_modules
 /build
 .verify-evidence/
 /data
+/backups
 .env
 .superpowers/
-deploy/update.log
 /audio-samples/
 /audio-review.csv

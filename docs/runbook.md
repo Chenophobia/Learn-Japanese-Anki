@@ -57,9 +57,17 @@ The app answers on port 3001 and keeps its database in `./data`.
 
 ## Deploy
 
-CI checks every pull request into `main`: the gates, the documentation check and the browser drive, which builds the client itself, plus a build of the `linux/arm64` image. A push to `main` does not run those checks again. It builds the image and pushes it to the registry as `latest` and as a `sha-` tag. Then it deletes older images from the registry. It keeps `latest` and the four newest images before it, the ones a rollback can use, and removes the untagged parts of each image it deletes. A Dependabot update that merged by itself starts no run, so it goes live with the next push to `main`, or sooner if the CI workflow is started by hand.
+A merge into `main` puts nothing live. Merged changes collect until the owner asks for a release.
 
-On the host, a launchd agent runs `deploy/update.sh` every five minutes. The script pulls the image and restarts the container only when the image changed. It writes each deploy and each failure to `deploy/update.log`.
+CI checks every pull request into `main`: the gates, the documentation check and the browser drive, which builds the client itself, plus a build of the `linux/arm64` image. A push to `main` builds nothing. A version tag such as `v2.1.0` builds the image and pushes it to the registry under the version, a `sha-` tag and `latest`. Then CI deletes older images from the registry. It keeps `latest` and the four newest images before it, the ones a rollback can use, and removes the untagged parts of each image it deletes.
+
+A release is one Achentic command, `orchestrator.mjs release`. It works in this order:
+
+1. `deploy/backup.sh <version>` stops the app for a few seconds and copies the database to `backups/`. The newest five copies stay. If this fails, nothing is released.
+1. The release makes the tag and the release notes on GitHub, and CI builds the image.
+1. `deploy/put-live.sh <version> <commit>` waits for the image of that commit, writes its tag to `deploy/.env` as `IMAGE_TAG` and restarts the container.
+
+If the new version does not answer, the release puts the version before it live again.
 
 The host must be able to pull the image. If the package is not public, first run `docker login ghcr.io` with a token that has the `read:packages` scope.
 
@@ -69,48 +77,31 @@ To set this up on a new host, from the repository root:
 mkdir -p data
 cp .env.example .env
 docker compose -f deploy/compose.yml up -d
-sed "s|__REPO__|$PWD|g" deploy/com.chenophobia.learn-japanese.update.plist > ~/Library/LaunchAgents/com.chenophobia.learn-japanese.update.plist
 ```
 
-Create `data/` yourself before the first start. The container runs as root, and a folder Compose creates is owned by root. Then start the agent, with the second command in [Stop and start the update agent](#stop-and-start-the-update-agent).
+Create `data/` yourself before the first start. The container runs as root, and a folder Compose creates is owned by root. Without `deploy/.env`, Compose runs the newest image that a version tag built.
 
-To build on the host on purpose, first stop the agent, or it puts the registry image back. This command replaces the deployed image with whatever code is in that checkout, and that code runs on the live database. A `run` command in a guide still uses the registry image, not this build.
+To build on the host on purpose, use the command below. It replaces the deployed image with whatever code is in that checkout, and that code runs on the live database. A `run` command in a guide still uses the registry image, not this build.
 
 ```sh
 docker compose up -d --build
 ```
 
-### Stop and start the update agent
-
-A run of the agent also starts a stopped container. Stop the agent before you stop the app, and start it when you are done. Until then, nothing deploys.
-
-Stop it:
-
-```sh
-launchctl bootout gui/$(id -u)/com.chenophobia.learn-japanese.update
-```
-
-Start it:
-
-```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.chenophobia.learn-japanese.update.plist
-```
-
 ## Roll back
 
-1. Stop the agent, so that it does not pull `latest` again. Use the first command in [Stop and start the update agent](#stop-and-start-the-update-agent).
-1. In `deploy/compose.yml`, change `image:` to an earlier `sha-` tag. The registry keeps only the four images before `latest`. A deleted image can be restored for 30 days, from the Deleted view of the package's versions on GitHub.
-1. Start that image.
+`orchestrator.mjs release --back` puts the version before the live one live again and leaves the data as it is.
 
-   ```sh
-   docker compose -f deploy/compose.yml up -d
-   ```
+By hand, run the script with the version and commit you want. The commit is the one its tag points to.
+
+```sh
+sh deploy/put-live.sh <version> <commit>
+```
+
+The script waits for as long as the registry does not have the image. The registry keeps only the four images before `latest`. A deleted image can be restored for 30 days, from the Deleted view of the package's versions on GitHub.
 
 ## Back up and restore
 
-Stop the container, copy the one file, start the container. The database runs in rollback-journal mode, so there are no `-wal` or `-shm` files to copy.
-
-[Stop the update agent](#stop-and-start-the-update-agent) first, and start it again afterwards.
+Each release makes a copy in `backups/` first. To make one by hand, stop the container, copy the one file, start the container. The database runs in rollback-journal mode, so there are no `-wal` or `-shm` files to copy.
 
 ```sh
 docker compose -f deploy/compose.yml stop app
@@ -118,15 +109,13 @@ cp data/app.db <backup-folder>/
 docker compose -f deploy/compose.yml start app
 ```
 
-To restore, stop the agent and the container, copy the file back to `data/app.db`, then start both.
+To restore, stop the container, copy the file back to `data/app.db`, then start it.
 
 ## Logs
 
 ```sh
 docker compose -f deploy/compose.yml logs -f app
 ```
-
-Deploys and failed pulls are in `deploy/update.log`.
 
 ## Known failures
 

@@ -21,7 +21,6 @@ Give an existing account a new password and keep its review history. There is no
 
 ## Steps
 
-1. [Stop the update agent](../runbook.md#stop-and-start-the-update-agent), so that it does not start the app in the middle of these steps.
 1. Stop the app.
 
    ```sh
@@ -43,12 +42,10 @@ Give an existing account a new password and keep its review history. There is no
    docker compose -f deploy/compose.yml start
    ```
 
-1. [Start the update agent](../runbook.md#stop-and-start-the-update-agent) again.
-
 ## Check it worked
 
 The script prints `Password updated for "<username>".`
 
 ## If it fails
 
-An unknown username is refused with a non-zero exit code and nothing changes. Finish the steps so that the app and the agent run again. Do not delete and recreate the account: that removes its review history.
+An unknown username is refused with a non-zero exit code and nothing changes. Finish the steps so that the app runs again. Do not delete and recreate the account: that removes its review history.
