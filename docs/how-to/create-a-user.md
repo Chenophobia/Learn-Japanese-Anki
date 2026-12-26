@@ -20,7 +20,6 @@ Add an account to the deployed app. There is no sign-up page, so this is the onl
 
 ## Steps
 
-1. [Stop the update agent](../runbook.md#stop-and-start-the-update-agent), so that it does not start the app in the middle of these steps.
 1. Stop the app, so that one process at a time touches the database.
 
    ```sh
@@ -42,12 +41,10 @@ Add an account to the deployed app. There is no sign-up page, so this is the onl
    docker compose -f deploy/compose.yml start
    ```
 
-1. [Start the update agent](../runbook.md#stop-and-start-the-update-agent) again.
-
 ## Check it worked
 
 The script prints `Created user "<username>" (id <id>).` Look for that line, not the exit code. A pipe through `tail` reports the exit code of `tail`.
 
 ## If it fails
 
-A username or password that breaks the rules above is refused with a message and a non-zero exit code. So is a username that is taken. Pick another name, or [reset the password](reset-a-password.md) of the existing account. In each case, finish the steps so that the app and the agent run again.
+A username or password that breaks the rules above is refused with a message and a non-zero exit code. So is a username that is taken. Pick another name, or [reset the password](reset-a-password.md) of the existing account. In each case, finish the steps so that the app runs again.

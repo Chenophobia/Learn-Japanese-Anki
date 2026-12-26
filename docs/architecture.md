@@ -53,7 +53,7 @@ flowchart LR
 | `scripts/` | Operator scripts, card recording in `audio/`, the gates and the documentation check. |
 | `drizzle/` | The one migration the database opens with. |
 | `tools/verify/` | The browser drive, one flow file per feature. |
-| `deploy/` | The pull-based deployment for the Mac mini. |
+| `deploy/` | The Compose file and the two scripts a release runs on the Mac mini. |
 | `test/` | Tests, mirroring `src/`. |
 
 ## Rules the code cannot show
@@ -75,7 +75,7 @@ flowchart LR
 
 ## Deployment
 
-One Docker container on a Mac mini, published on `127.0.0.1:3001`. CI builds the image and the host pulls it. The steps are in the [Runbook](runbook.md).
+One Docker container on a Mac mini, published on `127.0.0.1:3001`. CI builds an image for each version tag, and the release puts that image live on the host. A merge changes nothing there. The steps are in the [Runbook](runbook.md).
 
 ## Decisions
 

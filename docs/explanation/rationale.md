@@ -14,7 +14,7 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 ## Database
 
 - **Rollback journal, not WAL.** `app.db` sits on a Docker Desktop bind mount (virtiofs). WAL's shared-memory index does not work across processes there: a second connection was seen to checkpoint and unlink `app.db-wal` while the app kept writing into the deleted file. `DELETE` mode needs only `fcntl` locks, which virtiofs implements, so contention becomes `SQLITE_BUSY` instead of silent loss. A test fails if the mode changes.
-- **One process at a time.** Operator scripts run with the app and the update agent stopped (`stop`, `run --rm`, `start`). The 5 s busy timeout covers an accidental overlap.
+- **One process at a time.** Operator scripts run with the app stopped (`stop`, `run --rm`, `start`). The 5 s busy timeout covers an accidental overlap.
 - **Seeding takes the write lock first** (`BEGIN IMMEDIATE`), so two processes cannot both see an empty `chapters` table and seed twice. A non-empty `chapters` table implies complete units and cards because the seed is one transaction.
 - **Titles sync by position, shape changes need `reseed`.** Renaming touches only titles, so progress survives. Rows are matched by order, which is why any mismatch in chapter count, unit count or order values writes nothing. Reordering units passes that check and puts titles on the wrong cards, so it needs `reseed` too.
 - **`reseed` destroys progress** because `user_cards` and `review_logs` point at autoincrement `cards.id` values a reseed cannot keep.
@@ -132,9 +132,11 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 
 ## CI
 
-- **GitHub checks each change once, on its pull request.** A push to `main` only builds and pushes the image, and CodeQL scans `main` alone. Ticket work the Mac mini pushes straight to `main` has passed the same gates and browser drive there. The pull request run stays for tickets the Mac mini checked too: it tests the change against `main` as it is by then, in a clean copy, and has caught a failure that passed on the Mac mini.
-- **Nothing runs on a timer.** A merge done by auto-merge that a workflow switched on, as for Dependabot, starts no workflow on `main`, so such an update reaches the image with the next push to `main`. The CI workflow can also be started by hand to rebuild it sooner.
-- **Old images are pruned after each push, not on a schedule.** The job runs after the image is pushed, so it never deletes the image the Mac mini is about to pull, and `latest` is excluded by name. It keeps four more for a rollback. Images built before the repository was recreated on 2026-12-19 came from a history that no longer exists, so they were no use as rollback points.
+- **GitHub checks each change once, on its pull request.** A push to `main` builds nothing, a version tag builds and pushes the image, and CodeQL scans `main` alone. Ticket work the Mac mini pushes straight to `main` has passed the same gates and browser drive there. The pull request run stays for tickets the Mac mini checked too: it tests the change against `main` as it is by then, in a clean copy, and has caught a failure that passed on the Mac mini.
+- **A merge puts nothing live.** Every merge used to build `latest`, and the Mac mini pulled it within five minutes, so the app in daily use changed many times a day. Since 2026-12-26 merged changes collect until the owner asks for a release, and only a version tag builds an image.
+- **The Mac mini runs a pinned image, not `latest`.** `latest` moves with every version tag, also for a version that did not come up, so a restart could bring back a version that was rolled back.
+- **Nothing runs on a timer.** Dependabot updates that merged by themselves go live with the next release, like every other change.
+- **Old images are pruned after each release, not on a schedule.** The job runs after the image is pushed, so it never deletes the image the Mac mini is about to pull, and `latest` is excluded by name. It keeps four more for a rollback. Images built before the repository was recreated on 2026-12-19 came from a history that no longer exists, so they were no use as rollback points.
 - **The image builds on an arm64 runner.** The Mac mini is Apple Silicon. Building natively avoids a slow emulated compile of better-sqlite3.
 - **Auto-merge stops unless `main` requires the checks.** With no required check, `gh pr merge --auto` merges at once: Dependabot's vite fix merged 11 seconds after it opened, on 2026-12-19, while the recreated repository had no ruleset.
 - **Major versions from Dependabot wait for a person.** Dependabot reports a group's largest bump, so a group holding one major update is never merged by itself.

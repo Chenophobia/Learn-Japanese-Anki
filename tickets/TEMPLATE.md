@@ -2,7 +2,7 @@
 
 Short name: <a few words, shown in mission control>
 In one sentence: <what a user can do after this, or what must never happen again>
-Version: <feature or fix>
+Change: <new, improved or fixed; the heading this ticket stands under in the release notes>
 Preview: <the path to open on the running app to see it, if there is one>
 Depends on: <the ticket id this needs done first, if any>
 Add to: <the open ticket this is a follow-up to, while that ticket is still open>
