@@ -59,6 +59,8 @@ The app answers on port 3001 and keeps its database in `./data`.
 
 A merge into `main` puts nothing live. Merged changes collect until the owner asks for a release.
 
+Until then the development copy shows them. Achentic builds each new state of `main` and runs it on the build machine, reached over the private network. The copy has a database of its own, so nothing done there reaches the live app. It has no OpenAI key, so calls in Talk do not work there.
+
 CI checks every pull request into `main`: the gates, the documentation check and the browser drive, which builds the client itself, plus a build of the `linux/arm64` image. A push to `main` builds nothing. A version tag such as `v2.1.0` builds the image and pushes it to the registry under the version, a `sha-` tag and `latest`. Then CI deletes older images from the registry. It keeps `latest` and the four newest images before it, the ones a rollback can use, and removes the untagged parts of each image it deletes.
 
 A release is one Achentic command, `orchestrator.mjs release`. It works in this order:
