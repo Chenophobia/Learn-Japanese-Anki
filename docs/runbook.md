@@ -97,19 +97,24 @@ By hand, run the script with the version and commit you want. The commit is the 
 sh deploy/put-live.sh <version> <commit>
 ```
 
-The script waits for as long as the registry does not have the image. The registry keeps only the four images before `latest`. A deleted image can be restored for 30 days, from the Deleted view of the package's versions on GitHub.
+The script waits up to 12 minutes for the image and then stops with the reason. The registry keeps only the four images before `latest`. A deleted image can be restored for 30 days, from the Deleted view of the package's versions on GitHub.
 
 ## Back up and restore
 
-Each release makes a copy in `backups/` first. To make one by hand, stop the container, copy the one file, start the container. The database runs in rollback-journal mode, so there are no `-wal` or `-shm` files to copy.
+Each release makes a copy in `backups/` first, and the newest five copies stay. To make one by hand, run the same script. The app is down for a few seconds.
+
+```sh
+sh deploy/backup.sh by-hand
+```
+
+To restore, stop the container, copy the file back to `data/app.db`, then start it. The database runs in rollback-journal mode, so there are no `-wal` or `-shm` files. A leftover `app.db-journal` belongs to the replaced file and must go.
 
 ```sh
 docker compose -f deploy/compose.yml stop app
-cp data/app.db <backup-folder>/
+rm -f data/app.db-journal
+cp backups/<copy> data/app.db
 docker compose -f deploy/compose.yml start app
 ```
-
-To restore, stop the container, copy the file back to `data/app.db`, then start it.
 
 ## Logs
 

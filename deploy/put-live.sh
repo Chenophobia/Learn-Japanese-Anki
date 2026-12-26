@@ -2,7 +2,7 @@
 # Put a released version live: pin its image and restart the container on it.
 #   usage: put-live.sh <version> <commit>
 # A release passes both. CI is often still building the image of a new version
-# when this starts, so it waits for the image; the release sets the time limit.
+# when this starts, so it waits up to 12 minutes for the image and then says why.
 # The pinned tag lives in deploy/.env, which Compose reads for deploy/compose.yml,
 # so every other command in the runbook keeps running the released version.
 set -eu
@@ -17,7 +17,13 @@ tag="sha-$(printf '%.7s' "$commit")"
 docker version >/dev/null
 before=$(docker inspect --format '{{.Config.Image}}' learn-japanese 2>/dev/null || echo none)
 
-until docker pull -q "$image:$tag" >/dev/null 2>&1; do
+tries=0
+until problem=$(docker pull -q "$image:$tag" 2>&1 >/dev/null); do
+  tries=$((tries + 1))
+  if [ "$tries" -ge 36 ]; then
+    echo "no image $image:$tag after $tries tries: $problem" >&2
+    exit 1
+  fi
   sleep "${PULL_POLL_SECONDS:-20}"
 done
 
