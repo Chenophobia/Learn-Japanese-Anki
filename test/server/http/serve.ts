@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Db } from "../../../src/server/db/connect.ts";
-import { handle } from "../../../src/server/http/app.ts";
+import { requestListener } from "../../../src/server/http/app.ts";
 import { createTestDb } from "../../support/test-db.ts";
 
 export const INDEX =
@@ -36,9 +36,7 @@ export async function serve(
   clientDir: string,
   db: Db = createTestDb(),
 ): Promise<{ base: string; server: Server; db: Db }> {
-  const server = createServer((req, res) => {
-    void handle({ clientDir, db }, req, res);
-  });
+  const server = createServer(requestListener({ clientDir, db }, () => {}));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return { base: `http://127.0.0.1:${portOf(server)}`, server, db };
 }

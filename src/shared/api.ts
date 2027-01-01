@@ -120,3 +120,17 @@ export const loginResponseSchema = z.union([
   redirectSchema,
   z.extend(errorSchema, { username: z.optional(z.string()) }),
 ]);
+
+export const METRIC_PAGES = ["map", "study", "practice", "talk", "stats", "other"] as const;
+export const BROWSER_NUMBERS_PATH = "/api/numbers";
+
+export const browserMessageSchema = z.union([
+  z.strictObject({
+    kind: z.literal("page"),
+    page: z.enum(METRIC_PAGES),
+    seconds: z.number().check(z.minimum(0), z.maximum(600)),
+  }),
+  z.strictObject({ kind: z.literal("fault"), page: z.enum(METRIC_PAGES) }),
+]);
+
+export type BrowserMessage = z.infer<typeof browserMessageSchema>;
