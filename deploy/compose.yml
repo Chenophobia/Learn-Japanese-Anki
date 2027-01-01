@@ -13,9 +13,12 @@ services:
     container_name: learn-japanese
     ports:
       - '127.0.0.1:3001:3001'
+      - '127.0.0.1:9464:9464'
     env_file: ../.env
     environment:
       DATA_DIR: /app/data
+      METRICS_PORT: 9464
+      APP_VERSION: ${IMAGE_TAG:-unknown}
     volumes:
       - ../data:/app/data
     init: true
