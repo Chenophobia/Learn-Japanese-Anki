@@ -130,6 +130,12 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 - **No element in the study or practice card chain takes an explicit height while it is also a CSS Grid item.** Grid's default `stretch` sizes a grid item to its row only when the item's own size is `auto`; an explicit height, even `height: 100%`, opts the item out of stretch and falls back to percentage resolution, which then needs its own ancestor chain to be definite. `h-full` stays only on `StudyCard`'s outer `<div>`, a plain block child of the grid item above it, not a grid item itself.
 - **The card's glyph and text sizes use `clamp()` tied to `dvh`, not a width breakpoint.** A landscape phone is wide but short, so a bump keyed to width once picked the biggest size exactly when height was tightest. Each element keeps its original Tailwind size class (`text-8xl` and the rest) alongside the inline `clamp()` style only so the verify flows' class-name selectors keep matching; the inline style, not the class, sets the rendered size.
 
+## Usage numbers
+
+- **The metrics port binds `HOST`, or 127.0.0.1 when it is unset.** The container's port mapping only reaches a port bound to the container's `HOST`, and the machine decides who may reach that mapping.
+- **The browser's message is not counted as a request.** A refused message then changes no count at all, and the app's own reporting does not look like use.
+- **Made-up words are refused, not counted as `other`.** `other` means a real part or page outside the list; counting guesses there would let any sender raise it.
+
 ## CI
 
 - **GitHub checks each change once, on its pull request.** A push to `main` builds nothing, a version tag builds and pushes the image, and CodeQL scans `main` alone. Ticket work the Mac mini pushes straight to `main` has passed the same gates and browser drive there. The pull request run stays for tickets the Mac mini checked too: it tests the change against `main` as it is by then, in a clean copy, and has caught a failure that passed on the Mac mini.

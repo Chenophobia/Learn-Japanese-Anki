@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CALL_END_LINES, type CallState, formatCallTime } from "../../shared/call.ts";
 import { endActiveCall, setCallMuted, startCall } from "../call/liveCall.ts";
+import { pageShown } from "../shell/numbers.ts";
 
 type CallOn = Exclude<CallState, { kind: "ready" | "over" }>;
 type CallOver = Extract<CallState, { kind: "over" }>;
@@ -74,6 +75,8 @@ export function Talk() {
     },
     [],
   );
+
+  useEffect(pageShown, []);
 
   function call() {
     if (audioRef.current) startCall({ audio: audioRef.current, onState: setState });

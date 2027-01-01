@@ -6,6 +6,7 @@ import { z } from "zod/mini";
 import type { MapData, PracticeData, StatsData, StudyData } from "../../shared/api.ts";
 import { type CallAnswer, type CallFailure, callRequestSchema } from "../../shared/call.ts";
 import { parseCardFaces } from "../../shared/cards.ts";
+import { browserMessageSchema } from "../../shared/numbers.ts";
 import { routeForSession } from "../auth/guard.ts";
 import { originAllowed } from "../auth/origin.ts";
 import { verifyPassword } from "../auth/password.ts";
@@ -20,6 +21,7 @@ import {
 import { getUserByUsername } from "../auth/users.ts";
 import { openCall, studiedWords } from "../call.ts";
 import type { Db } from "../db/connect.ts";
+import { type Numbers, partOf } from "../numbers.ts";
 import { practiceCards, practiceTopics } from "../practice.ts";
 import { chapterProgress } from "../progress.ts";
 import { currentUnitId, nextDueTime, nextQueueItem, queueCounts, recordReview } from "../queue.ts";
@@ -37,7 +39,7 @@ import type { ErrorReporter } from "./error-reporter.ts";
 import { renderIndex } from "./page.ts";
 import { type Asset, parseRange, readAsset } from "./static.ts";
 
-type AppConfig = { clientDir: string; db: Db };
+type AppConfig = { clientDir: string; db: Db; numbers: Numbers };
 
 const MAX_BODY_BYTES = 8192;
 const MAX_CALL_BODY_BYTES = 65_536;
@@ -139,7 +141,7 @@ async function handleLogin(config: AppConfig, req: IncomingMessage, res: ServerR
   );
 }
 
-async function handleTheme(req: IncomingMessage, res: ServerResponse) {
+async function handleTheme(_config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   if (rejectCrossOrigin(req, res)) return;
   let body: unknown;
   try {
@@ -255,6 +257,21 @@ async function handleCall(config: AppConfig, req: IncomingMessage, res: ServerRe
   sendJson(res, CALL_FAILURE_STATUS[outcome.kind], { error: outcome.kind });
 }
 
+async function handleNumbers(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  if (rejectCrossOrigin(req, res)) return;
+  const user = await requireUser(config, req, res);
+  if (!user) return;
+  const parsed = browserMessageSchema.safeParse(await readJsonBody(req).catch(() => undefined));
+  if (!parsed.success) {
+    sendJson(res, 400, { error: "Malformed request." });
+    return;
+  }
+  const message = parsed.data;
+  if (message.kind === "page") config.numbers.pageShown(message.page, message.seconds);
+  else config.numbers.browserFault(message.page);
+  res.writeHead(204).end();
+}
+
 async function handleLogout(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   if (rejectCrossOrigin(req, res)) return;
   const sessionId = parseCookies(req.headers.cookie).get(SESSION_COOKIE);
@@ -283,30 +300,6 @@ async function sendIndex(
   res.end(html);
 }
 
-async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerResponse, url: URL) {
-  if (url.pathname === "/api/login") {
-    await handleLogin(config, req, res, url);
-    return;
-  }
-  if (url.pathname === "/api/theme") {
-    await handleTheme(req, res);
-    return;
-  }
-  if (url.pathname === "/api/study/rate") {
-    await handleRate(config, req, res);
-    return;
-  }
-  if (url.pathname === "/api/talk/call") {
-    await handleCall(config, req, res);
-    return;
-  }
-  if (url.pathname === "/logout") {
-    await handleLogout(config, req, res);
-    return;
-  }
-  sendText(res, 404, "Not found");
-}
-
 function sendAsset(res: ServerResponse, req: IncomingMessage, asset: Asset) {
   const cacheControl = asset.immutable ? "public, max-age=31536000, immutable" : "no-cache";
   const range = parseRange(req.headers.range, asset.body.length);
@@ -332,11 +325,22 @@ const API_GET_ROUTES = new Map([
   ["/api/practice", handlePractice],
 ]);
 
+const POST_ROUTES = new Map([
+  ["/api/login", handleLogin],
+  ["/api/theme", handleTheme],
+  ["/api/study/rate", handleRate],
+  ["/api/talk/call", handleCall],
+  ["/api/numbers", handleNumbers],
+  ["/logout", handleLogout],
+]);
+
 export async function handle(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://localhost");
 
   if (req.method === "POST") {
-    await handlePost(config, req, res, url);
+    const route = POST_ROUTES.get(url.pathname);
+    if (route) await route(config, req, res, url);
+    else sendText(res, 404, "Not found");
     return;
   }
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -379,16 +383,27 @@ function sendText(res: ServerResponse, status: number, text: string) {
   res.end(text);
 }
 
+function countAnswer(numbers: Numbers, req: IncomingMessage, res: ServerResponse, url: URL | null) {
+  const started = performance.now();
+  const part = url ? partOf(req.method ?? "", url.pathname) : "other";
+  if (part === null) return;
+  res.once("finish", () => {
+    numbers.answered(part, res.statusCode, (performance.now() - started) / 1000);
+  });
+}
+
 export function requestListener(config: AppConfig, report: ErrorReporter): RequestListener {
   return (req, res) => {
-    if (!URL.canParse(req.url ?? "/", "http://localhost")) {
+    const url = URL.parse(req.url ?? "/", "http://localhost");
+    countAnswer(config.numbers, req, res, url);
+    if (!url) {
       sendText(res, 400, "Bad request");
       return;
     }
     handle(config, req, res).catch((error: unknown) => {
       console.error(error);
       sendText(res, 500, "Internal error");
-      report(error, req.method ?? "", new URL(req.url ?? "/", "http://localhost").pathname);
+      report(error, req.method ?? "", url.pathname);
     });
   };
 }

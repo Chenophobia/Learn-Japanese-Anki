@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod/mini";
 import { requestListener } from "../../../src/server/http/app.ts";
 import { createErrorReporter } from "../../../src/server/http/error-reporter.ts";
+import { createNumbers } from "../../../src/server/numbers.ts";
 import { createTestDb } from "../../support/test-db.ts";
 import { clientFixture, portOf } from "./serve.ts";
 
@@ -50,7 +51,10 @@ async function withApp(
   run: (base: string) => Promise<void>,
 ) {
   const app = createServer(
-    requestListener({ clientDir, db: createTestDb() }, createErrorReporter(dsn)),
+    requestListener(
+      { clientDir, db: createTestDb(), numbers: createNumbers("test") },
+      createErrorReporter(dsn),
+    ),
   );
   const port = await listen(app);
   const originalConsoleError = console.error;
