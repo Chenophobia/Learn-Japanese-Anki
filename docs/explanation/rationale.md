@@ -132,7 +132,8 @@ The Achentic template forbids code comments, so the reasons the SvelteKit versio
 
 ## Usage numbers
 
-- **The metrics port binds `HOST`, or 127.0.0.1 when it is unset.** The container's port mapping only reaches a port bound to the container's `HOST`, and the machine decides who may reach that mapping.
+- **The metrics port binds `HOST`, or 127.0.0.1 when it is unset or empty.** The container's port mapping only reaches a port bound to the container's `HOST`, and the machine decides who may reach that mapping.
+- **A `METRICS_PORT` equal to the app's port is refused.** The numbers port is opened first, so it would take the app's address.
 - **The browser's message is not counted as a request.** A refused message then changes no count at all, and the app's own reporting does not look like use.
 - **Made-up words are refused, not counted as `other`.** `other` means a real part or page outside the list; counting guesses there would let any sender raise it.
 

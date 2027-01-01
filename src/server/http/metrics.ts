@@ -3,6 +3,7 @@ import type { Numbers } from "../numbers.ts";
 
 export function startMetrics(
   portSetting: string | undefined,
+  appPort: number,
   host: string | undefined,
   numbers: Numbers,
 ): Server | null {
@@ -10,6 +11,10 @@ export function startMetrics(
   const port = Number(portSetting);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     console.error("METRICS_PORT is not a port number, so no numbers are served");
+    return null;
+  }
+  if (port === appPort) {
+    console.error("METRICS_PORT is the app's own port, so no numbers are served");
     return null;
   }
   const server = createServer((req, res) => {
@@ -21,6 +26,6 @@ export function startMetrics(
     res.end(numbers.text());
   });
   server.on("error", (error) => console.error(`metrics: ${error.message}`));
-  server.listen(port, host ?? "127.0.0.1");
+  server.listen(port, host || "127.0.0.1");
   return server;
 }

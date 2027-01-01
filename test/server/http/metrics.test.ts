@@ -43,9 +43,9 @@ function samples(text: string): Map<string, number> {
   );
 }
 
-async function metricsServer(numbers: Numbers): Promise<Server> {
+async function metricsServer(numbers: Numbers, host?: string): Promise<Server> {
   for (let port = 7660; port <= 7669; port++) {
-    const server = startMetrics(String(port), undefined, numbers);
+    const server = startMetrics(String(port), 0, host, numbers);
     assert.ok(server);
     const listening = await once(server, "listening").then(
       () => true,
@@ -106,10 +106,18 @@ describe("the numbers on their own port", () => {
     }
   });
 
+  it("keeps the numbers on this machine with an empty HOST", async () => {
+    const metrics = await metricsServer(createNumbers("1.2.3"), "");
+    const address = metrics.address();
+    metrics.close();
+    assert.ok(address !== null && typeof address === "object");
+    assert.equal(address.address, "127.0.0.1");
+  });
+
   it("listens nowhere without the setting", () => {
     const numbers = createNumbers("1.2.3");
-    assert.equal(startMetrics(undefined, undefined, numbers), null);
-    assert.equal(startMetrics("", undefined, numbers), null);
+    assert.equal(startMetrics(undefined, 0, undefined, numbers), null);
+    assert.equal(startMetrics("", 0, undefined, numbers), null);
   });
 });
 

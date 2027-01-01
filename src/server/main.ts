@@ -10,7 +10,7 @@ const port = Number(process.env.PORT ?? 3001);
 const host = process.env.HOST ?? "0.0.0.0";
 const numbers = createNumbers(process.env.APP_VERSION || "unknown");
 const config = { clientDir: resolve(process.env.CLIENT_DIR ?? "build/client"), db, numbers };
-startMetrics(process.env.METRICS_PORT, process.env.HOST, numbers);
+startMetrics(process.env.METRICS_PORT, port, process.env.HOST, numbers);
 
 const server = createServer(requestListener(config, createErrorReporter(process.env.ERROR_DSN)));
 

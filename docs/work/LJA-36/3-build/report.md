@@ -21,7 +21,15 @@
 - The unit test's wrong sign-in had the same gap, so it tested a malformed request. Fixed.
 - The coding helper ran all gates, tests included, which is wider than "only the tests of what you changed".
 
+## Fix after verification: `METRICS_PORT` equal to the app's port
+- Broken: the numbers port opened first. With `HOST` unset it served the numbers on the app's 127.0.0.1 address; with `HOST` set the app died with `EADDRINUSE`.
+- Fix: `startMetrics` gets the app's port and refuses an equal one with a log line. An empty `HOST` now also means 127.0.0.1 for the numbers.
+- Proof: `test/server/main.test.ts` starts the real server; both cases failed before the fix and pass after. A script with `HOST` unset, `0.0.0.0` and `127.0.0.1` on port 7660 answers 303 without numbers and logs why.
+- After the fix only the two changed test files (9 of 9), tsc, biome, no-comments, knip and jscpd ran. The default port 3001 was not started; it goes through the same comparison.
+- The flow `numbers` was not changed or rerun.
+
 ## Not verified
+- A page that takes more than 600 seconds to show is refused and not counted (the verifier's note, left as it is).
 - The container: `APP_VERSION`, `METRICS_PORT` and the port mapping are set up beside this ticket.
 - Achentic reading and sending on the numbers.
 - A real phone or tablet, a real voice call, and the other browser flows (the orchestrator runs them).
