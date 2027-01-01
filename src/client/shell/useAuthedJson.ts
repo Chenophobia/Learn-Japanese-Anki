@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { z } from "zod/mini";
+import { pageShown } from "./numbers.ts";
 import { ANSWER_LIMIT_MS, readJson } from "./readJson.ts";
 
 type Loaded<T> = { data: T | null; failed: boolean; load: () => void };
@@ -29,6 +30,10 @@ export function useAuthedJson<T>(url: string, schema: z.ZodMiniType<T>): Loaded<
   }, [url, schema]);
 
   useEffect(load, [load]);
+
+  useEffect(() => {
+    if (data !== null) pageShown();
+  }, [data]);
 
   return { data, failed, load };
 }

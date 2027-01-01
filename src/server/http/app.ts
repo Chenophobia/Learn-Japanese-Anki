@@ -3,7 +3,14 @@ import type { IncomingMessage, RequestListener, ServerResponse } from "node:http
 import { join } from "node:path";
 import { Rating } from "ts-fsrs";
 import { z } from "zod/mini";
-import type { MapData, PracticeData, StatsData, StudyData } from "../../shared/api.ts";
+import {
+  BROWSER_NUMBERS_PATH,
+  browserMessageSchema,
+  type MapData,
+  type PracticeData,
+  type StatsData,
+  type StudyData,
+} from "../../shared/api.ts";
 import { type CallAnswer, type CallFailure, callRequestSchema } from "../../shared/call.ts";
 import { parseCardFaces } from "../../shared/cards.ts";
 import { routeForSession } from "../auth/guard.ts";
@@ -20,6 +27,7 @@ import {
 import { getUserByUsername } from "../auth/users.ts";
 import { openCall, studiedWords } from "../call.ts";
 import type { Db } from "../db/connect.ts";
+import { type Numbers, partOf } from "../numbers.ts";
 import { practiceCards, practiceTopics } from "../practice.ts";
 import { chapterProgress } from "../progress.ts";
 import { currentUnitId, nextDueTime, nextQueueItem, queueCounts, recordReview } from "../queue.ts";
@@ -37,7 +45,7 @@ import type { ErrorReporter } from "./error-reporter.ts";
 import { renderIndex } from "./page.ts";
 import { type Asset, parseRange, readAsset } from "./static.ts";
 
-type AppConfig = { clientDir: string; db: Db };
+type AppConfig = { clientDir: string; db: Db; numbers?: Numbers };
 
 const MAX_BODY_BYTES = 8192;
 const MAX_CALL_BODY_BYTES = 65_536;
@@ -284,6 +292,10 @@ async function sendIndex(
 }
 
 async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerResponse, url: URL) {
+  if (url.pathname === BROWSER_NUMBERS_PATH) {
+    await handleNumbers(config, req, res);
+    return;
+  }
   if (url.pathname === "/api/login") {
     await handleLogin(config, req, res, url);
     return;
@@ -305,6 +317,35 @@ async function handlePost(config: AppConfig, req: IncomingMessage, res: ServerRe
     return;
   }
   sendText(res, 404, "Not found");
+}
+
+async function handleNumbers(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
+  const origin = URL.parse(req.headers.origin ?? "");
+  const site = req.headers["sec-fetch-site"];
+  if (
+    !origin ||
+    (origin.protocol !== "http:" && origin.protocol !== "https:") ||
+    origin.origin !== req.headers.origin ||
+    origin.host !== req.headers.host ||
+    (site !== undefined && site !== "same-origin")
+  ) {
+    sendJson(res, 403, { error: "Forbidden" });
+    return;
+  }
+  const { user } = await currentUser(config.db, req);
+  if (!user) {
+    sendJson(res, 401, { error: "Unauthorized" });
+    return;
+  }
+  const parsed = browserMessageSchema.safeParse(
+    await readJsonBody(req, 256).catch(() => undefined),
+  );
+  if (!parsed.success) {
+    sendJson(res, 400, { error: "Malformed request." });
+    return;
+  }
+  config.numbers?.browserMessage(parsed.data);
+  res.writeHead(204).end();
 }
 
 function sendAsset(res: ServerResponse, req: IncomingMessage, asset: Asset) {
@@ -332,9 +373,7 @@ const API_GET_ROUTES = new Map([
   ["/api/practice", handlePractice],
 ]);
 
-export async function handle(config: AppConfig, req: IncomingMessage, res: ServerResponse) {
-  const url = new URL(req.url ?? "/", "http://localhost");
-
+async function handle(config: AppConfig, req: IncomingMessage, res: ServerResponse, url: URL) {
   if (req.method === "POST") {
     await handlePost(config, req, res, url);
     return;
@@ -381,14 +420,24 @@ function sendText(res: ServerResponse, status: number, text: string) {
 
 export function requestListener(config: AppConfig, report: ErrorReporter): RequestListener {
   return (req, res) => {
-    if (!URL.canParse(req.url ?? "/", "http://localhost")) {
+    const started = performance.now();
+    const url = URL.parse(req.url ?? "/", "http://localhost");
+    const method = req.method ?? "";
+    const numbers = config.numbers;
+    if (numbers && url?.pathname !== BROWSER_NUMBERS_PATH) {
+      const part = partOf(method, url?.pathname ?? "");
+      res.once("finish", () => {
+        numbers.answered(part, res.statusCode, (performance.now() - started) / 1000);
+      });
+    }
+    if (!url) {
       sendText(res, 400, "Bad request");
       return;
     }
-    handle(config, req, res).catch((error: unknown) => {
+    void handle(config, req, res, url).catch((error: unknown) => {
       console.error(error);
       sendText(res, 500, "Internal error");
-      report(error, req.method ?? "", new URL(req.url ?? "/", "http://localhost").pathname);
+      if (url.pathname !== BROWSER_NUMBERS_PATH) report(error, method, url.pathname);
     });
   };
 }
