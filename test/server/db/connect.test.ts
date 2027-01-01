@@ -8,21 +8,25 @@ import { sql } from "drizzle-orm";
 import { connect } from "../../../src/server/db/connect.ts";
 
 const dirs: string[] = [];
+const connections: Database.Database[] = [];
 
-function tempDbPath(): string {
+function tempDb() {
   const dir = mkdtempSync(join(tmpdir(), "connect-test-"));
   dirs.push(dir);
-  return join(dir, "app.db");
+  const file = join(dir, "app.db");
+  const db = connect(file);
+  connections.push(db.$client);
+  return { db, file };
 }
 
 afterEach(() => {
+  for (const connection of connections.splice(0)) connection.close();
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 describe("connect", () => {
   it("does not use WAL, whose -shm index is unreliable on the production bind mount", () => {
-    const file = tempDbPath();
-    connect(file);
+    const { file } = tempDb();
 
     const probe = new Database(file, { readonly: true });
     const mode = probe.pragma("journal_mode", { simple: true });
@@ -32,8 +36,7 @@ describe("connect", () => {
   });
 
   it("leaves no -wal/-shm sidecar files that a second process could unlink", () => {
-    const file = tempDbPath();
-    const db = connect(file);
+    const { db, file } = tempDb();
 
     db.run(sql`create table probe (id integer primary key)`);
     db.run(sql`insert into probe values (1)`);
@@ -43,8 +46,7 @@ describe("connect", () => {
   });
 
   it("persists committed writes to app.db itself, so a restart cannot lose them", () => {
-    const file = tempDbPath();
-    const db = connect(file);
+    const { db, file } = tempDb();
     db.run(sql`create table probe (id integer primary key)`);
     db.run(sql`insert into probe values (42)`);
 

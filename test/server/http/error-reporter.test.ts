@@ -17,7 +17,7 @@ const reportedEventSchema = z.object({
       z.object({
         type: z.string(),
         value: z.string(),
-        stacktrace: z.object({ frames: z.array(z.unknown()) }),
+        stacktrace: z.object({ frames: z.array(z.object({ filename: z.string() })) }),
       }),
     ),
   }),
@@ -45,13 +45,17 @@ async function startTracker() {
 }
 
 async function withApp(
-  clientDir: string,
+  client: { clientDir: string },
   dsn: string | undefined,
   run: (base: string) => Promise<void>,
 ) {
-  const app = createServer(
-    requestListener({ clientDir, db: createTestDb() }, createErrorReporter(dsn)),
-  );
+  const config = {
+    get clientDir() {
+      return client.clientDir;
+    },
+    db: createTestDb(),
+  };
+  const app = createServer(requestListener(config, createErrorReporter(dsn)));
   const port = await listen(app);
   const originalConsoleError = console.error;
   console.error = () => {};
@@ -69,7 +73,12 @@ describe("error reporting", () => {
   it("sends an unexpected error with its method and path, and nothing the visitor typed", async () => {
     const tracker = await startTracker();
     try {
-      await withApp(MISSING_CLIENT, tracker.dsn, async (base) => {
+      const brokenClient = {
+        get clientDir(): string {
+          throw new Error("Cannot load the client");
+        },
+      };
+      await withApp(brokenClient, tracker.dsn, async (base) => {
         const failing = await fetch(`${base}/login?next=private-query-text`, {
           headers: { cookie: "theme=dark" },
         });
@@ -83,8 +92,12 @@ describe("error reporting", () => {
         const event = reportedEventSchema.parse(JSON.parse(report.body));
         assert.deepEqual(event.request, { method: "GET", url: "/login" });
         assert.equal(event.exception.values[0]?.type, "Error");
-        assert.match(event.exception.values[0]?.value ?? "", /ENOENT/);
-        assert.ok((event.exception.values[0]?.stacktrace.frames.length ?? 0) > 0);
+        assert.equal(event.exception.values[0]?.value, "Cannot load the client");
+        assert.ok(
+          event.exception.values[0]?.stacktrace.frames.some((frame) =>
+            frame.filename.endsWith("/error-reporter.test.ts"),
+          ),
+        );
         assert.equal(report.body.includes("private-query-text"), false);
         assert.equal(report.body.includes("theme=dark"), false);
       });
@@ -96,7 +109,7 @@ describe("error reporting", () => {
   it("does not report the rejections the app makes on purpose", async () => {
     const tracker = await startTracker();
     try {
-      await withApp(clientFixture(), tracker.dsn, async (base) => {
+      await withApp({ clientDir: clientFixture() }, tracker.dsn, async (base) => {
         assert.equal((await fetch(`${base}/api/map`)).status, 401);
         assert.equal((await fetch(`${base}/api/nope`, { method: "POST" })).status, 404);
         assert.equal((await fetch(`${base}/`, { redirect: "manual" })).status, 303);
@@ -123,7 +136,7 @@ describe("error reporting", () => {
       return originalFetch(input, init);
     };
     try {
-      await withApp(MISSING_CLIENT, undefined, async (base) => {
+      await withApp({ clientDir: MISSING_CLIENT }, undefined, async (base) => {
         assert.equal((await fetch(`${base}/login`)).status, 500);
         await delay(50);
         assert.deepEqual(fetched, [`${base}/login`]);
@@ -138,7 +151,7 @@ describe("error reporting", () => {
     const port = await listen(closed);
     closed.close();
     for (const dsn of [`http://publickey@127.0.0.1:${port}/7`, "not a dsn"]) {
-      await withApp(MISSING_CLIENT, dsn, async (base) => {
+      await withApp({ clientDir: MISSING_CLIENT }, dsn, async (base) => {
         const failing = await fetch(`${base}/login`);
         assert.equal(failing.status, 500);
         assert.equal(await failing.text(), "Internal error");
