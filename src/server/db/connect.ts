@@ -7,7 +7,7 @@ export type Db = BetterSQLite3Database<typeof schema>;
 
 const MIGRATIONS_FOLDER = "./drizzle";
 
-export function connect(file: string): Db {
+export function connect(file: string) {
   const sqlite = new Database(file);
 
   sqlite.pragma("journal_mode = DELETE");

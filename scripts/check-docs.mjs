@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, normalize } from "node:path";
+import { dirname, join, normalize, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = process.cwd();
@@ -249,7 +249,7 @@ function checkPage(path) {
   checkSections(page, rule);
   checkFences(page);
   const targets = checkLinks(page).map((target) =>
-    normalize(join(dirname(path), target.split("#")[0])),
+    posix.join(posix.dirname(path), target.split("#")[0]),
   );
   if (rule.maxLines !== undefined && page.lines.length > rule.maxLines)
     report(path, rule.maxLines, `has ${page.lines.length} lines; the limit is ${rule.maxLines}`);
