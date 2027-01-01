@@ -25,11 +25,18 @@ const available = (await readdir(flowsDir))
   .sort();
 const LIVE_FLOWS = ["signed-out"];
 const liveUrl = process.env.VERIFY_BASE_URL?.replace(/\/+$/, "");
-const wanted = process.argv[2];
+const [, , wanted, shard, ...extraArgs] = process.argv;
 const live = wanted === "live";
 
-if (!wanted || (!["all", "live"].includes(wanted) && !available.includes(wanted))) {
-  console.error(`usage: node tools/verify/drive.mjs <${available.join("|")}|all|live>`);
+if (
+  !wanted ||
+  (!["all", "live"].includes(wanted) && !available.includes(wanted)) ||
+  (shard !== undefined && wanted !== "all") ||
+  extraArgs.length > 0
+) {
+  console.error(
+    `usage: node tools/verify/drive.mjs <${available.join("|")}|live|all [part/total]>`,
+  );
   process.exit(1);
 }
 if (live && !liveUrl) {
@@ -41,6 +48,27 @@ if (liveUrl && !live) {
   process.exit(1);
 }
 
+function shardFlows(spec) {
+  const [part, total] = spec.split("/").map(Number);
+  if (
+    !/^[1-9]\d*\/[1-9]\d*$/.test(spec) ||
+    !Number.isSafeInteger(part) ||
+    !Number.isSafeInteger(total) ||
+    part > total
+  ) {
+    console.error("part/total must use positive integers with part no greater than total");
+    process.exit(1);
+  }
+  return available.filter((_, index) => index % total === part - 1);
+}
+
+function flowsFor(name) {
+  if (name === "live") return LIVE_FLOWS;
+  if (name === "all") return shard === undefined ? available : shardFlows(shard);
+  return [name];
+}
+
+const flowNames = flowsFor(wanted);
 await mkdir(evidenceDir, { recursive: true });
 
 function logger(name) {
@@ -86,13 +114,6 @@ async function startLocalApp() {
   return { baseUrl: `http://127.0.0.1:${port}`, dataDir, server, user: VERIFY_USER };
 }
 
-function flowsFor(name) {
-  if (name === "live") return LIVE_FLOWS;
-  if (name === "all") return available;
-  return [name];
-}
-
-const flowNames = flowsFor(wanted);
 let local;
 let chrome;
 let failed = 0;
