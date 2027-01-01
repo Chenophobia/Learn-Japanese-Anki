@@ -63,7 +63,7 @@ Until then the development copy shows them. Achentic builds each new state of `m
 
 CI checks every pull request into `main`: the gates, the documentation check and the browser drive, which builds the client itself, plus a build of the `linux/arm64` image. A push to `main` builds nothing. A version tag such as `v2.1.0` builds the image and pushes it to the registry under the version, a `sha-` tag and `latest`. Then CI deletes older images from the registry. It keeps `latest` and the four newest images before it, the ones a rollback can use, and removes the untagged parts of each image it deletes.
 
-A release is one Achentic command, `orchestrator.mjs release`. It works in this order:
+A release is the Release button in mission control, or `node achentic.mjs release learn-japanese-anki` on the build machine. It works in this order:
 
 1. `deploy/backup.sh <version>` stops the app for a few seconds and copies the database to `backups/`. The newest five copies stay. If this fails, nothing is released.
 1. The release makes the tag and the release notes on GitHub, and CI builds the image.
@@ -91,7 +91,7 @@ docker compose up -d --build
 
 ## Roll back
 
-`orchestrator.mjs release --back` puts the version before the live one live again and leaves the data as it is.
+Go back in mission control, or `node achentic.mjs back learn-japanese-anki` on the build machine, puts the version before the live one live again and leaves the data as it is.
 
 By hand, run the script with the version and commit you want. The commit is the one its tag points to.
 

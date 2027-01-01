@@ -51,7 +51,7 @@ npm run docs
 - `node tools/verify/drive.mjs all` builds the app, starts it on a throwaway database and drives it in headless Chrome.
 - `npm run docs` checks this documentation against `scripts/docs-standard.json`.
 
-Agents build this app through [Achentic](https://github.com/Chenophobia/Achentic). Their rules are in `CLAUDE.md`.
+Agents build this app through [Achentic](https://github.com/Chenophobia/Achentic). Their rules are in `AGENTS.md`.
 
 ## Documentation
 

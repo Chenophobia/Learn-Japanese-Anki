@@ -8,6 +8,7 @@
     "docs/work/",
     "docs/archive/",
     "docs/ADR.md",
+    "AGENTS.md",
     "CLAUDE.md"
   ],
   "pages": [
