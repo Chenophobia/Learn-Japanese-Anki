@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    name: Gates, build, browser drive
+  gates:
+    name: Code and documentation gates
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -30,17 +30,45 @@ jobs:
         run: npm run gates
       - name: Documentation check
         run: npm run docs
+
+  browser:
+    name: Browser drive (part ${{ matrix.shard }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Build and browser drive
-        run: node tools/verify/drive.mjs all
+        run: node tools/verify/drive.mjs all "$SHARD"
         env:
           CHROME_BIN: /usr/bin/google-chrome
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Keep the drive's evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: verify-evidence
+          name: verify-evidence-${{ matrix.shard }}
           path: .verify-evidence/
+          include-hidden-files: true
           if-no-files-found: ignore
+
+  checks:
+    name: Gates, build, browser drive
+    needs: [gates, browser]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require gates and every browser part to pass
+        if: needs.gates.result != 'success' || needs.browser.result != 'success'
+        run: exit 1
 
   docker:
     name: Docker image
